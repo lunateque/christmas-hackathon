@@ -1,0 +1,11 @@
+# Godot 4 cache & exports
+.godot/
+exports/
+*.tmp
+*.translation
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
