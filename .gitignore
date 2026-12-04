@@ -9,3 +9,9 @@ exports/
 Thumbs.db
 *.swp
 *~
+
+# Ключи API и рабочие файлы конвейера ассетов
+.env
+art_work/
+tools/.venv/
+__pycache__/
