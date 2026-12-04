@@ -149,9 +149,25 @@ func _ready() -> void:
 
 	viewmodel.show_item(progress.equipped)
 	_cam_from = player.eye_transform()
-	# A browser locks the pointer only on a click, so the web build starts with a free mouse and asks for a click.
-	_capture_mouse(not OS.has_feature("web"))
 	ready_done = true
+	if Intro.wanted():
+		_start_intro()
+	else:
+		# A browser locks the pointer only on a click, so the web build starts with a free mouse and asks for one.
+		_capture_mouse(not OS.has_feature("web"))
+
+
+## The story on a black screen before the first look at the town. The game waits (paused) underneath.
+func _start_intro() -> void:
+	_capture_mouse(false)
+	var intro := Intro.new()
+	add_child(intro)
+	get_tree().paused = true
+	intro.finished.connect(func(by_input: bool):
+		get_tree().paused = false
+		# a key or a click ended the story: the browser allows the pointer lock right now
+		if by_input:
+			_capture_mouse(true))
 
 
 func _build_screen() -> void:
