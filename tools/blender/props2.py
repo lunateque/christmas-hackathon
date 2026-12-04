@@ -149,13 +149,20 @@ def lump_lathe(prof, mat, loc, seg=12, amp=0.012, group="Body"):
     return o
 
 
-def bucket_parts(loc=(0, 0, 0), big=False):
-    """Wooden bucket, height 0.42, origin at the bottom centre; group SnowFill = snow (pivot at its bottom)."""
+# The three buckets of the game, one per upgrade level: (style, scale across, scale up).
+BUCKET_LOOKS = {"": ("plain", 1.0, 1.0), "_big": ("red", 1.25, 1.12), "_huge": ("green", 1.5, 1.3)}
+
+
+def bucket_parts(loc=(0, 0, 0), big=False, style=None):
+    """Wooden bucket, height 0.42, origin at the bottom centre; group SnowFill = snow (pivot at its bottom).
+    style: plain (bare wood, iron bands) | red (crimson paint, brass) | green (green paint, gold, a third band)."""
+    style = style or ("red" if big else "plain")
     o = Vector(loc)
     n = 12
-    wood = PAINT("8f1f29", "a87444", wear=0.6) if big else WOOD("a87444")
+    wood = {"plain": WOOD("a87444"), "red": PAINT("8f1f29", "a87444", wear=0.6),
+            "green": PAINT(GREEN, "a87444", wear=0.55)}[style]
     inner = WOOD("6f4528", dirt=0.9)
-    band = BRASS() if big else IRON()
+    band = {"plain": IRON(), "red": BRASS(), "green": look("metal", GOLD, hi="f8e09a", dirt_col="3b2418", spots=0.2)}[style]
     r0, r1, H, th = 0.17, 0.22, 0.42, 0.024
     for i in range(n):
         a0, a1 = 2 * math.pi * i / n + 0.01, 2 * math.pi * (i + 1) / n - 0.01
@@ -179,7 +186,7 @@ def bucket_parts(loc=(0, 0, 0), big=False):
                 p.material_index = 1
     lathe([(0.0, 0.03), (r0 - 0.01, 0.03)], inner, o, seg=n, cap_bottom=False)
     lathe([(r0 - 0.005, 0.0), (r0 - 0.005, 0.03)], inner, o, seg=n, cap_top=False)
-    for z in (0.07, 0.34):
+    for z in ((0.07, 0.21, 0.34) if style == "green" else (0.07, 0.34)):
         r = r0 + (r1 - r0) * z / H
         lathe([(r + 0.002, z - 0.028), (r + 0.012, z - 0.022), (r + 0.012, z + 0.022), (r + 0.002, z + 0.028)], band,
               o, seg=n, cap_top=False, cap_bottom=False)
@@ -214,13 +221,29 @@ def bucket():
     bucket_parts()
 
 
+def bucket_look(look_id, loc=(0, 0, 0)):
+    """One of BUCKET_LOOKS, scaled about its bottom centre `loc` (only the parts made so far are scaled)."""
+    style, sxy, sz = BUCKET_LOOKS[look_id]
+    first = len(craft.S.parts)
+    bucket_parts(loc, style=style)
+    L = Vector(loc)
+    M = Matrix.Translation(L) @ Matrix.Diagonal((sxy, sxy, sz, 1)) @ Matrix.Translation(-L)
+    for o, g in craft.S.parts[first:]:
+        o.data.transform(M)
+    craft.S.pivots["SnowFill"] = (L + Vector((0, 0, 0.03 * sz)), Euler())
+    return sxy, sz
+
+
 @build("bucket_big", 256)
 def bucket_big():
-    """Bigger bucket (upgrade): painted crimson with brass bands, scaled like the old one."""
-    bucket_parts(big=True)
-    for o, g in craft.S.parts:
-        o.data.transform(Matrix.Diagonal((1.25, 1.25, 1.12, 1)))
-    craft.S.pivots["SnowFill"] = (Vector((0, 0, 0.03 * 1.12)), Euler())
+    """Bigger bucket (first upgrade): painted crimson with brass bands."""
+    bucket_look("_big")
+
+
+@build("bucket_huge", 256)
+def bucket_huge():
+    """Huge bucket (second upgrade): a green painted tub with three gold bands."""
+    bucket_look("_huge")
 
 
 SKIN = "cf9a6a"
@@ -399,20 +422,34 @@ def hands_scraper():
     hands_tool(True)
 
 
-@build("hands_bucket", 256)
-def hands_bucket():
-    loc = Vector((0, 0.62, -0.56))
-    bucket_parts(loc)
+def hands_bucket_any(look_id):
+    """Both hands flat on the sides of the carried bucket. Bigger buckets sit lower and further out so the
+    view over them stays open."""
+    style, sxy, sz = BUCKET_LOOKS[look_id]
+    loc = Vector((0, 0.62 + 0.2 * (sxy - 1), -0.56 - 0.42 * (sz - 1) * 0.9))
+    bucket_look(look_id, loc)
     for s in (1, -1):
-        h = loc + Vector((s * 0.245, -0.02, 0.27))
+        h = loc + Vector((s * (0.245 * sxy), -0.02, 0.27 * sz))
         sh = Vector((s * 0.8, 0.5, -0.62))
         # palm against the bucket side, fingers pointing up and forward
-        fr = frame_from(h, (0, 1, 0.0), (0, 0.15, 1.0))
-        fr = Matrix.Translation(h) @ Matrix((Vector((0, 1, 0)), Vector((0, 0.2, 1)).normalized(),
-                                              Vector((s, 0, 0)))).transposed().to_4x4()
         fr = frame_from(h, Vector((0, 1, 0)).cross(Vector((s, 0, 0))), (0, 0.25, 1.0))
         hand_mesh(fr, "flat", sx=-s)
         arm(sh, h + (sh - h).normalized() * 0.17, 0.0)
+
+
+@build("hands_bucket", 256)
+def hands_bucket():
+    hands_bucket_any("")
+
+
+@build("hands_bucket_big", 256)
+def hands_bucket_big():
+    hands_bucket_any("_big")
+
+
+@build("hands_bucket_huge", 256)
+def hands_bucket_huge():
+    hands_bucket_any("_huge")
 
 
 @build("hands_empty", 256)

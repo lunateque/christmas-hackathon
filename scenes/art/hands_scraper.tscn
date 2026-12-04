@@ -43,8 +43,8 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_1lsk2")
 
-[node name="HandsScraper" type="Node3D" unique_id=638215309]
+[node name="HandsScraper" type="Node3D" unique_id=884086468]
 
-[node name="Body" type="MeshInstance3D" parent="." unique_id=904000269]
+[node name="Body" type="MeshInstance3D" parent="." unique_id=1087366790]
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_nnp4p")

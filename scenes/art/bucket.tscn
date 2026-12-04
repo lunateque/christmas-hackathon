@@ -84,11 +84,11 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_202rt")
 
-[node name="Bucket" type="Node3D" unique_id=403231153]
+[node name="Bucket" type="Node3D" unique_id=702545875]
 
-[node name="Body" type="MeshInstance3D" parent="." unique_id=2097616625]
+[node name="Body" type="MeshInstance3D" parent="." unique_id=1122280266]
 mesh = SubResource("ArrayMesh_1676y")
 
-[node name="SnowFill" type="MeshInstance3D" parent="." unique_id=1479784108]
+[node name="SnowFill" type="MeshInstance3D" parent="." unique_id=1230243189]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
 mesh = SubResource("ArrayMesh_ub3ob")

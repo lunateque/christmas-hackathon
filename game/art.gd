@@ -62,14 +62,14 @@ static func workshop() -> Node3D:
 	return instance(WORKSHOP, TownGreybox.build_workshop)
 
 
-static func hands(tool_id: String) -> Node3D:
+static func hands(tool_id: String, bucket_look := "") -> Node3D:
 	if tool_id == "bucket":
-		return instance(HANDS_BUCKET, PropsGreybox.hands_bucket)
+		return instance(HANDS_BUCKET.replace(".tscn", bucket_look + ".tscn"), PropsGreybox.hands_bucket)
 	return instance(Catalog.TOOLS[tool_id]["scene"], PropsGreybox.hands.bind(tool_id))
 
 
-static func bucket() -> Node3D:
-	return instance(BUCKET, PropsGreybox.bucket)
+static func bucket(look := "") -> Node3D:
+	return instance(BUCKET.replace(".tscn", look + ".tscn"), PropsGreybox.bucket)
 
 
 static func sled() -> Node3D:
