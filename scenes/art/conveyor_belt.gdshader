@@ -7,7 +7,7 @@ uniform float scroll_speed = 0.0;
 uniform float offset = 0.0;
 void fragment() {
 	vec2 uv = UV;
-	uv.y -= offset + TIME * scroll_speed;
+	uv.y += offset + TIME * scroll_speed;   // v falls towards the furnace, the way the arrows point
 	ALBEDO = texture(belt_texture, uv).rgb;
 	ROUGHNESS = 1.0;
 }

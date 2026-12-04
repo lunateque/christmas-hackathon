@@ -916,10 +916,11 @@ func town_market_and_decor(root: Node3D, props: Node3D, o: Node) -> void:
 	for i in stalls.size():
 		var s := fit(props, o, "env_stall", "Stall%d" % i, 3.3, 0, stalls[i], yaws[i], 0.85)
 		var bas := Basis(Vector3.UP, deg_to_rad(yaws[i]))
-		var a: Vector3 = stalls[i] + bas * Vector3(-1.65, 2.62, 1.55)
-		var b: Vector3 = stalls[i] + bas * Vector3(1.65, 2.62, 1.55)
+		# env_stall (tools/blender/props2.py): fir garland along the valance at z ~1.3, counter top at y 1.08
+		var a: Vector3 = stalls[i] + bas * Vector3(-1.62, 2.6, 1.33)
+		var b: Vector3 = stalls[i] + bas * Vector3(1.62, 2.6, 1.33)
 		lights_span(a, b, 0.15, 0.36)
-		fit(props, o, "table_lantern", "StallLantern%d" % i, 0.42, 1, stalls[i] + bas * Vector3(1.1, 1.07, 0.9), 0.0)
+		fit(props, o, "table_lantern", "StallLantern%d" % i, 0.42, 1, stalls[i] + bas * Vector3(1.1, 1.08, 0.57), 0.0)
 	omni(root, o, "MarketLight", Vector3(0, 3.2, 25.5), Color("ffb84d"), 1.3, 14.0)
 	omni(root, o, "StallLight", Vector3(-15.8, 2.8, -0.5), Color("ffb84d"), 1.0, 7.0)
 
@@ -1148,9 +1149,9 @@ func build_workshop() -> void:
 	var dr := fit(root, o, dm, "Drosselmeyer", 2.3, 1, Vector3(-5.5, 0, -1.2), DROSS_YAW, 0.0)
 	dr.set_script(load(OUT + "play_idle.gd"))
 	static_box(root, o, "DrosselmeyerCollision", Vector3(0.8, 2.2, 0.8), Vector3(-5.5, 1.1, -1.2))
-	fit(root, o, "table_lantern", "CounterLantern", 0.55, 1, Vector3(-4.1, 1.05, -0.2), 20.0, 0.0)
-	omni(root, o, "CounterLight", Vector3(-3.9, 1.5, -0.3), Color("ffb84d"), 1.5, 5.0)
-	fit(root, o, "present_red", "CounterPresent", 0.4, 0, Vector3(-4.3, 1.05, 0.5), 15.0, 0.0)
+	fit(root, o, "table_lantern", "CounterLantern", 0.55, 1, Vector3(-4.1, 1.05, -0.75), 20.0, 0.0)
+	omni(root, o, "CounterLight", Vector3(-3.9, 1.5, -0.85), Color("ffb84d"), 1.5, 5.0)
+	fit(root, o, "present_red", "CounterPresent", 0.4, 0, Vector3(-4.35, 1.05, 0.0), 15.0, 0.0)
 
 	marker(root, o, "ShopCounter", Vector3(-2.7, 0, -1.2), 90.0)
 	# shop view (like References/01): close over the counter, slightly to his left so he faces the camera,

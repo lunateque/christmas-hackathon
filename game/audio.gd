@@ -57,7 +57,11 @@ const LOOPS := {
 	"snowplow": {"file": "plow_loop", "db": -8.0, "bus": "SFX", "range": 22.0},
 	"bulldozer": {"file": "dozer_loop", "db": -9.0, "bus": "SFX", "range": 28.0},
 	"sled": {"file": "sled_loop", "db": -13.0, "bus": "SFX", "range": 12.0},
+	"music": {"file": "music_bed", "db": -16.0, "bus": "Music"},
 }
+
+## The background music bed ducks to this level while the music box plays its own carol.
+const MUSIC_UNDER_BOX := 0.12
 
 ## Drosselmeyer's music box (a snow globe playing "We Wish You a Merry Christmas") plays now and then in the workshop.
 const MUSIC_BOX := {"file": "music_box", "db": -14.0, "range": 12.0, "pause": Vector2(35.0, 70.0)}
@@ -155,7 +159,8 @@ func attach(game: Node) -> void:
 	var b: Vector3 = main.world.marker("ConveyorEnd").origin
 	belt.global_position = a.lerp(b, 0.5)
 	_loop("belt", belt)
-	_music = AudioStreamPlayer3D.new()
+	_loop("music", null)
+	_music =AudioStreamPlayer3D.new()
 	_music.stream = _stream(MUSIC_BOX["file"])
 	_music.bus = &"Music"
 	_music.max_distance = MUSIC_BOX["range"]
@@ -273,6 +278,8 @@ func _process(delta: float) -> void:
 	_level(_loops["clock"], LOOPS["clock"]["db"], w, delta, 1.5)
 	_level(_loops["belt"], LOOPS["belt"]["db"], 1.0 if main.receiver.is_busy() else 0.0, delta, 2.0)
 	_music_box(delta, w)
+	var box_heard := _music.playing and w > 0.5
+	_level(_loops["music"], LOOPS["music"]["db"], MUSIC_UNDER_BOX if box_heard else 1.0, delta, 0.6)
 	_bells(delta, inside)
 	_player()
 	_machines(delta)
