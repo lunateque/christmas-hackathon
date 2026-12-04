@@ -159,7 +159,7 @@ func save(root: Node, file: String) -> void:
 # ------------------------------------------------------------------ first-person viewmodels
 
 func build_hands() -> void:
-	for nm in ["hands_shovel", "hands_scraper", "hands_bucket", "hands_empty"]:
+	for nm in ["hands_shovel", "hands_scraper", "hands_bucket", "hands_bucket_big", "hands_bucket_huge", "hands_empty"]:
 		var root := Node3D.new()
 		root.name = nm.to_pascal_case()
 		var src := glb(nm)
@@ -171,13 +171,15 @@ func build_hands() -> void:
 		save(root, nm + ".tscn")
 
 
+## One bucket per upgrade level: bucket, bucket_big, bucket_huge (see Progress.bucket_look).
 func build_bucket() -> void:
-	var root := Node3D.new()
-	root.name = "Bucket"
-	var src := glb("bucket")
-	flatten(src, root, root)
-	src.free()
-	save(root, "bucket.tscn")
+	for nm in ["bucket", "bucket_big", "bucket_huge"]:
+		var root := Node3D.new()
+		root.name = "Bucket"
+		var src := glb(nm)
+		flatten(src, root, root)
+		src.free()
+		save(root, nm + ".tscn")
 
 
 # ------------------------------------------------------------------ machines (forward = -Z, like a Camera3D)
@@ -1166,8 +1168,10 @@ func build_workshop() -> void:
 	# chalkboard with the exchange rate on the left wall
 	var cb := Node3D.new()
 	add(root, cb, o, "Chalkboard")
-	cb.position = Vector3(-hw + 0.08, 2.4, -4.0)
+	# between the corner post (z = -4.6) and the left shelf (from z = -2.6): the 2.44 m board at 3/4 size fits
+	cb.position = Vector3(-hw + 0.08, 2.35, -3.53)
 	cb.rotation_degrees.y = 90.0
+	cb.scale = Vector3.ONE * 0.75
 	var csrc := glb("chalkboard")
 	flatten(csrc, cb, o)
 	csrc.free()

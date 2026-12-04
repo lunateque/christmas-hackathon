@@ -42,8 +42,8 @@ func show_rate(bucket_capacity: int) -> void:
 
 
 ## Puts a bucket with `units` of snow on the belt. Acorns are paid when it reaches the furnace.
-func place_bucket(units: float) -> void:
-	var b := Art.bucket()
+func place_bucket(units: float, look := "") -> void:
+	var b := Art.bucket(look)
 	b.name = "RidingBucket"
 	add_child(b)
 	var fill := Art.find(b, "SnowFill") as Node3D

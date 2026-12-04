@@ -15,8 +15,8 @@ ICONS = {
     "snowplow": [("snowplow_body", (1, 2.4, 0.3)), ("snowplow_parts", None)],
     "bulldozer": [("bulldozer_body", (1, 3.6, 0.45)), ("bulldozer_parts", None)],
     "sled": [("sled", None), ("hopper_sled", "sled_hopper")],
-    "bucket_1": [("bucket", None)],
-    "bucket_2": [("bucket_big", None)],
+    "bucket_1": [("bucket_big", None)],
+    "bucket_2": [("bucket_huge", None)],
     "acorn": [("acorn", None)],
 }
 ROT = {"shovel": -35, "scraper": -70, "acorn": 0}

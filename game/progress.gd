@@ -11,6 +11,16 @@ var bucket := 0.0
 var sled := 0.0
 
 
+## Which bucket model the player has: "" (the starting one), "_big" or "_huge". Scenes are
+## res://scenes/art/bucket<look>.tscn and hands_bucket<look>.tscn.
+func bucket_look() -> String:
+	if owned.has("bucket_2"):
+		return "_huge"
+	if owned.has("bucket_1"):
+		return "_big"
+	return ""
+
+
 func bucket_capacity() -> int:
 	var cap := Catalog.BASE_BUCKET
 	for id in Catalog.BUCKET_CAPACITY:

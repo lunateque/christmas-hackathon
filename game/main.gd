@@ -346,6 +346,7 @@ func _walk(delta: float) -> void:
 	var inside := world.is_inside(player.global_position)
 	if progress.bucket > 0.0 and (inside or not can_collect()):
 		item = "bucket"
+	viewmodel.set_bucket_look(progress.bucket_look())
 	viewmodel.show_item(item)
 	viewmodel.set_fill(progress.bucket / float(progress.bucket_capacity()))
 
@@ -493,7 +494,7 @@ func _place_bucket() -> void:
 		units += progress.sled
 		progress.sled = 0.0
 	progress.bucket = 0.0
-	receiver.place_bucket(units)
+	receiver.place_bucket(units, progress.bucket_look())
 	Audio.play("bucket_place")
 	hud.show_notification("The bucket rides into the furnace...")
 

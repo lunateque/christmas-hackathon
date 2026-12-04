@@ -17,6 +17,7 @@ var _swap := 0.0          # 0 = shown, 1 = lowered out of view
 var _pending := ""
 var _sway := Vector2.ZERO
 var _fill := 0.0
+var _bucket_look := ""
 
 
 func _ready() -> void:
@@ -54,9 +55,23 @@ func add_sway(mouse_delta: Vector2) -> void:
 	_sway += mouse_delta * 0.0006
 
 
+## Swaps the carried bucket model after a bucket upgrade (see Progress.bucket_look).
+func set_bucket_look(look: String) -> void:
+	if look == _bucket_look:
+		return
+	_bucket_look = look
+	if _items.has("bucket"):
+		var was_shown: bool = (_items["bucket"] as Node3D).visible
+		_items["bucket"].queue_free()
+		_items.erase("bucket")
+		if was_shown:
+			_item("bucket").visible = true
+			_apply_fill()
+
+
 func _item(id: String) -> Node3D:
 	if not _items.has(id):
-		var n := Art.hands(id)
+		var n := Art.hands(id, _bucket_look)
 		Art.set_layers(n, LAYER)
 		n.visible = false
 		_pivot.add_child(n)
