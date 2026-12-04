@@ -41,6 +41,8 @@ var post: ShaderMaterial
 var snow_cover_material: ShaderMaterial
 var ready_done := false
 var mouse_captured := false
+const WEB_LOCK_WAIT := 0.6      # seconds a browser may take to grant the pointer lock
+var _lock_wait := 0.0
 var actions: Array = []
 var aim := {}
 
@@ -147,7 +149,8 @@ func _ready() -> void:
 
 	viewmodel.show_item(progress.equipped)
 	_cam_from = player.eye_transform()
-	_capture_mouse(true)
+	# A browser locks the pointer only on a click, so the web build starts with a free mouse and asks for a click.
+	_capture_mouse(not OS.has_feature("web"))
 	ready_done = true
 
 
@@ -251,7 +254,18 @@ func _apply_snow_cover() -> void:
 
 func _capture_mouse(on: bool) -> void:
 	mouse_captured = on
+	_lock_wait = WEB_LOCK_WAIT
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+
+
+## In a browser the pointer lock can be refused or dropped by the page (Esc, switching tabs). Follow the real state,
+## so the view never turns with a visible cursor and the next click locks the pointer again.
+func _sync_web_mouse(delta: float) -> void:
+	if not OS.has_feature("web") or not mouse_captured:
+		return
+	_lock_wait = maxf(0.0, _lock_wait - delta)
+	if _lock_wait <= 0.0 and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		mouse_captured = false
 
 
 func _input(event: InputEvent) -> void:
@@ -281,6 +295,7 @@ func _process(delta: float) -> void:
 	if not ready_done:
 		return
 	_esc_block = maxf(0.0, _esc_block - delta)
+	_sync_web_mouse(delta)
 	if vm_view.size != world_view.size:
 		vm_view.size = world_view.size
 		vm_rect.size = Vector2(world_view.size)
@@ -702,6 +717,8 @@ func _update_hud(inside: bool) -> void:
 		hud.set_objective(title, roundf(value), cap)
 
 	var prompts := []
+	if not mouse_captured and mode != Mode.SHOP:
+		prompts.append({"keys": ["LMB"], "text": "Click to play"})
 	for a in actions:
 		prompts.append({"keys": a["keys"], "text": a["text"]})
 	if prompts != _last_prompts:

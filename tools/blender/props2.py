@@ -1654,6 +1654,500 @@ def bulldozer_parts():
     plow_blade("Blade", 2.8, 1.2, GOLD, (0, -1.75, 0.65), arms=0.65)
 
 
+# ================================================================= market stall
+
+def ico(r, loc, mat, sc=(1, 1, 1), rot=(0, 0, 0), group="Body", spiky=True):
+    """Faceted ball (icosahedron), scaled per axis."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1 if r > 0.2 else 0, radius=r)
+    for v in bm.verts:
+        k = R.uniform(0.7, 1.45) if spiky else 1.0
+        v.co = Vector((v.co.x * sc[0] * k, v.co.y * sc[1] * k, v.co.z * sc[2] * k))
+    craft._jitter(bm, r * 0.08)
+    return craft.from_bm(bm, mat, loc, rot, group=group, name="ico")
+
+
+def flat_flake(M, r, mat, t=0.02):
+    """Cheap carved snowflake: three crossing bars with two pairs of twigs per arm, in local XY, normal local Z."""
+    w = r * 0.18
+    for i in range(3):
+        o = rbox((2 * r, w, t), (0, 0, 0), mat, rot=(0, 0, i * math.pi / 3), bevel=0.003, chip=0.0, long=0)
+        o.data.transform(M)
+    for i in range(6):
+        a = i * math.pi / 3
+        for sgn in (-1, 1):
+            b = a + sgn * math.radians(55)
+            L = r * 0.36
+            cx = math.cos(a) * r * 0.58 + math.cos(b) * L / 2
+            cy = math.sin(a) * r * 0.58 + math.sin(b) * L / 2
+            o = rbox((L, w * 0.8, t * 0.9), (cx, cy, 0), mat, rot=(0, 0, b), bevel=0.0, jit=0.0, long=0)
+            o.data.transform(M)
+
+
+def ginger_profile(h):
+    half = [(0.0, 0.33), (0.07, 0.0), (0.26, 0.0), (0.22, 0.4), (0.24, 0.5), (0.44, 0.55), (0.46, 0.71), (0.21, 0.74),
+            (0.12, 0.78), (0.17, 0.86), (0.15, 0.96), (0.07, 1.01)]
+    right = [(x * h, z * h) for x, z in half]
+    left = [(-x * h, z * h) for x, z in reversed(half[1:])]
+    return right + [(0.0, 1.02 * h)] + left
+
+
+def gingerbread_man(M, h, group="Body"):
+    """Iced gingerbread man standing in the local XZ plane, face to local -Y, feet at the origin."""
+    t = h * 0.12
+    dough = look("paint", "a8642e", "6f4528", wear=0.4, edge_r=0.006, ao_d=0.04)
+    icing = look("flat", "f6e6cf", wear=0.2, edge_r=0.003, ao_d=0.02)
+    o = prism(ginger_profile(h), t, dough, axis="y", bevel=0.008 if h > 0.3 else 0.0, group=group, jit=0.0)
+    o.data.transform(M)
+    f = -t / 2 - 0.004
+    bits = [((-0.05, 0.87), 0.022), ((0.05, 0.87), 0.022), ((0.0, 0.62), 0.03), ((0.0, 0.5), 0.03)]
+    for (x, z), s in bits:
+        o = rbox((s * h, 0.012, s * h), (x * h, f, z * h), icing, bevel=0.0, jit=0.0)
+        o.data.transform(M)
+    for x, z, a in ((0.0, 0.8, 0.0), (-0.36, 0.63, 1.45), (0.36, 0.63, 1.45), (-0.17, 0.08, 0.0), (0.17, 0.08, 0.0)):
+        o = rbox((0.17 * h if a == 0 else 0.13 * h, 0.012, 0.025 * h), (x * h, f, z * h), icing, rot=(0, a, 0),
+                 bevel=0.0, jit=0.0)
+        o.data.transform(M)
+    o = rbox((0.09 * h, 0.014, 0.045 * h), (0.0, f - 0.002, 0.73 * h), look("paint", "cf4a44", "8f1f29"), bevel=0.0, jit=0.0)
+    o.data.transform(M)
+
+
+def heart_profile(s):
+    pts = []
+    for i in range(14):
+        tt = 2 * math.pi * (1 - i / 14)
+        x = 16 * math.sin(tt) ** 3
+        z = 13 * math.cos(tt) - 5 * math.cos(2 * tt) - 2 * math.cos(3 * tt) - math.cos(4 * tt)
+        pts.append((x / 34 * s, (z + 17) / 26 * s))
+    return pts
+
+
+def gingerbread_heart(M, s):
+    """Iced gingerbread heart (hangs on a ribbon), in the local XZ plane, tip at the origin."""
+    dough = look("paint", "a8642e", "6f4528", wear=0.4, edge_r=0.006, ao_d=0.04)
+    o = prism(heart_profile(s), 0.03, look("flat", "f6e6cf", wear=0.2, edge_r=0.003), axis="y", bevel=0.0, jit=0.0)
+    o.data.transform(M)
+    inner = [(x * 0.86, z * 0.86 + s * 0.05) for x, z in heart_profile(s)]
+    o = prism(inner, 0.042, dough, axis="y", bevel=0.0, jit=0.0)
+    o.data.transform(M)
+    for dx, dz in ((-0.12, 0.5), (0.0, 0.38), (0.12, 0.5)):
+        o = rbox((s * 0.07, 0.05, s * 0.07), (dx * s, 0, dz * s), look("paint", "cf4a44", "8f1f29", wear=0.3),
+                 bevel=0.0, rot=(0, 0.785, 0))
+        o.data.transform(M)
+
+
+def small_bow(M, L, rib):
+    """Flat ribbon bow (two loops, knot, two tails) in the local XZ plane, cheap: no bevels."""
+    prof = [(0.0, 0.0), (0.5 * L, 0.3 * L), (0.9 * L, 0.42 * L), (0.95 * L, -0.1 * L), (0.6 * L, -0.25 * L)]
+    for s in (-1, 1):
+        pts = [(s * x, z) for x, z in prof]
+        if s < 0:
+            pts = pts[::-1]
+        o = prism(pts, L * 0.18, rib, axis="y", bevel=0.0, jit=0.0)
+        o.data.transform(M)
+        o = rbox((L * 0.22, L * 0.12, L * 0.9), (s * L * 0.22, 0.0, -L * 0.45), rib, rot=(0, -s * 0.35, 0), bevel=0.0)
+        o.data.transform(M)
+    o = rbox((L * 0.3, L * 0.26, L * 0.3), (0, -0.01, 0), rib, bevel=0.0, chip=0.0)
+    o.data.transform(M)
+
+
+def bauble(c, r, col, cap=None):
+    lathe([(0.0, -r), (r * 0.75, -r * 0.7), (r, 0.0), (r * 0.75, r * 0.7), (r * 0.3, r * 0.95)],
+          look("metal", col, hi=craft.shade(col, 1.7), dirt_col="241c2b", spots=0.2, edge_r=0.01),
+          c, seg=5, cap_bottom=False)
+    rcyl(r * 0.3, r * 0.3, Vector(c) + Vector((0, 0, r * 0.9)), cap or BRASS(edge_r=0.004), seg=5, base=True, bevel=0.0)
+
+
+def garland(pts, mat, rng, r=0.085, every=0.12):
+    """Fir garland: faceted needle clumps along a polyline."""
+    pts = [Vector(p) for p in pts]
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, int((b - a).length / every))
+        for k in range(n):
+            p = a.lerp(b, (k + rng.random() * 0.5) / n)
+            ico(r * rng.uniform(0.85, 1.15), p + Vector((0, rng.uniform(-0.02, 0.02), rng.uniform(-0.02, 0.02))), mat,
+                sc=(1.3, 0.8, 0.85), rot=(rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(0, 3)))
+
+
+def nutcracker_figure(x, y, z, h=0.46):
+    """Little wooden nutcracker toy for the counter, facing -Y, feet at (x, y, z)."""
+    k = h / 0.46
+    red = PAINT(CRIMSON, "8c5a33", wear=0.5, edge_r=0.006, ao_d=0.04)
+    black = look("paint", "241c2b", "6f4528", wear=0.5, edge_r=0.006, ao_d=0.04)
+    white = look("paint", CREAM, "a87444", wear=0.3, edge_r=0.006, ao_d=0.04)
+    skin = look("paint", "d9ae8e", "a87444", wear=0.3, edge_r=0.006, ao_d=0.04)
+    gold = BRASS(edge_r=0.004, ao_d=0.03)
+    def B(size, off, mat, **kw):
+        kw.setdefault("bevel", 0.006 * k)
+        return rbox(tuple(v * k for v in size), (x + off[0] * k, y + off[1] * k, z + off[2] * k), mat, **kw)
+    B((0.14, 0.1, 0.03), (0, 0, 0.015), WOOD("6f4528"))
+    for s in (-1, 1):
+        B((0.045, 0.07, 0.05), (s * 0.03, -0.01, 0.055), black)
+        B((0.045, 0.05, 0.08), (s * 0.03, 0, 0.12), white)
+    B((0.12, 0.08, 0.13), (0, 0, 0.225), red)
+    B((0.126, 0.086, 0.025), (0, 0, 0.18), black, bevel=0.003 * k)
+    B((0.03, 0.09, 0.015), (0, 0, 0.18), gold, bevel=0.002 * k)
+    for s in (-1, 1):
+        B((0.035, 0.05, 0.12), (s * 0.08, 0, 0.23), red)
+        B((0.05, 0.065, 0.02), (s * 0.08, 0, 0.29), gold, bevel=0.003 * k)
+        B((0.03, 0.04, 0.03), (s * 0.08, -0.005, 0.16), skin)
+    for zz in (0.2, 0.24, 0.27):
+        B((0.012, 0.01, 0.012), (0, -0.044, zz), gold, bevel=0.0, jit=0.0)
+    B((0.09, 0.075, 0.08), (0, 0, 0.33), skin)
+    B((0.06, 0.02, 0.012), (0, -0.04, 0.315), white, bevel=0.002 * k)
+    B((0.05, 0.02, 0.035), (0, -0.042, 0.295), white, bevel=0.003 * k)
+    B((0.018, 0.02, 0.018), (0, -0.045, 0.335), look("paint", "cf4a44", "8f1f29"), bevel=0.003 * k)
+    for s in (-1, 1):
+        B((0.012, 0.01, 0.012), (s * 0.022, -0.04, 0.35), black, bevel=0.0, jit=0.0)
+    rcyl(0.05 * k, 0.11 * k, (x, y, z + 0.37 * k), black, seg=8, r2=0.054 * k, base=True)
+    rcyl(0.052 * k, 0.018 * k, (x, y, z + 0.38 * k), gold, seg=8, base=True, bevel=0.0)
+    rcyl(0.012 * k, 0.05 * k, (x, y - 0.03 * k, z + 0.47 * k), look("paint", "cf4a44", "8f1f29"), seg=5, base=True)
+
+
+def candy_cane_small(base, h, r, mat, ang=0.0, lean=(0.0, 0.0)):
+    b = Vector(base)
+    top = b + Vector((lean[0], lean[1], h))
+    hook = [top + Vector((math.cos(ang) * (0.03 - 0.03 * math.cos(a)), math.sin(ang) * (0.03 - 0.03 * math.cos(a)),
+                          0.03 * math.sin(a))) for a in (0.9, 1.8, 2.6, 3.1)]
+    tube([b, b.lerp(top, 0.5), top] + hook, r, mat, seg=4)
+
+
+@build("env_stall", 512)
+def env_stall():
+    """Christmas market stall 3.3 x ~2.45 x ~3.4 m, front -Y, base z=0, centred on X.
+    Candy-cane posts, sagging striped awning with a scalloped valance and gold trim, fir garland with baubles and
+    bows, carved crest with a gingerbread emblem, painted plank counter with a snowflake, plank walls with shelves,
+    gingerbread men and houses, hanging gingerbread hearts, candy-cane jar, mugs, presents, a toy nutcracker,
+    candles and a price slate. No snow (the snow shader adds it)."""
+    rng = __import__("random").Random(7)
+    global rbox, rcyl
+    full_rbox, full_rcyl = rbox, rcyl
+
+    def rbox(size, *a, **kw):  # noqa: F811
+        if min(size) < 0.045 and "bevel" not in kw:
+            kw["bevel"] = 0.0
+        return full_rbox(size, *a, **kw)
+
+    def rcyl(r, h, *a, **kw):  # noqa: F811
+        if min(r, h) < 0.06 and "bevel" not in kw:
+            kw["bevel"] = 0.0
+        return full_rcyl(r, h, *a, **kw)
+    try:
+        _stall_body(rng)
+    finally:
+        rbox, rcyl = full_rbox, full_rcyl
+
+
+def stud(loc, mat, s=0.022):
+    """Nail head as a tiny square stud (12 tris), face to -Y."""
+    rbox((s, 0.01, s), loc, mat, bevel=0.0, jit=0.0, rot=(0, R.uniform(0, 0.8), 0))
+
+
+def cheap_present(M, size, pap, rib):
+    sx, sy, sz = size
+    for o in (rbox((sx, sy, sz), (0, 0, sz / 2), pap, bevel=0.008),
+              rbox((sx + 0.01, 0.035, sz + 0.01), (0, 0, sz / 2), rib, bevel=0.0),
+              rbox((0.035, sy + 0.01, sz + 0.01), (0, 0, sz / 2), rib, bevel=0.0)):
+        o.data.transform(M)
+    small_bow(M @ Matrix.Translation((0, 0, sz + 0.02)), min(sx, sy) * 0.4, rib)
+
+
+def _stall_body(rng):
+    wood = WOOD("8c5a33")
+    woodl = WOOD("a87444")
+    woodd = WOOD("6f4528")
+    red = PAINT(CRIMSON, "8c5a33", wear=0.6)
+    green = PAINT("2f6b3a", "8c5a33", wear=0.6)
+    cream = PAINT(CREAM, "a87444", wear=0.5)
+    gold = BRASS()
+    iron = IRON(edge_r=0.004)
+    candy = look("candy", CRIMSON, CREAM, stripe=0.22, twist=1.0, duty=0.5, edge_r=0.01, gloss=0.1)
+    PX, FY, BY = 1.42, -0.88, 0.84          # post x, front post y, back post y
+    AF, AB, ZF, ZB = -1.42, 0.98, 2.66, 3.02  # awning front/back y and z
+
+    def az(y):
+        return ZF + (y - AF) / (AB - AF) * (ZB - ZF)
+
+    # ---------- posts
+    for s in (-1, 1):
+        x = s * PX
+        rbox((0.2, 0.2, 0.6), (x, FY, 0.3), woodd, long=2, chip=0.8)
+        rcyl(0.11, 0.05, (x, FY, 0.6), gold, seg=8, base=True)
+        lathe([(0.1, 0.65), (0.07, 0.72), (0.075, 0.76), (0.065, 0.8)], woodl, (x, FY, 0), seg=8)
+        rcyl(0.065, 1.5, (x, FY, 0.8), candy, seg=8, base=True, bevel=0.0)
+        lathe([(0.065, 2.3), (0.085, 2.34), (0.075, 2.38), (0.1, 2.44), (0.1, 2.48)], gold, (x, FY, 0), seg=8)
+        rbox((0.18, 0.18, 0.12), (x, FY, 2.54), woodd, chip=0.8)
+        rbox((0.12, 0.12, az(BY) - 0.06), (x, BY, (az(BY) - 0.06) / 2), wood, long=2, chip=0.7)
+        # knee braces under the front overhang
+        rod((x, FY, 2.3), (x, FY - 0.42, az(FY - 0.42) - 0.08), 0.035, woodd, seg=6)
+    # header beam with a carved scalloped apron and gold studs
+    rbox((2 * PX + 0.2, 0.14, 0.16), (0, FY, 2.66), red, long=0, chip=0.8)
+    n = 9
+    for i in range(n):
+        xx = -PX + 2 * PX * (i + 0.5) / n
+        prism([(-PX / n, 0.0), (PX / n, 0.0), (0.6 * PX / n, -0.06), (0.0, -0.1), (-0.6 * PX / n, -0.06)], 0.04, red,
+              loc=(xx, FY - 0.03, 2.58), axis="y", bevel=0.0)
+        nail((xx, FY - 0.075, 2.66), (0, -1, 0), 0.018, gold)
+    rbox((2 * PX + 0.2, 0.12, 0.1), (0, BY, az(BY) - 0.1), wood, long=0)
+    # rafters and front bar under the fabric
+    for x in (-PX, 0.0, PX):
+        rbox((0.07, AB - AF, 0.07), (x, (AF + AB) / 2, (ZF + ZB) / 2 - 0.05), woodd, rot=(math.atan2(ZB - ZF, AB - AF), 0, 0), long=1)
+    rbox((3.24, 0.07, 0.08), (0, AF + 0.03, ZF - 0.05), woodd, long=0)
+
+    # ---------- awning: sagging striped fabric (stripes run front to back)
+    P = 2 * 3.3 / 13
+    nx, ny = 12, 5
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("Grain")
+    vs = []
+    for j in range(ny + 1):
+        t = j / ny
+        y = AF + (AB - AF) * t
+        row = []
+        for i in range(nx + 1):
+            x = -1.65 + 3.3 * i / nx
+            sx = abs(math.sin(math.pi * (x + PX) / PX)) if abs(x) < PX else 0.0
+            sag = 0.07 * sx * math.sin(math.pi * t) + 0.02 * math.sin(math.pi * t)
+            row.append(bm.verts.new((x, y, az(y) - sag)))
+        vs.append(row)
+    for j in range(ny):
+        for i in range(nx):
+            bm.faces.new([vs[j][i], vs[j][i + 1], vs[j + 1][i + 1], vs[j + 1][i]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if bm.faces[0].normal.z < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.03)
+    bm.normal_update()
+    for f in bm.faces:
+        for l in f.loops:
+            l[uvl].uv = (l.vert.co.x + 0.75 * P, l.vert.co.y)
+    fabric = look("candy", CRIMSON, CREAM, stripe=P, twist=0.0, duty=0.5, edge_r=0.008, gloss=0.04)
+    craft._finish(bm, fabric, "Body", Matrix.Identity(4), "awning")
+
+    # scalloped valance: one flap per stripe, front and both sides
+    fr = look("cloth", "b02a31", rows=120.0)
+    fc = look("cloth", "f6e6cf", rows=120.0)
+    tass = BRASS(edge_r=0.004)
+    def flap(w, d):
+        pts = [(-w / 2, 0.0)]
+        for k in range(5):
+            a = math.pi + math.pi * k / 4
+            pts.append((w / 2 * math.cos(a), -d + w / 2 * math.sin(a)))
+        pts.append((w / 2, 0.0))
+        return pts
+    for i in range(13):
+        x = -1.65 + P / 2 * (i + 0.5)
+        o = prism(flap(P / 2 - 0.006, 0.15)[::-1], 0.02, fr if i % 2 == 0 else fc, loc=(x, AF - 0.01, ZF + 0.01),
+                  axis="y", bevel=0.0, jit=0.0)
+        if i % 2 == 0:
+            lathe([(0.0, -0.08), (0.025, -0.06), (0.02, -0.02), (0.008, 0.0)], tass,
+                  (x, AF - 0.02, ZF + 0.01 - 0.15 - P / 4 + 0.005), seg=5)
+    nside = 7
+    L = AB - AF
+    for s in (-1, 1):
+        for i in range(nside):
+            y = AF + L * (i + 0.5) / nside
+            w = L / nside
+            o = prism(flap(w - 0.006, 0.1)[::-1], 0.02, fr if i % 2 == 0 else fc, loc=(s * 1.635, y, az(y) + 0.01),
+                      rot=(math.atan2(ZB - ZF, L), 0, 0), axis="x", bevel=0.0, jit=0.0)
+    trim = look("cloth", "dca93a", rows=200.0)
+    tube([(-1.65, AF - 0.03, ZF + 0.005), (1.65, AF - 0.03, ZF + 0.005)], 0.025, trim, seg=5)
+    for s in (-1, 1):
+        tube([(s * 1.628, AF, ZF + 0.005), (s * 1.628, AB, ZB + 0.005)], 0.02, trim, seg=5)
+
+    # ---------- carved crest board on the front edge: arched sign with a gingerbread man and candy canes
+    cz, cy = ZF + 0.02, AF + 0.1
+    prof = [(-0.72, 0.0), (0.72, 0.0), (0.72, 0.3)]
+    for k in range(1, 8):
+        a = math.pi * k / 8
+        prof.append((0.72 * math.cos(a), 0.3 + 0.3 * math.sin(a)))
+    prof.append((-0.72, 0.3))
+    prism(prof, 0.06, red, loc=(0, cy, cz), axis="y", bevel=0.012)
+    inner = [(x * 0.9, z * 0.86 + 0.03) for x, z in prof]
+    prism(inner, 0.07, look("paint", "6e1620", "8c5a33", wear=0.3), loc=(0, cy, cz), axis="y", bevel=0.0)
+    border = [(x * 0.95, cz + z * 0.93 + 0.015) for x, z in prof[2:]]
+    tube([(x, cy - 0.04, z) for x, z in [(-0.69, cz + 0.02), (0.69, cz + 0.02)] + [(-x, z) for x, z in []]], 0.018, gold, seg=4)
+    tube([(x, cy - 0.04, z) for x, z in reversed(border)], 0.018, gold, seg=4, caps=False)
+    gingerbread_man(Matrix.Translation((0, cy - 0.06, cz + 0.08)), 0.42)
+    for s in (-1, 1):
+        candy_cane_small((s * 0.42, cy - 0.06, cz + 0.07), 0.3, 0.022, candy, ang=math.pi if s > 0 else 0.0)
+        rcyl(0.035, 0.02, (s * 0.25, cy - 0.06, cz + 0.42), gold, rot=(math.pi / 2, 0, 0), seg=6)
+        rbox((0.1, 0.1, 0.06), (s * 0.69, cy, cz + 0.62 - 0.32 + 0.03), gold)
+    lathe([(0.04, 0.0), (0.06, 0.03), (0.03, 0.07), (0.0, 0.1)], gold, (0, cy, cz + 0.6), seg=6)
+    for s in (-1, 1):
+        rod((s * 0.55, cy + 0.04, ZF - 0.04), (s * 0.55, cy + 0.04, cz + 0.25), 0.025, woodd, seg=5)
+
+    # ---------- fir garland along the valance: two swags, baubles, three bows
+    fir = look("wood", "2f6b3a", grain=2.5, wear=0.5, dirt=0.6, dirt_col="12301f")
+    rib = RIB(CRIMSON)
+    for a, b in ((-1.48, 0.0), (0.0, 1.48)):
+        pts = []
+        for k in range(9):
+            t = k / 8
+            pts.append((a + (b - a) * t, AF - 0.08, ZF - 0.02 - 0.2 * math.sin(math.pi * t)))
+        garland(pts, fir, rng, r=0.07, every=0.12)
+        cols = [CRIMSON, GOLD, "2c3763", GOLD]
+        for k, t in enumerate((0.25, 0.5, 0.75)):
+            xb = a + (b - a) * t
+            zb = ZF - 0.02 - 0.2 * math.sin(math.pi * t) - 0.1
+            bauble((xb, AF - 0.13, zb), 0.05, cols[(k + int(a < 0)) % 4])
+    for x in (-1.5, 0.0, 1.5):
+        small_bow(Matrix.Translation((x, AF - 0.16, ZF - 0.02)) @ Matrix.Rotation(math.pi / 2 * 0, 4, "Z"), 0.14, rib)
+
+    # ---------- walls
+    plank_panel(2.72, az(BY) - 0.15, 0.04, (0, BY + 0.03, (az(BY) - 0.15) / 2), woodl, n=13)
+    for i in range(13):
+        stud((-1.36 + 2.72 * (i + 0.5) / 13, BY + 0.005, 2.45), iron)
+    for z in (0.75, 2.2):
+        rbox((2.72, 0.04, 0.12), (0, BY + 0.07, z), woodd, long=0, chip=0.8)
+    rbox((0.1, 0.04, math.hypot(2.4, 1.45)), (0, BY + 0.075, 1.475), woodd, rot=(0, math.atan2(2.4, 1.45), 0), long=2)
+    rbox((2.8, 0.05, 0.08), (0, BY + 0.07, az(BY) - 0.2), red, long=0)
+    for s in (-1, 1):
+        plank_panel(BY - FY - 0.1, 1.02, 0.04, (s * PX, (FY + BY) / 2, 0.51), wood, rot=(0, 0, s * math.pi / 2),
+                    n=5, vertical=False)
+        rbox((0.08, BY - FY - 0.1, 0.08), (s * PX, (FY + BY) / 2, 1.06), woodd, long=1)
+
+    # ---------- counter: painted plank front with cream frame and a carved snowflake, plank top
+    CY, CT = FY + 0.06, 1.08
+    plank_panel(2 * PX - 0.12, 1.0, 0.04, (0, CY, 0.5), green, n=12)
+    for i in range(12):
+        stud((-(PX - 0.06) + 2 * (PX - 0.06) * (i + 0.5) / 12, CY - 0.025, 0.7), iron)
+    for z in (0.62, 0.98):
+        rbox((2 * PX - 0.1, 0.05, 0.07), (0, CY - 0.04, z), cream, long=0, chip=0.7)
+    for x in (-0.95, 0.95, -0.32, 0.32):
+        rbox((0.07, 0.05, 0.36), (x, CY - 0.04, 0.8), cream, long=2, chip=0.7)
+    flat_flake(Matrix.Translation((0, CY - 0.07, 0.8)) @ Matrix.Rotation(math.pi / 2, 4, "X"), 0.14,
+               look("paint", CREAM, "b98a70", wear=0.3, edge_r=0.004), t=0.02)
+    for x in (-0.64, 0.64):  # gold diamond studs and little candy canes crossed
+        rbox((0.09, 0.03, 0.09), (x, CY - 0.07, 0.8), gold, rot=(0, math.pi / 4, 0))
+        for s in (-1, 1):
+            candy_cane_small((x + s * 0.12, CY - 0.07, 0.68), 0.16, 0.012, candy, ang=0.0 if s < 0 else math.pi,
+                             lean=(-s * 0.05, 0.0))
+    for i, y in enumerate((-1.0, -0.78, -0.56)):
+        rbox((2 * PX + 0.06, 0.21, 0.06), (0, y + 0.04, CT - 0.03), woodl, long=0, chip=0.8)
+    rbox((2 * PX + 0.1, 0.06, 0.08), (0, -1.08, CT - 0.04), woodd, long=0, chip=0.8)
+
+    # ---------- goods on the counter (top at z = CT)
+    # toy nutcracker at the left end
+    nutcracker_figure(-1.12, -0.72, CT, 0.46)
+    # gingerbread men leaning on a little rack
+    rbox((0.5, 0.2, 0.025), (-0.62, -0.74, CT + 0.012), woodd)
+    rbox((0.5, 0.03, 0.18), (-0.62, -0.64, CT + 0.1), woodd, rot=(-0.25, 0, 0))
+    for k, x in enumerate((-0.78, -0.62, -0.46)):
+        gingerbread_man(Matrix.Translation((x, -0.7, CT + 0.03)) @ Matrix.Rotation(-0.25, 4, "X")
+                        @ Matrix.Rotation(rng.uniform(-0.1, 0.1), 4, "Y"), 0.2 + 0.02 * (k == 1))
+    # gingerbread house with icing roof
+    hx, hy = -0.12, -0.7
+    dough = look("paint", "a8642e", "6f4528", wear=0.4, edge_r=0.006)
+    rbox((0.24, 0.2, 0.17), (hx, hy, CT + 0.085), dough)
+    for s in (-1, 1):
+        rbox((0.3, 0.15, 0.025), (hx, hy + s * 0.06, CT + 0.21), look("paint", CREAM, "a8642e", wear=0.4),
+             rot=(s * 0.75, 0, 0))
+    prism([(-0.12, 0.0), (0.12, 0.0), (0.0, 0.1)], 0.2, dough, loc=(hx, hy, CT + 0.17), axis="y", bevel=0.0)
+    rbox((0.06, 0.012, 0.09), (hx, hy - 0.103, CT + 0.05), look("paint", "6e1620", "3b2418"), bevel=0.003)
+    for s in (-1, 1):
+        rbox((0.045, 0.012, 0.045), (hx + s * 0.075, hy - 0.103, CT + 0.11), look("glow", "ffb84d", "f0c85a"), bevel=0.0)
+    rcyl(0.03, 0.08, (hx + 0.07, hy + 0.04, CT + 0.2), look("paint", CRIMSON, "6e1620"), seg=6, base=True)
+    # glass jar of candy canes
+    jx, jy = 0.3, -0.68
+    crock = look("paint", CREAM, "8c5a33", wear=0.5, edge_r=0.008)
+    lathe([(0.075, 0.0), (0.09, 0.02), (0.095, 0.08), (0.085, 0.14), (0.095, 0.16)], crock, (jx, jy, CT), seg=8,
+          cap_top=False)
+    rcyl(0.093, 0.035, (jx, jy, CT + 0.055), red, seg=8, base=True, bevel=0.0)
+    for k in range(5):
+        a = k * 2 * math.pi / 5
+        candy_cane_small((jx + 0.04 * math.cos(a), jy + 0.04 * math.sin(a), CT + 0.03), 0.28, 0.013, candy,
+                         ang=a, lean=(0.04 * math.cos(a), 0.04 * math.sin(a)))
+    # mugs
+    for k, (mx, my, col) in enumerate(((0.58, -0.82, CRIMSON), (0.72, -0.7, CREAM))):
+        mug = look("paint", col, "8c5a33", wear=0.4, edge_r=0.006)
+        rcyl(0.055, 0.11, (mx, my, CT), mug, seg=8, base=True)
+        rcyl(0.057, 0.02, (mx, my, CT + 0.06), look("paint", "cf4a44" if col == CREAM else CREAM, "8c5a33"), seg=8,
+             base=True, bevel=0.0)
+        tube([(mx + 0.05, my, CT + 0.085), (mx + 0.09, my, CT + 0.08), (mx + 0.095, my, CT + 0.04),
+              (mx + 0.05, my, CT + 0.03)], 0.01, mug, seg=4)
+    # price slate on a little easel
+    sx_, sy_ = 0.62, -0.45
+    sm = Matrix.Translation((sx_, sy_, CT + 0.17)) @ Matrix.Rotation(-0.2, 4, "X")
+    for o in (rbox((0.26, 0.02, 0.2), (0, 0, 0), look("slate", "12301f", dirt_col="17131c"), bevel=0.003),
+              rbox((0.3, 0.03, 0.03), (0, 0.0, 0.115), woodd), rbox((0.3, 0.03, 0.03), (0, 0, -0.115), woodd),
+              rbox((0.03, 0.03, 0.26), (-0.15, 0, 0), woodd), rbox((0.03, 0.03, 0.26), (0.15, 0, 0), woodd),
+              rbox((0.1, 0.008, 0.016), (-0.05, -0.013, 0.04), look("flat", CREAM), bevel=0.0, rot=(0, 0.1, 0)),
+              rbox((0.06, 0.008, 0.016), (0.07, -0.013, 0.045), look("flat", CREAM), bevel=0.0, rot=(0, -0.2, 0)),
+              rbox((0.14, 0.008, 0.014), (-0.01, -0.013, -0.03), look("flat", "f0c85a"), bevel=0.0)):
+        o.data.transform(sm)
+    rod((sx_, sy_ + 0.12, CT), (sx_, sy_ + 0.02, CT + 0.2), 0.012, woodd, seg=4)
+    # candles on a brass tray
+    rcyl(0.12, 0.02, (1.0, -0.52, CT), gold, seg=8, base=True)
+    for k, (dx, dy, hh) in enumerate(((-0.05, 0.0, 0.16), (0.05, 0.03, 0.11), (0.0, -0.06, 0.08))):
+        rcyl(0.028, hh, (1.0 + dx, -0.52 + dy, CT + 0.02), look("flat", "f6e6cf", wear=0.3), seg=6, base=True)
+        lathe([(0.0, 0.0), (0.014, 0.015), (0.0, 0.05)], look("glow", "ffb84d", "f8e09a"),
+              (1.0 + dx, -0.52 + dy, CT + 0.02 + hh), seg=4)
+    # two presents at the right end
+    cheap_present(Matrix.Translation((1.2, -0.62, CT)) @ Matrix.Rotation(0.2, 4, "Z"), (0.22, 0.2, 0.16),
+                  paper("dots", CRIMSON, CREAM), RIB(GOLD))
+    cheap_present(Matrix.Translation((1.18, -0.6, CT + 0.17)) @ Matrix.Rotation(-0.3, 4, "Z"), (0.16, 0.15, 0.13),
+                  paper("stripes", GREEN, "1d4a2c"), RIB(CRIMSON))
+
+    # ---------- back shelves: jars of sweets, gingerbread houses, baskets of baubles
+    for z in (1.5, 2.02):
+        rbox((2 * PX - 0.16, 0.26, 0.04), (0, BY - 0.13, z), woodl, long=0, chip=0.8)
+        rbox((2 * PX - 0.16, 0.03, 0.06), (0, BY - 0.26, z + 0.01), red, long=0)
+        for x in (-1.0, 1.0):
+            prism([(0.0, 0.0), (0.2, 0.0), (0.0, -0.16)], 0.04, woodd, loc=(x, BY - 0.02, z - 0.02), rot=(0, 0, math.pi / 2),
+                  axis="x", bevel=0.0)
+    jar_cols = [(CRIMSON, CREAM), ("2f6b3a", "f0c85a"), ("dca93a", CRIMSON), ("d98a8a", CREAM), ("2c3763", "f6e6cf")]
+    for k, x in enumerate((-1.05, -0.78, 0.55, 0.82, 1.08)):
+        z = 1.52
+        c1, c2 = jar_cols[k]
+        lathe([(0.075, 0.0), (0.085, 0.02), (0.085, 0.17), (0.06, 0.2)], look("dots", c1, c2, dot_scale=30.0, dot_r=0.3),
+              (x, BY - 0.12, z), seg=7, cap_top=True)
+        rcyl(0.065, 0.04, (x, BY - 0.12, z + 0.2), gold if k % 2 else red, seg=7, base=True)
+    for k, x in enumerate((-0.35, 0.15)):
+        z = 1.52
+        rbox((0.2, 0.18, 0.15), (x, BY - 0.12, z + 0.075), dough)
+        for s in (-1, 1):
+            rbox((0.25, 0.13, 0.022), (x, BY - 0.12 + s * 0.055, z + 0.19), look("paint", CREAM, "a8642e", wear=0.4),
+                 rot=(s * 0.75, 0, 0))
+        prism([(-0.1, 0.0), (0.1, 0.0), (0.0, 0.085)], 0.18, dough, loc=(x, BY - 0.12, z + 0.15), axis="y", bevel=0.0)
+        rbox((0.04, 0.012, 0.04), (x, BY - 0.215, z + 0.09), look("glow", "ffb84d", "f0c85a"), bevel=0.0)
+    # top shelf: basket of baubles, a row of mugs, a present
+    bx = -0.7
+    lathe([(0.12, 0.0), (0.16, 0.02), (0.18, 0.12), (0.17, 0.14)], look("wood", "c4935e", grain=3.0), (bx, BY - 0.12, 2.04),
+          seg=8, cap_top=False)
+    for k in range(5):
+        a = k * 2 * math.pi / 5
+        bauble((bx + 0.08 * math.cos(a), BY - 0.12 + 0.07 * math.sin(a), 2.04 + 0.15), 0.05,
+               [CRIMSON, GOLD, "2f6b3a", "f6e6cf", "2c3763", "cf4a44"][k])
+    rod((bx - 0.16, BY - 0.12, 2.17), (bx + 0.16, BY - 0.12, 2.17), 0.012, woodd, seg=4)
+    for k, x in enumerate((-0.25, -0.05, 0.15, 0.35)):
+        col = [CRIMSON, "2f6b3a", CREAM, GOLD][k]
+        mug = look("paint", col, "8c5a33", wear=0.4, edge_r=0.006)
+        rcyl(0.05, 0.1, (x, BY - 0.12, 2.04), mug, seg=7, base=True)
+        tube([(x + 0.045, BY - 0.12, 2.12), (x + 0.085, BY - 0.12, 2.1), (x + 0.085, BY - 0.12, 2.07),
+              (x + 0.045, BY - 0.12, 2.06)], 0.009, mug, seg=4)
+    cheap_present(Matrix.Translation((0.8, BY - 0.12, 2.04)) @ Matrix.Rotation(0.15, 4, "Z"), (0.24, 0.2, 0.2),
+                  paper("stripes", CREAM, "cf4a44"), RIB(GREEN))
+    # small wreath on the back wall above the shelves
+    wr = 0.2
+    for k in range(10):
+        a = k / 10 * 2 * math.pi
+        ico(0.07, (wr * math.cos(a), BY - 0.03, 2.58 + wr * math.sin(a)), fir, sc=(1.2, 0.7, 1.0),
+            rot=(rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(0, 3)))
+    for k in range(4):
+        a = k / 4 * 2 * math.pi + 0.4
+        bauble((wr * math.cos(a), BY - 0.1, 2.58 + wr * math.sin(a)), 0.035, [CRIMSON, GOLD][k % 2])
+    small_bow(Matrix.Translation((0, BY - 0.1, 2.58 - wr)), 0.1, rib)
+
+    # ---------- gingerbread hearts on ribbons hanging from the header beam
+    for k, x in enumerate((-0.95, -0.32, 0.32, 0.95)):
+        drop = 0.32 + 0.08 * (k % 2)
+        s = 0.2 if k % 2 == 0 else 0.17
+        top = 2.52 - drop
+        rod((x, FY - 0.02, 2.58), (x, FY - 0.02, top + s * 0.9), 0.006, rib, seg=3)
+        gingerbread_heart(Matrix.Translation((x, FY - 0.02, top)) @ Matrix.Rotation(rng.uniform(-0.15, 0.15), 4, "Z"), s)
+
+
 if __name__ == "__main__":
     names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if names == ["all"]:

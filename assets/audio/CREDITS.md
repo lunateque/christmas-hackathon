@@ -57,3 +57,9 @@ Freesound sounds were taken from the high-quality preview of the page.
 | amb_wind | [Polar Wind](https://freesound.org/people/Fission9/sounds/521820/) | Fission9 | 35 s stereo loop from 1 s, 32 kHz |
 | town_bells | [Bells_distant_in_town.wav](https://freesound.org/people/ivolipa/sounds/266525/) | ivolipa | stereo, 32 kHz, 4 s fade-out |
 | music_box | [Musical Snow Globe - We Wish You A Merry Christmas](https://freesound.org/people/mhtaylor67/sounds/260556/) | mhtaylor67 | from 8 s (after the winding) to the end, 74.5 s; traditional carol, public domain melody |
+
+## OpenGameArt (CC0)
+
+| File | Source | Author | Extra edit |
+| --- | --- | --- | --- |
+| music_bed | [wintery loop](https://opengameart.org/content/wintery-loop) | Emma_MA | whole loop (44.3 s, piano, toy piano, woodwinds, sleigh bells), stereo, Ogg Vorbis q3; background music bed |
