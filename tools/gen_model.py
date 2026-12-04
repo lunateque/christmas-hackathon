@@ -78,6 +78,8 @@ def main():
     ap.add_argument("--rig", action="store_true", help="добавить скелет (только двуногий персонаж в T-позе)")
     ap.add_argument("--anims", nargs="*", default=[], help=f"готовые анимации, до 5 штук из: {' '.join(ANIMS)}")
     ap.add_argument("--balance", action="store_true")
+    ap.add_argument("--reuse", action="store_true",
+                    help="не генерировать модель заново: взять задачу модели из art_work/<имя>/model.json (для --rig/--anims)")
     a = ap.parse_args()
 
     start = balance()
@@ -94,15 +96,21 @@ def main():
     if not os.path.exists(image):
         raise SystemExit(f"Нет картинки {image}. Сначала tools/gen_image.py.")
 
-    task = run("/generation/image-to-model", {
-        "input": upload(image),
-        "model": MODEL,
-        "face_limit": a.faces,
-        "texture": True,
-        "pbr": False,                 # карты нормалей и металла не нужны: стиль плоский
-        "texture_quality": "standard",
-    }, "Модель")
+    if a.reuse:
+        prev = json.load(open(os.path.join(out, "model.json")))
+        task = {"task_id": prev["model_task"], "output": {}, "credits_consumed": 0}
+        print("Модель: беру готовую задачу", task["task_id"], flush=True)
+    else:
+        task = run("/generation/image-to-model", {
+            "input": upload(image),
+            "model": MODEL,
+            "face_limit": a.faces,
+            "texture": True,
+            "pbr": False,                 # карты нормалей и металла не нужны: стиль плоский
+            "texture_quality": "standard",
+        }, "Модель")
     log = {"model_task": task["task_id"], "faces": a.faces}
+    spent = float(task.get("credits_consumed") or 0)
     final = task
     if task["output"].get("rendered_image_url"):
         download(task["output"]["rendered_image_url"], os.path.join(out, "raw_preview.webp"))
@@ -112,6 +120,7 @@ def main():
             "input": task["task_id"], "model": RIG_MODEL, "rig_type": "biped", "spec": "mixamo", "out_format": "glb",
         }, "Скелет")
         log["rig_task"] = final["task_id"]
+        spent += float(final.get("credits_consumed") or 0)
         if a.anims:
             body = {"input": final["task_id"], "out_format": "glb", "animate_in_place": True}
             if len(a.anims) == 1:
@@ -120,6 +129,7 @@ def main():
                 body["animations"] = [f"preset:{n}" for n in a.anims]
             final = run("/animations/retarget", body, "Анимации")
             log["anim_task"] = final["task_id"]
+            spent += float(final.get("credits_consumed") or 0)
 
     o = final["output"]
     url = o.get("model_url") or o.get("model") or o.get("pbr_model_url") or o.get("base_model_url")
@@ -127,8 +137,14 @@ def main():
         raise SystemExit(f"В ответе Tripo нет ссылки на модель: {json.dumps(o)[:400]}")
     path = download(url, os.path.join(out, "raw.glb"))
     end = balance()
-    log["credits"] = round(start - end, 2)
+    if not spent:  # the task did not report its price: fall back to the balance difference
+        spent = start - end
+    log["credits"] = round(spent, 2)
     json.dump(log, open(os.path.join(out, "model.json"), "w"), indent=1)
+    with open(os.path.join(os.path.dirname(out), "budget.md"), "a", encoding="utf-8") as f:
+        what = "model" + (" + rig" if a.rig or a.anims else "") + (f" + anims {' '.join(a.anims)}" if a.anims else "")
+        f.write(f"| {time.strftime('%Y-%m-%d %H:%M')} | Tripo | {MODEL} faces {a.faces} | {a.name} | {what} | "
+                f"{spent:.0f} credits (${spent / 100:.2f}) | {os.environ.get('BUDGET_AGENT', 'art')} |\n")
     print(f"Готово: {os.path.relpath(path)}. Потрачено {start - end:.0f} кредитов, осталось {end:.0f} (${end / 100:.2f}).")
     print("Дальше: python3 tools/postprocess.py", a.name)
 

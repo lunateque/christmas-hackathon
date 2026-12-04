@@ -22,6 +22,10 @@ from _env import REFS, download, http, key, workdir
 
 BASE = "https://api.higgsfield.ai"
 ENDPOINT = "marketing-studio/image/flare"
+MODELS = {  # --model: endpoint and the price used for the budget log (USD per image)
+    "flare": ("marketing-studio/image/flare", 0.08),   # takes reference images
+    "zimage": ("z-image/turbo", 0.015),                # text only, cheap: tileable textures
+}
 
 STYLE = (
     "Match the art style of the attached reference images: a cozy Christmas toy world from a "
@@ -54,8 +58,13 @@ KINDS = {
         "background, the whole object inside the frame with a margin, no shadow, no text, no frame."
     ),
     "free": "{desc}",
+    "texture": (
+        "Seamless tileable square texture, flat orthographic top-down view filling the whole frame "
+        "edge to edge: {desc}. Hand-painted stylized game texture, chunky simple shapes, flat colors, "
+        "even lighting, no shadows, no perspective, no objects, no text, no border, no snow."
+    ),
 }
-ASPECT = {"character": "1:1", "prop": "1:1", "sprite": "1:1", "free": "16:9"}
+ASPECT = {"character": "1:1", "prop": "1:1", "sprite": "1:1", "free": "16:9", "texture": "1:1"}
 
 
 def auth():
@@ -84,6 +93,15 @@ def wait(status_url, timeout=900):
         delay = min(delay * 1.4, 10.0)
 
 
+def log_budget(endpoint, name, price, status):
+    """Каждый платный вызов — строка в art_work/budget.md (общий журнал команды)."""
+    path = os.path.join(os.path.dirname(REFS), "art_work", "budget.md")
+    charged = price if status == "completed" else 0.0
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"| {time.strftime('%Y-%m-%d %H:%M')} | Higgsfield | {endpoint} | {name} | {status} | "
+                f"${charged:.3f} (est.) | {os.environ.get('BUDGET_AGENT', 'art')} |\n")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("name", help="имя ассета латиницей, например nutcracker")
@@ -94,7 +112,10 @@ def main():
     ap.add_argument("--quality", default="medium", choices=["low", "medium", "high"])
     ap.add_argument("--resolution", default="1k", choices=["1k", "2k"])
     ap.add_argument("--aspect", help="соотношение сторон, по умолчанию по виду")
+    ap.add_argument("--model", default="flare", choices=list(MODELS),
+                    help="flare: с образцами из References; zimage: дёшево, только текст (текстуры)")
     a = ap.parse_args()
+    endpoint, price = MODELS[a.model]
 
     refs = a.refs if a.refs is not None else sorted(
         p for p in glob.glob(os.path.join(REFS, "*")) if p.lower().endswith((".webp", ".png", ".jpg", ".jpeg")))
@@ -103,18 +124,23 @@ def main():
         raise SystemExit("В References нет картинок, образцов стиля нет.")
     out = workdir(a.name)
     prompt = KINDS[a.kind].format(desc=a.desc.strip().rstrip("."))
-    print(f"Загружаю образцы: {len(refs)} шт.", flush=True)
-    args = {
-        "prompt": prompt,
-        "image_urls": [upload(p) for p in refs],
-        "resolution": a.resolution,
-        "aspect_ratio": a.aspect or ASPECT[a.kind],
-        "quality": a.quality,
-        "enhance_prompt": False,
-    }
-    sub = http("POST", f"{BASE}/{ENDPOINT}", auth(), args)
+    if a.model == "zimage":
+        args = {"prompt": prompt[:800], "resolution": a.resolution,
+                "aspect_ratio": a.aspect or ASPECT[a.kind], "prompt_extend": False}
+    else:
+        print(f"Загружаю образцы: {len(refs)} шт.", flush=True)
+        args = {
+            "prompt": prompt,
+            "image_urls": [upload(p) for p in refs],
+            "resolution": a.resolution,
+            "aspect_ratio": a.aspect or ASPECT[a.kind],
+            "quality": a.quality,
+            "enhance_prompt": False,
+        }
+    sub = http("POST", f"{BASE}/{endpoint}", auth(), args)
     print("Задача отправлена:", sub.get("request_id"), flush=True)
     st = wait(sub.get("status_url") or f"{BASE}/requests/{sub['request_id']}/status")
+    log_budget(endpoint, a.name, price, st.get("status"))
     if st.get("status") != "completed":
         raise SystemExit(f"Картинка не получилась, статус {st.get('status')}: {json.dumps(st)[:600]}")
     url = st["images"][0]["url"]

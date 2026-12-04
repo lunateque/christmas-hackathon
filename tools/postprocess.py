@@ -133,7 +133,8 @@ def process_glb(src, dst, size, pal):
         return blob[o:o + v["byteLength"]]
 
     # 1. Материалы: оставить только цвет и свечение, убрать блеск
-    keep = []  # номера старых текстур в порядке появления
+    keep = []  # номера старых текстур в порядке появления (одна картинка — одна текстура, без копий)
+    first_of_source = {}
     for m in gltf.get("materials", []):
         for k in ("normalTexture", "occlusionTexture"):
             m.pop(k, None)
@@ -142,9 +143,10 @@ def process_glb(src, dst, size, pal):
         pbr["metallicFactor"], pbr["roughnessFactor"] = 0.0, 1.0
         for slot in (pbr.get("baseColorTexture"), m.get("emissiveTexture")):
             if slot is not None:
-                if slot["index"] not in keep:
-                    keep.append(slot["index"])
-                slot["index"] = keep.index(slot["index"])
+                idx = first_of_source.setdefault(tex_source(textures[slot["index"]]), slot["index"])
+                if idx not in keep:
+                    keep.append(idx)
+                slot["index"] = keep.index(idx)
 
     # 2. Картинки: уменьшить и привести к палитре
     new_images, new_textures, payload, report = [], [], [], []

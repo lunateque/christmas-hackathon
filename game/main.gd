@@ -1,0 +1,729 @@
+extends Node
+## Game root: builds the low-resolution 3D screen with the post pass, the world, the player and the UI,
+## and runs the loop: dig snow -> carry it to the workshop -> the receiver pays acorns -> buy better tools.
+
+enum Mode { WALK, SHOP, DRIVE }
+
+const RENDER_SHRINK := 2
+const REACH := 3.4
+const COUNTER_RANGE := 1.8
+const BELT_RANGE := 2.6
+const MACHINE_RANGE := 3.4
+const HATCH_RANGE := 5.5
+const SLED_RANGE := 9.0
+const DROP_UNITS := 2.0
+const DROP_INTERVAL := 0.18
+const CAMERA_BLEND := 0.45
+const HUD_SCENE := "res://ui/hud.tscn"
+const SHOP_SCENE := "res://ui/shop.tscn"
+
+var progress := Progress.new()
+var mode := Mode.WALK
+var world: World
+var snow: SnowField
+var player: Player
+var viewmodel: Viewmodel
+var fx: SnowFx
+var receiver: Receiver
+var sled: Sled
+var machines := {}
+var driving: Machine
+var hud: CanvasLayer
+var shop: CanvasLayer
+var audio: Audio
+var cam: Camera3D
+var vm_cam: Camera3D
+var screen: SubViewportContainer
+var world_view: SubViewport
+var vm_view: SubViewport
+var vm_rect: TextureRect
+var post: ShaderMaterial
+var snow_cover_material: ShaderMaterial
+var ready_done := false
+var mouse_captured := false
+var actions: Array = []
+var aim := {}
+
+var _cam_from := Transform3D.IDENTITY
+var _cam_blend := 1.0
+var _drop_timer := 0.0
+var _esc_block := 0.0
+var _warmth := 0.0
+# Night outside, warm lamplight in the workshop: the town environment blends to these inside.
+const INSIDE_AMBIENT := Color(0.62, 0.42, 0.26)
+const INSIDE_FOG := Color(0.24, 0.14, 0.07)
+# The hands have their own environment: no fog, a soft neutral ambient so the red sleeves and painted
+# wood read at night, and a grey reflection so the steel blade stays steel instead of mirroring the blue sky.
+const HANDS_AMBIENT_OUT := Color(0.64, 0.62, 0.70)
+const HANDS_AMBIENT_IN := Color(0.86, 0.66, 0.48)
+var _env: Environment
+var _env_out := {}
+var _moon: DirectionalLight3D
+var _moon_energy := 0.0
+var _hands_env: Environment
+var _last_prompts: Array = []
+var _last_objective := []
+var _hopper_full_told := false
+var _marker_shown := false
+var _click_consumed := false   # the click that re-captured the mouse must not dig or drop
+
+
+func _ready() -> void:
+	_build_screen()
+	world = World.new()
+	world.name = "World"
+	world_view.add_child(world)
+	world.build()
+	_ensure_fog()
+	cam = Camera3D.new()
+	cam.name = "ViewCamera"
+	cam.fov = 72.0
+	cam.near = 0.05
+	cam.far = 400.0
+	cam.cull_mask = 0xFFFFF & ~Viewmodel.LAYER
+	world.add_child(cam)
+	cam.make_current()
+	viewmodel = Viewmodel.new()
+	cam.add_child(viewmodel)
+	# A soft fill that lights only the hands, so they read in the dark like in the concept art.
+	var hand_light := OmniLight3D.new()
+	hand_light.light_cull_mask = Viewmodel.LAYER
+	hand_light.light_color = Color(1.0, 0.86, 0.7)
+	hand_light.light_energy = 1.1
+	hand_light.omni_range = 3.0
+	hand_light.position = Vector3(0.4, 0.6, 0.3)
+	cam.add_child(hand_light)
+	viewmodel.impact.connect(_on_swing_impact)
+	vm_cam = Camera3D.new()
+	vm_cam.fov = 62.0
+	vm_cam.near = 0.03
+	vm_cam.far = 10.0
+	vm_cam.cull_mask = Viewmodel.LAYER
+	vm_view.add_child(vm_cam)
+	vm_cam.make_current()
+	_setup_lighting()
+	fx = SnowFx.new()
+	world.add_child(fx)
+
+	# The snow mask needs the art collision in the physics space.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	snow = SnowField.new()
+	snow.name = "Snow"
+	world.add_child(snow)
+	var area := world.snow_area()
+	var keep_clear := []
+	for m in ["PlayerSpawn", "WorkshopDoor", "IntakeHatch", "MachineParking"]:
+		keep_clear.append(world.marker(m).origin)
+	for i in Catalog.MACHINES.size():
+		keep_clear.append(_parking_spot(i).origin)
+	snow.setup(area["center"], area["size"], keep_clear, [world.interior_box], world.get_world_3d().direct_space_state)
+	_apply_snow_cover()
+
+	player = Player.new()
+	player.name = "Player"
+	world.add_child(player)
+	player.place(world.marker("PlayerSpawn"))
+	receiver = Receiver.new()
+	receiver.name = "Receiver"
+	world.add_child(receiver)
+	receiver.setup(world)
+	receiver.paid.connect(_on_receiver_paid)
+	receiver.show_rate(progress.bucket_capacity())
+
+	hud = (load(HUD_SCENE) as PackedScene).instantiate() as CanvasLayer
+	add_child(hud)
+	shop = (load(SHOP_SCENE) as PackedScene).instantiate() as CanvasLayer
+	add_child(shop)
+	shop.purchase_requested.connect(_on_purchase_requested)
+	shop.equip_requested.connect(_on_equip_requested)
+	shop.closed.connect(_on_shop_closed)
+	progress.acorns_changed.connect(hud.set_currency)
+	hud.set_currency(progress.acorns)
+	audio = Audio.new()
+	audio.name = "Audio"
+	add_child(audio)
+	audio.attach(self)
+
+	viewmodel.show_item(progress.equipped)
+	_cam_from = player.eye_transform()
+	_capture_mouse(true)
+	ready_done = true
+
+
+func _build_screen() -> void:
+	screen = SubViewportContainer.new()
+	screen.name = "Screen"
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.stretch = true
+	screen.stretch_shrink = RENDER_SHRINK
+	screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	post = ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	screen.material = post
+	var holder := Control.new()
+	holder.name = "ScreenHolder"
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	holder.add_child(screen)
+	world_view = SubViewport.new()
+	world_view.name = "WorldView"
+	world_view.msaa_3d = Viewport.MSAA_DISABLED
+	world_view.audio_listener_enable_3d = true
+	screen.add_child(world_view)
+	vm_view = SubViewport.new()
+	vm_view.name = "ViewmodelView"
+	vm_view.transparent_bg = true
+	vm_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vm_view.gui_disable_input = true
+	world_view.add_child(vm_view)
+	vm_rect = TextureRect.new()
+	vm_rect.name = "Viewmodel"
+	vm_rect.texture = vm_view.get_texture()
+	vm_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vm_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	world_view.add_child(vm_rect)
+
+
+func _setup_lighting() -> void:
+	for we in world.town.find_children("*", "WorldEnvironment", true, false):
+		_env = (we as WorldEnvironment).environment
+	if _env != null:
+		_env_out = {"ambient": _env.ambient_light_color, "energy": _env.ambient_light_energy,
+			"sky": _env.ambient_light_sky_contribution, "fog": _env.fog_light_color, "density": _env.fog_density,
+			"reflect": _env.reflected_light_source}
+	for d in world.town.find_children("*", "DirectionalLight3D", true, false):
+		_moon = d as DirectionalLight3D
+		_moon_energy = _moon.light_energy
+		break
+	_hands_env = Environment.new()
+	_hands_env.background_mode = Environment.BG_COLOR
+	_hands_env.background_color = Color(0.42, 0.42, 0.45)
+	_hands_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_hands_env.ambient_light_color = HANDS_AMBIENT_OUT
+	_hands_env.ambient_light_energy = 0.85
+	_hands_env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	_hands_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_hands_env.tonemap_exposure = 1.1
+	vm_cam.environment = _hands_env
+
+
+## 0 = outdoors at night, 1 = inside the warm workshop.
+func _apply_warmth(w: float) -> void:
+	if _env != null:
+		_env.ambient_light_color = (_env_out["ambient"] as Color).lerp(INSIDE_AMBIENT, w)
+		_env.ambient_light_energy = lerpf(_env_out["energy"], 0.75, w)
+		_env.ambient_light_sky_contribution = lerpf(_env_out["sky"], 0.0, w)
+		_env.fog_light_color = (_env_out["fog"] as Color).lerp(INSIDE_FOG, w)
+		_env.fog_density = lerpf(_env_out["density"], 0.003, w)
+		# Indoors nothing mirrors the night sky (it tinted the plank walls purple).
+		_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if w > 0.5 else _env_out["reflect"]
+	if _moon != null:
+		_moon.light_energy = _moon_energy * (1.0 - 0.85 * w)
+	_hands_env.ambient_light_color = HANDS_AMBIENT_OUT.lerp(HANDS_AMBIENT_IN, w)
+
+
+func _ensure_fog() -> void:
+	for we in world.town.find_children("*", "WorldEnvironment", true, false):
+		var env := (we as WorldEnvironment).environment
+		if env != null and not env.fog_enabled:
+			env.fog_enabled = true
+			env.fog_light_color = Color(0.16, 0.16, 0.32)
+			env.fog_density = 0.018
+			env.fog_sky_affect = 0.4
+
+
+## Snow caps for the snow-free town models: everything facing the sky gets covered.
+func _apply_snow_cover() -> void:
+	var cover := ShaderMaterial.new()
+	snow_cover_material = cover
+	cover.shader = load("res://shaders/snow_cover.gdshader")
+	cover.set_shader_parameter("box_min", world.interior_box.position)
+	cover.set_shader_parameter("box_max", world.interior_box.end)
+	for mi in world.town.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		# The flat ground has its own look (and lies under the diggable snow anyway).
+		if m.material_overlay == null and m.name != "Ground":
+			m.material_overlay = cover
+
+
+func _capture_mouse(on: bool) -> void:
+	mouse_captured = on
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+
+
+func _input(event: InputEvent) -> void:
+	if not ready_done:
+		return
+	if event is InputEventMouseMotion and mouse_captured:
+		var rel := (event as InputEventMouseMotion).screen_relative
+		if mode == Mode.WALK:
+			player.look(rel)
+			viewmodel.add_sway(rel)
+		elif mode == Mode.DRIVE:
+			driving.look(rel)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not ready_done or mode == Mode.SHOP:
+		return
+	if event.is_action_pressed("ui_cancel") and _esc_block <= 0.0:
+		_capture_mouse(false)
+	elif event is InputEventMouseButton and event.pressed and not mouse_captured:
+		_capture_mouse(true)
+		_click_consumed = true
+		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if not ready_done:
+		return
+	_esc_block = maxf(0.0, _esc_block - delta)
+	if vm_view.size != world_view.size:
+		vm_view.size = world_view.size
+		vm_rect.size = Vector2(world_view.size)
+	match mode:
+		Mode.WALK:
+			_walk(delta)
+		Mode.DRIVE:
+			_drive()
+	_update_camera(delta)
+	var speed := Vector2(player.velocity.x, player.velocity.z).length() if mode == Mode.WALK else 0.0
+	viewmodel.update_pose(delta, player.bob_phase, speed)
+	fx.follow(cam.global_position, world.interior_box)
+	if sled != null:
+		sled.follow(player.global_position, delta)
+		sled.set_fill(progress.sled / float(Catalog.SLED_CAPACITY))
+	var inside := world.is_inside(cam.global_position - Vector3.UP * 0.5)
+	var w := move_toward(_warmth, 1.0 if inside else 0.0, delta * 1.5)
+	if w != _warmth:
+		_apply_warmth(smoothstep(0.0, 1.0, w))
+	_warmth = w
+	post.set_shader_parameter("warmth", _warmth)
+	post.set_shader_parameter("low_res", Vector2(world_view.size))
+	_update_hud(inside)
+
+
+# --- Walking: dig, drop, carry, interact -------------------------------------------------
+
+func _walk(delta: float) -> void:
+	aim = _aim()
+	actions = _walk_actions()
+	var item := progress.equipped
+	var inside := world.is_inside(player.global_position)
+	if progress.bucket > 0.0 and (inside or not can_collect()):
+		item = "bucket"
+	viewmodel.show_item(item)
+	viewmodel.set_fill(progress.bucket / float(progress.bucket_capacity()))
+
+	var can_act := mouse_captured and not _click_consumed
+	if _click_consumed and not Input.is_action_pressed("dig") and not Input.is_action_pressed("drop"):
+		_click_consumed = false
+	if can_act and Input.is_action_just_pressed("interact"):
+		_run_first_action("E")
+	if can_act and (Input.is_action_pressed("dig") or Input.is_action_just_pressed("dig")):
+		if not can_collect():
+			if Input.is_action_just_pressed("dig"):
+				Audio.play("notify")
+				hud.show_notification("The bucket is full. Bring it to the workshop!", Catalog.icon_path("bucket_1"))
+		elif viewmodel.swing(progress.tool()["swing"]):
+			pass
+	_drop_timer = maxf(0.0, _drop_timer - delta)
+	if can_act and (Input.is_action_pressed("drop") or Input.is_action_just_pressed("drop")) and _drop_timer <= 0.0:
+		_drop_snow()
+
+
+## Room for more snow: the bucket, or the sled if it is close by.
+func can_collect() -> bool:
+	if not progress.bucket_full():
+		return true
+	return _sled_near() and progress.sled < float(Catalog.SLED_CAPACITY) - 0.01
+
+
+func _sled_near() -> bool:
+	return sled != null and sled.global_position.distance_to(player.global_position) < SLED_RANGE
+
+
+func carried_load() -> float:
+	return progress.bucket + (progress.sled if _sled_near() else 0.0)
+
+
+func _aim() -> Dictionary:
+	var from := cam.global_position
+	var dir := -cam.global_basis.z
+	# Props and buildings through physics; the snow surface by marching the heightfield itself
+	# (the physics heightfield ray sometimes slips through a cell next to a dug hole).
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * REACH, 1)
+	q.exclude = [player.get_rid()]
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
+	var reach := REACH if hit.is_empty() else from.distance_to(hit.position)
+	var snow_t := snow.ray_hit(from, dir, reach)
+	if snow_t < 0.0 and hit.is_empty():
+		return {"hit": false}
+	var p: Vector3 = from + dir * snow_t if snow_t >= 0.0 else hit.position
+	var in_area := snow.in_area(p.x, p.z) and not world.is_inside(p)
+	return {"hit": true, "pos": p, "in_area": in_area, "snow": in_area and snow.depth_at(p.x, p.z) > 0.03}
+
+
+func _near(marker_name: String, range_m: float) -> bool:
+	var n := world.node(marker_name) as Node3D
+	if n == null:
+		return false
+	var d := n.global_position - player.global_position
+	return Vector2(d.x, d.z).length() < range_m and absf(d.y) < 2.5
+
+
+func _walk_actions() -> Array:
+	var out := []
+	if carried_load() > 0.0 and _near("ConveyorStart", BELT_RANGE):
+		out.append({"keys": ["E"], "text": "Place bucket", "do": _place_bucket})
+	if _near("ShopCounter", COUNTER_RANGE):
+		out.append({"keys": ["E"], "text": "Talk", "do": open_shop})
+	var nearest := _nearest_machine()
+	if nearest != null:
+		out.append({"keys": ["E"], "text": "Get in", "do": _enter_machine.bind(nearest)})
+	if sled != null and progress.sled > 0.0 and _sled_near() and _near("IntakeHatch", HATCH_RANGE):
+		out.append({"keys": ["E"], "text": "Unload sled", "do": _unload_sled})
+	# Only the first E action is offered; the rest would be confusing.
+	var e_seen := false
+	var filtered := []
+	for a in out:
+		if not e_seen:
+			filtered.append(a)
+			e_seen = true
+	if aim.get("snow", false) and can_collect():
+		filtered.append({"keys": ["LMB"], "text": "Dig"})
+	if progress.bucket > 0.0 and aim.get("in_area", false):
+		filtered.append({"keys": ["RMB"], "text": "Drop snow"})
+	return filtered
+
+
+func _nearest_machine() -> Machine:
+	var best: Machine = null
+	var best_d := MACHINE_RANGE
+	for id in machines:
+		var m: Machine = machines[id]
+		var d := m.global_position.distance_to(player.global_position)
+		if d < best_d:
+			best_d = d
+			best = m
+	return best
+
+
+func _run_first_action(key: String) -> void:
+	for a in actions:
+		if key in a["keys"] and a.has("do"):
+			(a["do"] as Callable).call()
+			return
+
+
+func _on_swing_impact() -> void:
+	var a := _aim()
+	if not a.get("snow", false):
+		return
+	var t := progress.tool()
+	var room := float(progress.bucket_capacity()) - progress.bucket
+	if _sled_near():
+		room += float(Catalog.SLED_CAPACITY) - progress.sled
+	var want := minf(float(t["scoop"]), room)
+	if want <= 0.0:
+		return
+	var was_full := progress.bucket_full()
+	var removed := snow.dig(a["pos"], t["radius"], want / Catalog.UNITS_PER_M3)
+	var units := removed * Catalog.UNITS_PER_M3
+	var left := units - progress.add_to_bucket(units)
+	if left > 0.0 and _sled_near():
+		progress.add_to_sled(left)
+	Audio.play("dig_" + progress.equipped)
+	if progress.bucket_full() and not was_full:
+		Audio.play("bucket_full")
+	var to_cam: Vector3 = (cam.global_position - a["pos"]).normalized()
+	fx.burst(a["pos"] + Vector3.UP * 0.1, Vector3.UP * 1.4 + to_cam * 0.5, 16 if t["scoop"] < 3.0 else 26)
+
+
+func _drop_snow() -> void:
+	if progress.bucket <= 0.0 or not aim.get("in_area", false):
+		return
+	_drop_timer = DROP_INTERVAL
+	var units := minf(DROP_UNITS, progress.bucket)
+	var placed := snow.pile(aim["pos"], 0.5, units / Catalog.UNITS_PER_M3)
+	progress.bucket = maxf(0.0, progress.bucket - placed * Catalog.UNITS_PER_M3)
+	Audio.play("drop")
+	if progress.bucket < 0.01:
+		progress.bucket = 0.0
+	fx.burst(aim["pos"] + Vector3.UP * 0.4, Vector3.DOWN + Vector3.UP * 0.3, 10)
+
+
+func _place_bucket() -> void:
+	var units := progress.bucket
+	if _sled_near():
+		units += progress.sled
+		progress.sled = 0.0
+	progress.bucket = 0.0
+	receiver.place_bucket(units)
+	Audio.play("bucket_place")
+	hud.show_notification("The bucket rides into the furnace...")
+
+
+func _unload_sled() -> void:
+	var units := progress.sled
+	progress.sled = 0.0
+	receiver.feed(units)
+	Audio.play("unload")
+
+
+func _on_receiver_paid(acorns: int, _units: float) -> void:
+	if acorns <= 0:
+		return
+	progress.add_acorns(acorns)
+	Audio.pay_out(acorns)
+	hud.show_notification("+%d acorns" % acorns, Catalog.icon_path("acorn"))
+
+
+# --- Shop --------------------------------------------------------------------------------
+
+func open_shop() -> void:
+	if mode != Mode.WALK:
+		return
+	mode = Mode.SHOP
+	player.controls_enabled = false
+	_capture_mouse(false)
+	_blend_camera()
+	viewmodel.show_item("")
+	hud.set_prompts([])
+	_last_prompts = []
+	hud.set_hud_visible(false)
+	shop.open(Catalog.shop_items(), progress.acorns, progress.owned, progress.equipped)
+
+
+func _on_shop_closed() -> void:
+	if mode != Mode.SHOP:
+		return
+	mode = Mode.WALK
+	player.controls_enabled = true
+	_esc_block = 0.3
+	_blend_camera()
+	hud.set_hud_visible(true)
+	_capture_mouse(true)
+
+
+func _on_purchase_requested(id: String) -> void:
+	var err := progress.buy(id)
+	if err != "":
+		Audio.play("deny")
+		hud.show_notification(err)
+	else:
+		Audio.play("buy")
+		_apply_purchase(id)
+	if shop.is_open():
+		shop.refresh(progress.acorns, progress.owned, progress.equipped)
+
+
+func _on_equip_requested(id: String) -> void:
+	if Catalog.is_machine(id) and machines.has(id):
+		hud.show_notification("The %s waits by the workshop." % Catalog.item(id)["name"])
+	if progress.equip(id):
+		Audio.play("equip")
+	if shop.is_open():
+		shop.refresh(progress.acorns, progress.owned, progress.equipped)
+
+
+func _apply_purchase(id: String) -> void:
+	var item_name: String = Catalog.item(id)["name"]
+	if Catalog.BUCKET_CAPACITY.has(id):
+		receiver.show_rate(progress.bucket_capacity())
+	elif id == "sled":
+		sled = Sled.new()
+		sled.name = "Sled"
+		world.add_child(sled)
+		sled.start_at(player.global_position - player.flat_forward() * 1.5)
+	elif Catalog.is_machine(id):
+		_spawn_machine(id)
+		item_name += " (parked outside)"
+	hud.show_notification("Bought: " + item_name, Catalog.icon_path(id))
+
+
+## Machines park side by side, along the parking marker's X axis.
+func _parking_spot(index: int) -> Transform3D:
+	var t := world.marker("MachineParking")
+	t.origin += t.basis.x * 4.0 * float(index)
+	return t
+
+
+func _spawn_machine(id: String) -> void:
+	var m := Machine.new()
+	world.add_child(m)
+	m.setup(id, snow)
+	var t := _parking_spot(machines.size())
+	t.origin.y += 0.3
+	m.global_transform = t
+	m.scooped.connect(func(p: Vector3, d: Vector3): fx.burst(p, d, 14))
+	machines[id] = m
+
+
+# --- Machines ----------------------------------------------------------------------------
+
+func _enter_machine(m: Machine) -> void:
+	mode = Mode.DRIVE
+	driving = m
+	m.driven = true
+	m.look_yaw = 0.0
+	Audio.play("get_in")
+	Audio.play("plow_start" if m.id == "snowplow" else "dozer_start")
+	player.controls_enabled = false
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	player.collision_layer = 0
+	_blend_camera()
+	viewmodel.show_item("")
+
+
+func _exit_machine() -> void:
+	var m := driving
+	m.driven = false
+	driving = null
+	mode = Mode.WALK
+	Audio.play("get_out")
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	player.collision_layer = 4
+	player.controls_enabled = true
+	player.global_position = _free_spot_beside(m)
+	player.velocity = Vector3.ZERO
+	player.yaw = m.global_rotation.y
+	player.pitch = 0.0
+	_blend_camera()
+
+
+func _free_spot_beside(m: Machine) -> Vector3:
+	var space := world.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = Player.RADIUS
+	cap.height = Player.HEIGHT
+	q.shape = cap
+	q.collision_mask = 1 | 8
+	var from := m.global_position + Vector3.UP * 1.0
+	var inside := world.is_inside(m.global_position)
+	# Left, right, behind, in front: the first spot that is free and in plain reach (no wall
+	# in between, so a machine parked against the workshop never drops the player indoors).
+	for off in [Vector3(-2.2, 0, 0), Vector3(2.2, 0, 0), Vector3(0, 0, 3.0), Vector3(0, 0, -3.4)]:
+		var p: Vector3 = m.global_position + m.global_basis * off
+		p.y = maxf(p.y, snow.depth_at(p.x, p.z)) + 0.1
+		if world.is_inside(p) != inside:
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(from, p + Vector3.UP * 0.9, 1)
+		if not space.intersect_ray(ray).is_empty():
+			continue
+		q.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (Player.HEIGHT * 0.5 + 0.05))
+		if space.intersect_shape(q, 1).is_empty():
+			return p
+	return m.global_position + Vector3.UP * 2.5
+
+
+func _drive() -> void:
+	var m := driving
+	if m.is_full() and not _hopper_full_told:
+		_hopper_full_told = true
+		Audio.play("notify")
+		hud.show_notification("The hopper is full. Unload it at the intake hatch!", Catalog.icon_path(m.id))
+	elif not m.is_full():
+		_hopper_full_told = false
+	actions = []
+	if m.hopper > 0.0 and _near_point(world.marker("IntakeHatch").origin, m.global_position, HATCH_RANGE):
+		actions.append({"keys": ["E"], "text": "Unload", "do": _unload_machine})
+	else:
+		actions.append({"keys": ["E"], "text": "Get out", "do": _exit_machine})
+	actions.append({"keys": ["W", "S"], "text": "Drive"})
+	actions.append({"keys": ["A", "D"], "text": "Steer"})
+	if Input.is_action_just_pressed("interact"):
+		_run_first_action("E")
+
+
+func _near_point(a: Vector3, b: Vector3, range_m: float) -> bool:
+	return Vector2(a.x - b.x, a.z - b.z).length() < range_m
+
+
+func _unload_machine() -> void:
+	var units := driving.take_all()
+	receiver.feed(units)
+	Audio.play("unload")
+
+
+# --- Camera and HUD ----------------------------------------------------------------------
+
+func _blend_camera() -> void:
+	_cam_from = cam.global_transform
+	_cam_blend = 0.0
+
+
+func _update_camera(delta: float) -> void:
+	var target: Transform3D
+	match mode:
+		Mode.WALK:
+			# Never let the eye end up inside a parked machine (its blade and chimney stick out of
+			# the collision capsule).
+			for m in machines.values():
+				(m as Machine).push_out(player, player.eye_transform().origin, cam.near + 0.12)
+			target = player.eye_transform()
+		Mode.DRIVE:
+			target = driving.seat_transform()
+		Mode.SHOP:
+			target = world.marker("ShopCamera")
+	var t := target
+	if _cam_blend < 1.0:
+		_cam_blend = minf(1.0, _cam_blend + delta / CAMERA_BLEND)
+		t = _cam_from.interpolate_with(target, ease(_cam_blend, -2.0))
+	cam.global_transform = t
+	vm_cam.global_transform = t
+	viewmodel.visible = mode == Mode.WALK
+
+
+func _update_hud(inside: bool) -> void:
+	if mode == Mode.SHOP:
+		return
+	var title := "Collect snow"
+	var value := progress.bucket
+	var cap := float(progress.bucket_capacity())
+	if sled != null:
+		value += progress.sled
+		cap += Catalog.SLED_CAPACITY
+	if mode == Mode.DRIVE:
+		title = "Unload at the hatch" if driving.is_full() else "Fill the hopper"
+		value = driving.hopper
+		cap = driving.capacity()
+	elif inside and carried_load() > 0.0:
+		title = "Put it on the belt"
+	elif not can_collect():
+		title = "Deliver the snow"
+	var objective := [title, roundf(value), cap]
+	if objective != _last_objective:
+		_last_objective = objective
+		hud.set_objective(title, roundf(value), cap)
+
+	var prompts := []
+	for a in actions:
+		prompts.append({"keys": a["keys"], "text": a["text"]})
+	if prompts != _last_prompts:
+		_last_prompts = prompts
+		hud.set_prompts(prompts)
+
+	var highlight: bool = aim.get("snow", false) or actions.any(func(a): return "E" in a["keys"])
+	hud.set_crosshair(mode == Mode.WALK, mode == Mode.WALK and highlight)
+
+	var marker_at = null
+	var icon := Catalog.icon_path("bucket_1")
+	if mode == Mode.WALK and carried_load() > 0.0 and inside:
+		marker_at = world.marker("ConveyorStart").origin + Vector3.UP * 0.6
+	elif mode == Mode.WALK and not can_collect():
+		marker_at = world.marker("WorkshopDoor").origin + Vector3.UP * 2.2
+	elif mode == Mode.DRIVE and driving.is_full():
+		marker_at = world.marker("IntakeHatch").origin + Vector3.UP * 1.5
+		icon = Catalog.icon_path(driving.id)
+	if marker_at != null and not cam.is_position_behind(marker_at):
+		var scale := screen.size / Vector2(world_view.size)
+		hud.set_world_marker(true, screen.global_position + cam.unproject_position(marker_at) * scale, icon)
+		_marker_shown = true
+	elif _marker_shown:
+		hud.set_world_marker(false)
+		_marker_shown = false

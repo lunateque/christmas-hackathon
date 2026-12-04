@@ -1,0 +1,552 @@
+class_name Hud
+extends CanvasLayer
+## In-game HUD. Restrained (RDR2 / TLOU): plain text with soft shadows, one brass ornament (the acorn plate).
+## All methods are cheap to call every frame: they only rebuild when the value really changes.
+
+const MARGIN := Vector2(40, 32)
+const BAR_W := 300.0
+
+var _built := false
+var _root: Control
+var _obj_box: VBoxContainer
+var _obj_title: Label
+var _obj_bar: Control
+var _obj_value: Label
+var _obj_row: HBoxContainer
+var _plate: PanelContainer
+var _plate_count: Label
+var _plate_delta: Label
+var _prompts: HBoxContainer
+var _toasts: VBoxContainer
+var _cross: Control
+var _marker: Control
+var _marker_icon: TextureRect
+var _shade_tl: TextureRect
+var _shade_bl: TextureRect
+
+var _bar_value := 0.0      # shown fraction (eases toward target)
+var _bar_target := 0.0
+var _bar_full := false
+var _obj_key := ""
+var _currency := 0
+var _currency_shown := 0.0
+var _currency_init := false
+var _count_tween: Tween
+var _prompts_key := ""
+var _cross_visible := true
+var _cross_hl := 0.0
+var _cross_hl_target := 0.0
+var _marker_on := false
+var _marker_icon_path := "<unset>"
+var _marker_time := 0.0
+var _hud_visible := true
+
+
+func _init() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build()
+
+
+func _ready() -> void:
+	_build()
+
+
+# ================================================================== API
+func set_objective(title: String, value: float, max_value: float) -> void:
+	_build()
+	var has_bar := max_value > 0.0
+	var frac := clampf(value / max_value, 0.0, 1.0) if has_bar else 0.0
+	if title != _obj_key:
+		_obj_key = title
+		_obj_title.text = title
+		_fit_title(title)
+		_obj_box.visible = title != "" or has_bar
+		_pop_in(_obj_title)
+		_bar_value = frac        # new objective: no slide from the old value
+	_obj_row.visible = has_bar
+	_obj_value.text = "%s / %s" % [UiStyle.fmt_num(value), UiStyle.fmt_num(max_value)] if has_bar else ""
+	_bar_target = frac
+	var full := has_bar and frac >= 0.999
+	if full != _bar_full:
+		_bar_full = full
+		UiStyle.set_label_color(_obj_value, UiStyle.C_BRASS_HI if full else UiStyle.C_TEXT)
+		if full:
+			_pulse(_obj_row)
+	if not is_inside_tree():
+		_bar_value = _bar_target
+	_obj_bar.queue_redraw()
+
+
+func set_currency(amount: int) -> void:
+	_build()
+	if not _currency_init or not is_inside_tree():
+		_currency_init = true
+		_currency = amount
+		_currency_shown = amount
+		_plate_count.text = UiStyle.fmt_int(amount)
+		return
+	if amount == _currency:
+		return
+	var delta := amount - _currency
+	_currency = amount
+	if _count_tween:
+		_count_tween.kill()
+	_count_tween = create_tween()
+	_count_tween.tween_method(_set_shown_currency, _currency_shown, float(amount), 0.6) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_pulse(_plate, 1.08)
+	_plate_delta.text = ("+" if delta > 0 else "−") + UiStyle.fmt_int(absi(delta))
+	UiStyle.set_label_color(_plate_delta, UiStyle.C_BRASS_HI if delta > 0 else UiStyle.C_RED)
+	_plate_delta.position.y = 0
+	_plate_delta.modulate.a = 1.0
+	var t := create_tween().set_parallel()
+	t.tween_property(_plate_delta, "position:y", 10.0, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(_plate_delta, "modulate:a", 0.0, 0.5).set_delay(0.9)
+
+
+func set_prompts(prompts: Array) -> void:
+	_build()
+	var key := var_to_str(prompts)
+	if key == _prompts_key:
+		return
+	_prompts_key = key
+	for c in _prompts.get_children():
+		_prompts.remove_child(c)
+		c.queue_free()
+	var first := true
+	for p in prompts:
+		if typeof(p) != TYPE_DICTIONARY:
+			continue
+		var keys: Array = p.get("keys", [])
+		var txt := str(p.get("text", ""))
+		if keys.is_empty() and txt == "":
+			continue
+		if not first:
+			var sep := ColorRect.new()
+			sep.color = UiStyle.C_FAINT
+			sep.custom_minimum_size = Vector2(2, 20)
+			sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_prompts.add_child(sep)
+		first = false
+		var item := HBoxContainer.new()
+		item.add_theme_constant_override("separation", 10)
+		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not keys.is_empty():
+			item.add_child(UiStyle.key_group(keys, 30))
+		if txt != "":
+			var l := UiStyle.label(txt, UiStyle.text("bold"), 22)
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			l.custom_minimum_size.x = minf(UiStyle.text("bold").get_string_size(txt, 0, -1, 22).x + 6, 380)
+			l.clip_text = true
+			item.add_child(l)
+		_prompts.add_child(item)
+	_shade_bl.visible = _prompts.get_child_count() > 0
+	if is_inside_tree() and _prompts.get_child_count() > 0:
+		_prompts.modulate.a = 0.0
+		create_tween().tween_property(_prompts, "modulate:a", 1.0, 0.18)
+
+
+func show_notification(txt: String, icon_path: String = "") -> void:
+	_build()
+	if txt.strip_edges() == "":
+		return
+	var toast := MarginContainer.new()
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		toast.add_theme_constant_override("margin_" + side, {"left": 14, "right": 48, "top": 9, "bottom": 9}[side])
+	toast.draw.connect(_draw_toast_bg.bind(toast))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.add_child(hb)
+	if icon_path != "":
+		var tex := UiStyle.load_texture(icon_path)
+		if tex == null and icon_path.get_file().get_basename() == "acorn":
+			tex = UiStyle.tex("acorn")
+		if tex:
+			var ic := UiStyle.tex_rect(UiStyle.pixel_icon(tex, 32), Vector2(32, 32))
+			ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			hb.add_child(ic)
+	var l := UiStyle.label(txt, UiStyle.text("medium"), 20)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.max_lines_visible = 3
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var w := UiStyle.text("medium").get_string_size(txt, 0, -1, 20).x + 6
+	l.custom_minimum_size.x = clampf(w, 40, 420)
+	hb.add_child(l)
+	_toasts.add_child(toast)
+	_toasts.move_child(toast, 0)          # newest on top, older ones slide down
+	while _toasts.get_child_count() > 3:
+		var old := _toasts.get_child(_toasts.get_child_count() - 1)
+		_toasts.remove_child(old)
+		old.queue_free()
+	if not is_inside_tree():
+		return
+	toast.modulate.a = 0.0
+	var t := create_tween()
+	t.tween_property(toast, "modulate:a", 1.0, 0.22)
+	t.tween_interval(3.2 + txt.length() * 0.02)
+	t.tween_property(toast, "modulate:a", 0.0, 0.6)
+	t.tween_callback(toast.queue_free)
+
+
+func set_crosshair(visible_: bool, highlight: bool = false) -> void:
+	_build()
+	_cross_visible = visible_
+	_cross_hl_target = 1.0 if highlight else 0.0
+	_cross.visible = visible_
+	if not is_inside_tree():
+		_cross_hl = _cross_hl_target
+
+
+func set_world_marker(visible_: bool, screen_pos: Vector2 = Vector2.ZERO, icon_path: String = "") -> void:
+	_build()
+	if visible_ != _marker_on:
+		_marker_on = visible_
+		if is_inside_tree():
+			var t := create_tween()
+			t.tween_property(_marker, "modulate:a", 1.0 if visible_ else 0.0, 0.2)
+		else:
+			_marker.modulate.a = 1.0 if visible_ else 0.0
+	if not visible_:
+		return
+	if icon_path != _marker_icon_path:
+		_marker_icon_path = icon_path
+		_marker_icon.texture = UiStyle.pixel_icon(UiStyle.item_icon(icon_path, "", "stat_capacity"), 32) if icon_path != "" else UiStyle.tex("stat_capacity")
+	var vp := _viewport_size()
+	var m := 56.0
+	var p := Vector2(clampf(screen_pos.x, m, vp.x - m), clampf(screen_pos.y, m + 60, vp.y - 100))
+	# the marker (ring above the point) must not sit on the HUD corners: push it below / above the zone
+	for zone in _marker_zones():
+		var z := zone.grow(10)
+		var mr := Rect2(p + Vector2(-28, -76), Vector2(56, 80))
+		if not z.intersects(mr):
+			continue
+		if z.get_center().y < vp.y * 0.5:
+			p.y = z.end.y + 76           # top zones: drop below
+		else:
+			p.y = z.position.y - 4       # bottom zones: lift above
+	p.y = clampf(p.y, 76, vp.y - 4)
+	_marker.position = (p / 2.0).round() * 2.0
+
+
+func set_hud_visible(visible_: bool) -> void:
+	_build()
+	if visible_ == _hud_visible:
+		return
+	_hud_visible = visible_
+	if is_inside_tree():
+		var t := create_tween()
+		t.tween_property(_root, "modulate:a", 1.0 if visible_ else 0.0, 0.25)
+	else:
+		_root.modulate.a = 1.0 if visible_ else 0.0
+
+
+# ================================================================== internals
+func _process(delta: float) -> void:
+	if not _built:
+		return
+	if absf(_bar_value - _bar_target) > 0.0005:
+		_bar_value = lerpf(_bar_value, _bar_target, 1.0 - exp(-delta * 10.0))
+		_obj_bar.queue_redraw()
+	if absf(_cross_hl - _cross_hl_target) > 0.001:
+		_cross_hl = move_toward(_cross_hl, _cross_hl_target, delta * 6.0)
+		_cross.queue_redraw()
+	if _marker_on:
+		_marker_time += delta
+		_marker.get_child(0).position.y = roundf(sin(_marker_time * 2.6) * 2.0) * 2.0 - 72.0
+
+
+## Long objective titles step down a size (32 -> 26 -> 22) before the ellipsis cuts them.
+func _fit_title(title: String) -> void:
+	var avail := _obj_box.custom_minimum_size.x
+	var f := UiStyle.display()
+	var size := 22
+	for s in [32, 26, 22]:
+		if f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x <= avail:
+			size = s
+			break
+	_obj_title.label_settings = UiStyle.settings(f, size, UiStyle.C_TEXT)
+
+
+## Screen zones the marker must not cover: objective + notifications, acorn plate, key prompts.
+func _marker_zones() -> Array[Rect2]:
+	var zones: Array[Rect2] = []
+	if _obj_box.visible:
+		var r := _obj_box.get_rect()
+		if _toasts.get_child_count() > 0:
+			r = r.merge(_toasts.get_rect())
+		zones.append(r)
+	elif _toasts.get_child_count() > 0:
+		zones.append(_toasts.get_rect())
+	zones.append(_plate.get_rect())
+	if _prompts.get_child_count() > 0:
+		zones.append(_prompts.get_rect())
+	return zones
+
+
+func _viewport_size() -> Vector2:
+	if is_inside_tree():
+		return get_viewport().get_visible_rect().size
+	return Vector2(1280, 720)
+
+
+func _set_shown_currency(v: float) -> void:
+	_currency_shown = v
+	_plate_count.text = UiStyle.fmt_int(int(roundf(v)))
+
+
+func _pop_in(c: Control) -> void:
+	if not is_inside_tree():
+		return
+	c.modulate.a = 0.0
+	var t := create_tween()
+	t.tween_property(c, "modulate:a", 1.0, 0.25)
+
+
+func _pulse(c: Control, amount: float = 1.06) -> void:
+	if not is_inside_tree():
+		return
+	c.pivot_offset = c.size * 0.5
+	var t := create_tween()
+	t.tween_property(c, "scale", Vector2.ONE * amount, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(c, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _build() -> void:
+	if _built:
+		return
+	_built = true
+	_root = UiStyle.pixel_root(self, Control.MOUSE_FILTER_IGNORE)
+
+	# soft shades behind the text corners
+	_shade_tl = _shade(Vector2(-260, -150), Vector2(820, 300), Control.PRESET_TOP_LEFT, 0.42)
+	_shade_bl = _shade(Vector2(-260, -150), Vector2(820, 300), Control.PRESET_BOTTOM_LEFT, 0.34)
+	_shade_bl.visible = false
+
+	# ---- objective, top-left
+	_obj_box = VBoxContainer.new()
+	_obj_box.name = "Objective"
+	_obj_box.position = MARGIN
+	_obj_box.add_theme_constant_override("separation", 2)
+	_obj_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_obj_box)
+	_obj_title = UiStyle.label("", UiStyle.display(), 32)
+	_obj_title.custom_minimum_size.x = 0
+	_obj_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_obj_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_obj_title.clip_text = true
+	_obj_title.custom_minimum_size = Vector2(0, 40)
+	_obj_title.size_flags_horizontal = Control.SIZE_FILL
+	_obj_box.add_child(_obj_title)
+	_obj_box.custom_minimum_size.x = BAR_W + 110
+	_obj_row = HBoxContainer.new()
+	_obj_row.add_theme_constant_override("separation", 14)
+	_obj_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_obj_box.add_child(_obj_row)
+	_obj_bar = Control.new()
+	_obj_bar.custom_minimum_size = Vector2(BAR_W, 20)
+	_obj_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_obj_bar.draw.connect(_draw_bar)
+	_obj_row.add_child(_obj_bar)
+	_obj_value = UiStyle.label("", UiStyle.text("bold"), 22)
+	_obj_row.add_child(_obj_value)
+	_obj_box.visible = false
+
+	# ---- acorn plate, top-right
+	_plate = PanelContainer.new()
+	_plate.name = "Acorns"
+	_plate.add_theme_stylebox_override("panel", _plate_box())
+	_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.anchor_left = 1.0
+	_plate.anchor_right = 1.0
+	_plate.offset_right = -MARGIN.x
+	_plate.offset_left = -MARGIN.x - 170
+	_plate.offset_top = MARGIN.y - 6
+	_plate.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_root.add_child(_plate)
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 12)
+	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.add_child(ph)
+	var acorn := UiStyle.tex_rect(UiStyle.acorn_icon(), Vector2(26, 30))
+	acorn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ph.add_child(acorn)
+	_plate_count = UiStyle.label("0", UiStyle.display(), 28)
+	_plate_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_plate_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_plate_count.custom_minimum_size.x = 80
+	ph.add_child(_plate_count)
+	var delta_holder := Control.new()
+	delta_holder.anchor_left = 1.0
+	delta_holder.anchor_right = 1.0
+	delta_holder.offset_left = -MARGIN.x - 200
+	delta_holder.offset_right = -MARGIN.x - 18
+	delta_holder.offset_top = MARGIN.y + 44
+	delta_holder.offset_bottom = MARGIN.y + 70
+	delta_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(delta_holder)
+	_plate_delta = UiStyle.label("", UiStyle.display(), 22, UiStyle.C_BRASS_HI)
+	_plate_delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_plate_delta.size = Vector2(182, 26)
+	_plate_delta.modulate.a = 0.0
+	delta_holder.add_child(_plate_delta)
+
+	# ---- key prompts, bottom-left
+	_prompts = HBoxContainer.new()
+	_prompts.name = "Prompts"
+	_prompts.add_theme_constant_override("separation", 18)
+	_prompts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompts.anchor_top = 1.0
+	_prompts.anchor_bottom = 1.0
+	_prompts.offset_left = MARGIN.x
+	_prompts.offset_bottom = -MARGIN.y - 4
+	_prompts.offset_top = -MARGIN.y - 4 - 32
+	_prompts.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_root.add_child(_prompts)
+
+	# ---- notifications, left under the objective
+	_toasts = VBoxContainer.new()
+	_toasts.name = "Notifications"
+	_toasts.position = Vector2(MARGIN.x - 14, MARGIN.y + 92)
+	_toasts.add_theme_constant_override("separation", 6)
+	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_toasts)
+
+	# ---- crosshair
+	_cross = Control.new()
+	_cross.name = "Crosshair"
+	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cross.draw.connect(_draw_cross)
+	_root.add_child(_cross)
+
+	# ---- world marker (positioned by its centre point; the ring floats above it)
+	_marker = Control.new()
+	_marker.name = "WorldMarker"
+	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marker.modulate.a = 0.0
+	_root.add_child(_marker)
+	var mk := Control.new()
+	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mk.position = Vector2(-26, -72)
+	_marker.add_child(mk)
+	var ring := UiStyle.tex_rect(UiStyle.tex("marker_ring"), Vector2(52, 52))
+	mk.add_child(ring)
+	_marker_icon = UiStyle.tex_rect(null, Vector2(32, 32))
+	_marker_icon.position = Vector2(10, 10)
+	_marker_icon.size = Vector2(32, 32)
+	mk.add_child(_marker_icon)
+	var arrow := UiStyle.tex_rect(UiStyle.tex("marker_arrow"), Vector2(18, 12))
+	arrow.position = Vector2(18, 56)
+	arrow.size = Vector2(18, 12)
+	mk.add_child(arrow)
+
+
+func _shade(off: Vector2, sz: Vector2, preset: int, alpha: float) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = UiStyle.corner_shade(alpha)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.set_anchors_preset(preset)
+	if preset == Control.PRESET_BOTTOM_LEFT:
+		r.offset_top = -sz.y - off.y
+		r.offset_bottom = -off.y
+	else:
+		r.offset_top = off.y
+		r.offset_bottom = off.y + sz.y
+	r.offset_left = off.x
+	r.offset_right = off.x + sz.x
+	_root.add_child(r)
+	return r
+
+
+static func _plate_box() -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = UiStyle.tex("plate")
+	s.texture_margin_left = 22
+	s.texture_margin_right = 22
+	s.texture_margin_top = 16
+	s.texture_margin_bottom = 16
+	s.content_margin_left = 22
+	s.content_margin_right = 24
+	s.content_margin_top = 10
+	s.content_margin_bottom = 10
+	return s
+
+
+func _draw_bar() -> void:
+	# pixel bar on the 2-unit grid: ink outline, recessed track, two-tone fill, brass diamond caps
+	var w := floorf(_obj_bar.size.x / 2.0) * 2.0
+	var y := floorf(_obj_bar.size.y / 4.0) * 2.0 - 2.0
+	var ink := Color(0.05, 0.03, 0.06, 0.85)
+	_obj_bar.draw_rect(Rect2(4, y - 2, w - 8, 8), ink)
+	_obj_bar.draw_rect(Rect2(6, y, w - 12, 4), Color(0.95, 0.88, 0.78, 0.18))
+	var fw := floorf((w - 12) * _bar_value / 2.0) * 2.0
+	if fw >= 2.0:
+		var top := UiStyle.C_BRASS_HI if _bar_full else Color("f6e6cf")
+		var low := UiStyle.C_BRASS if _bar_full else Color("d9ae8e")
+		_obj_bar.draw_rect(Rect2(6, y, fw, 2), top)
+		_obj_bar.draw_rect(Rect2(6, y + 2, fw, 2), low)
+	for x in [0.0, w - 10.0]:
+		_obj_bar.draw_rect(Rect2(x + 2, y - 4, 6, 12), ink)
+		_obj_bar.draw_rect(Rect2(x, y - 2, 10, 8), ink)
+		_obj_bar.draw_rect(Rect2(x + 4, y - 2, 2, 8), UiStyle.C_BRASS)
+		_obj_bar.draw_rect(Rect2(x + 2, y, 6, 4), UiStyle.C_BRASS)
+		_obj_bar.draw_rect(Rect2(x + 4, y, 2, 2), UiStyle.C_BRASS_HI)
+
+
+func _draw_cross() -> void:
+	var hl := _cross_hl
+	var c := UiStyle.C_TEXT.lerp(UiStyle.C_BRASS_HI, hl)
+	_cross.draw_rect(Rect2(-4, -4, 8, 8), Color(0.03, 0.02, 0.04, 0.55))
+	_cross.draw_rect(Rect2(-2, -2, 4, 4), Color(c, 0.95))
+	if hl > 0.01:
+		# four short brass ticks closing in around the dot
+		var r := roundf(lerpf(18.0, 12.0, hl) / 2.0) * 2.0
+		var a := Color(UiStyle.C_BRASS_HI, hl * 0.95)
+		var sh := Color(0.03, 0.02, 0.04, hl * 0.5)
+		for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			var p: Vector2 = (d * r).round()
+			var rect := Rect2(p - Vector2(1, 1), Vector2(2, 2)).expand(p + d * 6)
+			_cross.draw_rect(rect.grow(2), sh)
+			_cross.draw_rect(rect, a)
+
+
+func _draw_toast_bg(toast: Control) -> void:
+	var sz := toast.size
+	var g := _toast_grad()
+	toast.draw_texture_rect(g, Rect2(Vector2.ZERO, sz), false)
+	toast.draw_texture_rect(_toast_line(), Rect2(0, 0, sz.x, 2), false)
+	toast.draw_texture_rect(_toast_line(), Rect2(0, sz.y - 2, sz.x, 2), false)
+
+
+static var _grad_bg: GradientTexture2D
+static var _grad_line: GradientTexture2D
+
+static func _toast_grad() -> GradientTexture2D:
+	if _grad_bg == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+		g.colors = PackedColorArray([Color(0.07, 0.05, 0.08, 0.78), Color(0.07, 0.05, 0.08, 0.6), Color(0.07, 0.05, 0.08, 0.0)])
+		_grad_bg = GradientTexture2D.new()
+		_grad_bg.gradient = g
+		_grad_bg.width = 256
+		_grad_bg.height = 4
+	return _grad_bg
+
+
+static func _toast_line() -> GradientTexture2D:
+	if _grad_line == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+		g.colors = PackedColorArray([Color(UiStyle.C_BRASS, 0.85), Color(UiStyle.C_BRASS, 0.35), Color(UiStyle.C_BRASS, 0.0)])
+		_grad_line = GradientTexture2D.new()
+		_grad_line.gradient = g
+		_grad_line.width = 256
+		_grad_line.height = 1
+	return _grad_line
