@@ -5,11 +5,14 @@ extends Node
 ##   blizzard   the sky closes in: thick sideways snow, fog, a howling wind, and dug ground fills back fast
 ##   avalanche  he shakes the mountain: a wave of snow rolls over the most cleared part of the town and
 ##              fills the dug ground back (never above where the snow lay, so it makes no piles)
+##   thieves    toy mice run at the player, snatch the snow in the bucket and a share of the acorns and run
+##              off with them; a shovel hit (or a machine) knocks one out and gives it all back with a bonus
 ## main.gd calls update() every frame. Off online (no shared clock yet) and in the test scripts unless asked for.
 
 const SCHEDULE := [
 	{"id": "blizzard", "at": 150.0},     # about 6.30 pm
 	{"id": "avalanche", "at": 270.0},    # about 8.30 pm
+	{"id": "thieves", "at": 345.0},      # about 9.45 pm
 ]
 
 const BLIZZARD_LEN := 40.0          # seconds, ramps included
@@ -18,6 +21,14 @@ const BLIZZARD_REFILL := 0.03       # m per minute of extra refill on dug ground
 const AVALANCHE_SHARE := 0.03       # of the start snow, dropped by the wave
 const AVALANCHE_WARN := 2.2         # seconds of rumble before the wave comes over the edge
 const AVALANCHE_LEN := 3.2          # seconds for the wave to cross its part of the town
+const THIEF_COUNT := 3
+const THIEF_STEAL := 0.15           # of the acorns one mouse snatches
+const THIEF_BONUS := 0.25           # of the loot added when a mouse is knocked out
+const THIEF_BONUS_MIN := 40         # acorns a knocked out mouse drops at least
+const THIEF_GIVE_UP := 50.0         # seconds a mouse chases before it runs off empty handed
+const THIEF_ESCAPE := 30.0          # seconds a mouse with loot runs before it is gone
+const THIEF_HIT_RADIUS := 0.75      # metres from the aim line a swing still hits
+const MACHINE_HIT := 2.4            # metres from a moving machine that knock a mouse out
 
 var enabled := true
 ## Tests: run the schedule on our own timer, without the finale.
@@ -33,6 +44,9 @@ var _aval_rect := Rect2()
 var _aval_done := 0.0               # how far the wave front has come, 0..1
 var _aval_left := 0.0               # m3 the wave still carries
 var _aval_from_far := true
+var thieves: Array[MouseThief] = []
+var _bucket_scene: PackedScene
+var _acorn_scene: PackedScene
 
 
 func setup(main_node: Node) -> void:
@@ -42,6 +56,8 @@ func setup(main_node: Node) -> void:
 func update(delta: float) -> void:
 	if main == null or main.finale.done:
 		_set_storm(move_toward(storm, 0.0, delta / BLIZZARD_RAMP))
+		for m in thieves.duplicate():
+			_remove(m)
 		return
 	var running: bool = always or (main.finale.enabled and main.finale.counting())
 	if enabled and not main.is_online():
@@ -51,6 +67,7 @@ func update(delta: float) -> void:
 				start(e["id"])
 	_update_blizzard(delta)
 	_update_avalanche(delta)
+	_update_thieves(delta)
 
 
 ## Starts an event now (the schedule calls this; tests call it directly).
@@ -70,6 +87,10 @@ func start(id: String) -> void:
 			Audio.play("avalanche")
 			main.shake = maxf(main.shake, 0.5)
 			main.hud.show_notification("The Mouse King shakes the mountain. Avalanche!")
+		"thieves":
+			_send_thieves()
+			Audio.play("squeak")
+			main.hud.show_notification("The Mouse King sends his thieves! Hit them with your shovel.")
 
 
 func blizzard_active() -> bool:
@@ -190,3 +211,165 @@ func _lay_wave(p0: float, p1: float) -> void:
 		var q: Vector3 = pts[randi() % pts.size()]
 		q.y = s.depth_at(q.x, q.z) + 0.3
 		main.fx.burst(q, Vector3(0, 1.0, -1.0 if _aval_from_far else 1.0), 22)
+
+
+# --- Thieves ----------------------------------------------------------------------------
+
+func thieves_active() -> bool:
+	return not thieves.is_empty()
+
+
+## A thief close by: the player takes the shovel up even with a full bucket.
+func thief_near(pos: Vector3, dist: float) -> bool:
+	for m in thieves:
+		if is_instance_valid(m) and m.global_position.distance_to(pos) < dist:
+			return true
+	return false
+
+
+func _send_thieves() -> void:
+	if _bucket_scene == null:
+		_bucket_scene = load(Art.BUCKET) if ResourceLoader.exists(Art.BUCKET) else null
+		_acorn_scene = load("res://assets/models/acorn.glb") if ResourceLoader.exists("res://assets/models/acorn.glb") else null
+	var a: Rect2 = main.snow.area
+	# they come over the far edge of the town, the side away from the workshop, spread out along it
+	var hatch_z: float = main.world.marker("IntakeHatch").origin.z
+	var edge_z := a.end.y - 1.5 if hatch_z < a.get_center().y else a.position.y + 1.5
+	var px: float = main.player.global_position.x
+	for i in THIEF_COUNT:
+		var m := MouseThief.new()
+		m.name = "MouseThief%d" % i
+		var x := clampf(px + (i - (THIEF_COUNT - 1) * 0.5) * 7.0, a.position.x + 1.5, a.end.x - 1.5)
+		var p := Vector3(x, 0.0, edge_z)
+		p.y = main.snow.depth_at(p.x, p.z) + 0.2
+		m.home = p
+		main.world.add_child(m)
+		m.global_position = p
+		thieves.append(m)
+
+
+## Where a mouse chases: the player on foot, or the machine being driven. Nothing while the player is
+## inside the workshop: they wait outside.
+func _prey() -> Variant:
+	if main.driving != null:
+		return main.driving.global_position
+	if main.world.is_inside(main.player.global_position):
+		return null
+	return main.player.global_position
+
+
+func _update_thieves(delta: float) -> void:
+	if thieves.is_empty():
+		return
+	var prey: Variant = _prey()
+	for m: MouseThief in thieves.duplicate():
+		if not is_instance_valid(m):
+			thieves.erase(m)
+			continue
+		match m.state:
+			MouseThief.State.CHASE, MouseThief.State.WAIT:
+				if m.age > THIEF_GIVE_UP:
+					_flee(m)
+				elif prey == null:
+					m.state = MouseThief.State.WAIT
+				else:
+					m.state = MouseThief.State.CHASE
+					m.target = prey
+					var d: Vector3 = prey - m.global_position
+					d.y = 0.0
+					if main.driving != null:
+						if d.length() < MACHINE_HIT and main.driving.get_real_velocity().length() > 1.0:
+							knock_out(m)
+							continue
+					elif d.length() < MouseThief.GRAB_RANGE:
+						_steal(m)
+			MouseThief.State.FLEE:
+				m.target = m.home
+				var dh: Vector3 = m.home - m.global_position
+				dh.y = 0.0
+				if dh.length() < 1.0 or m.age > THIEF_ESCAPE:
+					_escape(m)
+					continue
+				if main.driving != null and (main.driving.global_position - m.global_position).length() < MACHINE_HIT \
+						and main.driving.get_real_velocity().length() > 1.0:
+					knock_out(m)
+					continue
+		if is_instance_valid(m):
+			m.step(delta)
+
+
+func _steal(m: MouseThief) -> void:
+	var p: Progress = main.progress
+	m.loot_snow = p.bucket
+	p.bucket = 0.0
+	if main.sled != null and main._sled_near():
+		m.loot_snow += p.sled
+		p.sled = 0.0
+	m.loot_acorns = mini(p.acorns, int(ceil(p.acorns * THIEF_STEAL)))
+	if m.loot_acorns > 0:
+		p.add_acorns(-m.loot_acorns)
+	m.carry(_bucket_scene, _acorn_scene)
+	Audio.play_at("squeak", m.global_position)
+	if m.loot_acorns > 0:
+		main.hud.show_notification("A mouse stole %d acorns! Catch it!" % m.loot_acorns, Catalog.icon_path("acorn"))
+	elif m.loot_snow > 0.0:
+		main.hud.show_notification("A mouse stole your snow! Catch it!", Catalog.icon_path("bucket_1"))
+	_flee(m)
+
+
+func _flee(m: MouseThief) -> void:
+	m.state = MouseThief.State.FLEE
+	m.age = 0.0 if m.has_loot() else THIEF_ESCAPE - 12.0
+	m.target = m.home
+
+
+func _escape(m: MouseThief) -> void:
+	if m.loot_acorns > 0:
+		main.hud.show_notification("A mouse ran off with %d acorns." % m.loot_acorns)
+	_remove(m)
+
+
+func _remove(m: MouseThief) -> void:
+	thieves.erase(m)
+	m.queue_free()
+
+
+## The swing of the shovel: knocks out the first mouse along the aim line, if one is in reach. True if it hit.
+func hit_mouse(from: Vector3, dir: Vector3, reach: float) -> bool:
+	var m := mouse_in_reach(from, dir, reach)
+	if m == null:
+		return false
+	knock_out(m)
+	return true
+
+
+func mouse_in_reach(from: Vector3, dir: Vector3, reach: float) -> MouseThief:
+	var best: MouseThief = null
+	var best_t := reach + 0.6
+	for m in thieves:
+		if not is_instance_valid(m):
+			continue
+		var c := m.global_position + Vector3.UP * MouseThief.HEIGHT * 0.5
+		var t := (c - from).dot(dir)
+		if t < 0.0 or t > best_t:
+			continue
+		if (from + dir * t).distance_to(c) < THIEF_HIT_RADIUS:
+			best_t = t
+			best = m
+	return best
+
+
+func knock_out(m: MouseThief) -> void:
+	var p: Progress = main.progress
+	var back := m.loot_acorns
+	var bonus := maxi(THIEF_BONUS_MIN, int(m.loot_acorns * THIEF_BONUS))
+	p.add_acorns(back + bonus)
+	if m.loot_snow > 0.0:
+		var left: float = m.loot_snow - p.add_to_bucket(m.loot_snow)
+		if left > 0.0 and main.sled != null:
+			p.add_to_sled(left)
+	Audio.play_at("mouse_bonk", m.global_position)
+	Audio.pay_out(back + bonus)
+	main.fx.burst(m.global_position + Vector3.UP * 0.6, Vector3.UP, 26)
+	main.hud.show_notification("Got it! +%d acorns" % (back + bonus), Catalog.icon_path("acorn"))
+	_remove(m)

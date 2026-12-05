@@ -50,6 +50,8 @@ const SOUNDS := {
 	"bells_win": {"files": ["town_bells"], "db": -6.0, "pitch": 0.0, "bus": "SFX"},
 	# The Mouse King's events (game/events.gd)
 	"avalanche": {"files": ["avalanche_rumble"], "db": -3.0, "pitch": 0.0, "bus": "SFX"},
+	"squeak": {"files": ["mouse_squeak_0", "mouse_squeak_1"], "db": -10.0, "pitch": 0.1, "range": 22.0},
+	"mouse_bonk": {"files": ["mouse_bonk"], "db": -5.0, "pitch": 0.08},
 }
 
 ## Loops: file, top volume, bus; with a range they are 3D and sit on a world node.

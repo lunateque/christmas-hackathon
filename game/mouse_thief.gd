@@ -1,0 +1,158 @@
+class_name MouseThief
+extends CharacterBody3D
+## One of the Mouse King's thieves (game/events.gd sends them). It runs at the player over the snow, snatches
+## the snow in the bucket and a share of the acorns, and runs back to the edge of the town with them. A hit with
+## the shovel (or a machine running it down) knocks it out: it drops what it carried and a few acorns of its own.
+## Faces -Z, origin at the feet.
+
+const MODEL := "res://assets/models/mouse_thief.glb"
+const HEIGHT := 0.95                 # metres, about half the nutcracker
+const CHASE_SPEED := 3.6             # the player walks 4.8: you can always catch one
+const FLEE_SPEED := 4.0
+const GRAB_RANGE := 0.9
+const GRAVITY := 15.0
+
+enum State { CHASE, FLEE, WAIT, GONE }
+
+var state := State.CHASE
+var target := Vector3.ZERO           # where it runs: the player, or its way out
+var home := Vector3.ZERO             # the edge of the town it came from and runs back to
+var loot_acorns := 0
+var loot_snow := 0.0
+var age := 0.0
+
+var _model: Node3D
+var _anim: AnimationPlayer
+var _carry: Node3D                    # the stolen bucket held up over its head
+var _anim_now := ""
+var _hop := 0.0
+
+
+func _ready() -> void:
+	collision_layer = 0
+	collision_mask = 1 | 2           # the world and the snow: it runs over the snow and round the props
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.25
+	capsule.height = HEIGHT
+	shape.shape = capsule
+	shape.position.y = HEIGHT * 0.5
+	add_child(shape)
+	_model = _load_model()
+	add_child(_model)
+	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_play("run")
+
+
+func _load_model() -> Node3D:
+	if ResourceLoader.exists(MODEL):
+		var m: Node3D = (load(MODEL) as PackedScene).instantiate()
+		var aabb := _aabb(m)
+		var s := HEIGHT / maxf(aabb.size.y, 0.01)
+		m.scale = Vector3.ONE * s
+		m.position.y = -aabb.position.y * s
+		m.rotation.y = PI          # the model faces +Z (glTF), the thief runs along -Z
+		return m
+	# a stand-in until the model is there: a grey block with a crimson cap
+	var root := Node3D.new()
+	var body := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.4, HEIGHT * 0.8, 0.35)
+	body.mesh = box
+	body.position.y = HEIGHT * 0.4
+	root.add_child(body)
+	return root
+
+
+func _aabb(n: Node) -> AABB:
+	var out := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var t := Transform3D.IDENTITY
+		var p: Node = m
+		while p != null and p != n:
+			if p is Node3D:
+				t = (p as Node3D).transform * t
+			p = p.get_parent()
+		var b := t * m.get_aabb()
+		out = b if first else out.merge(b)
+		first = false
+	return out
+
+
+func _play(name_part: String) -> void:
+	if _anim == null or _anim_now == name_part:
+		return
+	for a in _anim.get_animation_list():
+		if name_part in a.to_lower():
+			var anim := _anim.get_animation(a)
+			anim.loop_mode = Animation.LOOP_LINEAR
+			_anim.play(a, 0.2)
+			_anim_now = name_part
+			return
+
+
+## Holds what it stole: the bucket over its head, with an acorn on top when it took acorns too.
+func carry(bucket_scene: PackedScene, acorn_scene: PackedScene) -> void:
+	if _carry != null:
+		_carry.queue_free()
+	_carry = Node3D.new()
+	_carry.position = Vector3(0, HEIGHT + 0.12, 0)
+	add_child(_carry)
+	var y := 0.0
+	if loot_snow > 0.0 and bucket_scene != null:
+		y = _hold(bucket_scene.instantiate() as Node3D, 0.42, y)
+	if loot_acorns > 0 and acorn_scene != null:
+		_hold(acorn_scene.instantiate() as Node3D, 0.3, y)
+
+
+## Sizes a carried thing to `height` metres and stands it at `y` over the head; returns the top.
+func _hold(n: Node3D, height: float, y: float) -> float:
+	_carry.add_child(n)
+	var b := _aabb(n)
+	var s := height / maxf(b.size.y, 0.01)
+	n.scale = Vector3.ONE * s
+	n.position = Vector3(-b.get_center().x * s, y - b.position.y * s, -b.get_center().z * s)
+	return y + height
+
+
+func drop_carry() -> void:
+	if _carry != null:
+		_carry.queue_free()
+		_carry = null
+
+
+func has_loot() -> bool:
+	return loot_acorns > 0 or loot_snow > 0.0
+
+
+## Moves towards `target` at its speed; the caller (Events) decides where that is.
+func step(delta: float) -> void:
+	age += delta
+	var speed := 0.0
+	match state:
+		State.CHASE:
+			speed = CHASE_SPEED
+		State.FLEE:
+			speed = FLEE_SPEED
+	var d := target - global_position
+	d.y = 0.0
+	var v := Vector3.ZERO
+	if speed > 0.0 and d.length() > 0.2:
+		v = d.normalized() * speed
+		var yaw := atan2(-v.x, -v.z)
+		rotation.y = lerp_angle(rotation.y, yaw, minf(1.0, delta * 10.0))
+	velocity.x = v.x
+	velocity.z = v.z
+	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
+	move_and_slide()
+	# jumps over what it bumps into, like a toy on a spring
+	if is_on_floor() and is_on_wall() and v.length() > 0.1:
+		velocity.y = 4.2
+	_play("run" if v.length() > 0.1 else "idle")
+	if _anim == null and _model != null:
+		_hop += delta * 14.0 * (1.0 if v.length() > 0.1 else 0.0)
+		_model.position.y = absf(sin(_hop)) * 0.08
+	if _carry != null:
+		_carry.rotation.z = sin(age * 9.0) * 0.12

@@ -435,7 +435,7 @@ func _walk(delta: float) -> void:
 	actions = _walk_actions()
 	var item := progress.equipped
 	var inside := world.is_inside(player.global_position)
-	if progress.bucket > 0.0 and (inside or not can_collect()):
+	if progress.bucket > 0.0 and (inside or not can_collect()) and not events.thief_near(player.global_position, 7.0):
 		item = "bucket"
 	viewmodel.set_bucket_look(progress.bucket_look())
 	viewmodel.show_item(item)
@@ -447,7 +447,9 @@ func _walk(delta: float) -> void:
 	if can_act and Input.is_action_just_pressed("interact"):
 		_run_first_action("E")
 	if can_act and (Input.is_action_pressed("dig") or Input.is_action_just_pressed("dig")):
-		if not can_collect():
+		if events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null:
+			viewmodel.swing(progress.tool()["swing"])     # a thief in reach: swing at it, full bucket or not
+		elif not can_collect():
 			if Input.is_action_just_pressed("dig"):
 				Audio.play("notify")
 				hud.show_notification("The bucket is full. Bring it to the workshop!", Catalog.icon_path("bucket_1"))
@@ -545,6 +547,8 @@ func _run_first_action(key: String) -> void:
 
 
 func _on_swing_impact() -> void:
+	if events.hit_mouse(cam.global_position, -cam.global_basis.z, REACH):
+		return
 	var a := _aim()
 	if not a.get("snow", false):
 		return
