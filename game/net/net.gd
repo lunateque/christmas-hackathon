@@ -1,0 +1,263 @@
+extends Node
+## Autoload "Net": the online session. One script for every role, because Godot RPCs need the same node path and
+## methods on both ends:
+##   client (default)  menu and game; talks to the lobby service and to one room.
+##   room   (--room)   a party's server process; the logic lives in RoomHost, the RPCs land here.
+##   lobby  (--lobby)  the lobby service (LobbyServer); no RPCs.
+## Solo play never touches the network: `online` stays false and every send_* call is a no-op.
+
+signal lobby_reply(reply: Dictionary)            # answer to request()
+signal party_changed(state: Dictionary)          # {code, players: [{id, name}], host, public, started}
+signal game_starting
+signal session_ended(why: String)               # connection lost or refused
+signal player_state(id: int, data: Dictionary)
+signal player_left(id: int)
+signal snow_op(kind: String, p: Vector3, radius: float, volume: float)
+signal snow_rows(first: int, count: int, data: PackedByteArray)
+signal belt_bucket(owner: int, units: float, look: String)
+signal belt_feed(owner: int, units: float)
+
+const SERVER_SCENE := "res://scenes/server.tscn"
+
+var role := "client"
+var online := false          # connected to (or joining) a room
+var in_game := false
+var party := {}              # last party state from the room
+var players := {}            # id -> {name, slot}, fixed at game start
+var refill_scale := 1.0
+var last_error := ""
+var host: Node                # RoomHost in the room role
+var _lobby_req: LobbyClient
+var _peer: WebSocketMultiplayerPeer
+## Snow edits are sent in batches (a bulldozer blade digs several spots every physics frame).
+const SNOW_FLUSH := 0.05
+var _out_ops: Array = []
+var _flush_t := 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if NetConfig.has_flag("room"):
+		role = "room"
+	elif NetConfig.has_flag("lobby"):
+		role = "lobby"
+	if role != "client":
+		get_tree().change_scene_to_file.call_deferred(SERVER_SCENE)
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.connection_failed.connect(func(): _end("Could not connect to the party."))
+	multiplayer.server_disconnected.connect(func(): _end("The connection to the party was lost."))
+	multiplayer.peer_disconnected.connect(func(id: int):
+		if role == "client":
+			player_left.emit(id))
+
+
+func is_server_process() -> bool:
+	return role != "client"
+
+
+func my_id() -> int:
+	return multiplayer.get_unique_id()
+
+
+func player_name() -> String:
+	var n := str(GameSettings.get_value("name")).strip_edges()
+	return n if n != "" else "Nutcracker"
+
+
+func _process(delta: float) -> void:
+	if not _out_ops.is_empty():
+		_flush_t -= delta
+		if _flush_t <= 0.0:
+			_flush_t = SNOW_FLUSH
+			if online and in_game:
+				snow_batch.rpc_id(1, _out_ops)
+			_out_ops = []
+	if _lobby_req != null:
+		_lobby_req.poll(delta)
+		if _lobby_req.done:
+			var r := _lobby_req.reply
+			_lobby_req = null
+			if r.get("op") == "error":
+				Log.event("client", "lobby_error", {"msg": r.get("msg", "")})
+			lobby_reply.emit(r)
+
+
+# ------------------------------------------------------------------ client: lobby service and joining
+## One question to the lobby service; the answer comes through `lobby_reply`.
+func request(msg: Dictionary) -> void:
+	_lobby_req = LobbyClient.new(msg)
+
+
+func busy() -> bool:
+	return _lobby_req != null or (online and not party.has("code"))
+
+
+func join(url: String) -> void:
+	leave()
+	_peer = WebSocketMultiplayerPeer.new()
+	var err := _peer.create_client(url)
+	if err != OK:
+		_end("Could not connect to the party.")
+		return
+	multiplayer.multiplayer_peer = _peer
+	online = true
+	last_error = ""
+	Log.event("client", "joining", {"url": url})
+
+
+func leave() -> void:
+	if _peer != null:
+		_peer.close()
+	_peer = null
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	online = false
+	in_game = false
+	_out_ops = []
+	party = {}
+	players = {}
+
+
+func is_host() -> bool:
+	return online and party.get("host", -1) == my_id()
+
+
+func start_game() -> void:
+	if is_host():
+		start.rpc_id(1)
+
+
+func set_public(on: bool) -> void:
+	if is_host():
+		public.rpc_id(1, on)
+
+
+func _on_connected() -> void:
+	hello.rpc_id(1, player_name())
+
+
+func _end(why: String) -> void:
+	var was := online
+	leave()
+	last_error = why
+	Log.event("client", "session_ended", {"why": why})
+	if was:
+		session_ended.emit(why)
+
+
+# ------------------------------------------------------------------ client: in-game sends (no-ops offline)
+func send_ready() -> void:
+	if online:
+		ready_for_world.rpc_id(1)
+
+
+func send_snow(kind: String, p: Vector3, radius: float, volume: float) -> void:
+	if online and in_game:
+		_out_ops.append([kind, p, radius, volume])
+
+
+func send_bucket(units: float, look: String) -> void:
+	if online:
+		bucket.rpc_id(1, units, look)
+
+
+func send_feed(units: float) -> void:
+	if online:
+		feed.rpc_id(1, units)
+
+
+func send_state(data: Dictionary) -> void:
+	if online and in_game:
+		st.rpc(data)
+
+
+# ------------------------------------------------------------------ RPCs: client -> room
+@rpc("any_peer", "reliable")
+func hello(name: String) -> void:
+	if host != null:
+		host.on_hello(multiplayer.get_remote_sender_id(), name)
+
+
+@rpc("any_peer", "reliable")
+func start() -> void:
+	if host != null:
+		host.on_start(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "reliable")
+func public(on: bool) -> void:
+	if host != null:
+		host.on_public(multiplayer.get_remote_sender_id(), on)
+
+
+@rpc("any_peer", "reliable")
+func ready_for_world() -> void:
+	if host != null:
+		host.on_ready_for_world(multiplayer.get_remote_sender_id())
+
+
+## ops: [[kind, position, radius, volume], ...]
+@rpc("any_peer", "reliable")
+func snow_batch(ops: Array) -> void:
+	if host != null:
+		host.on_snow_batch(multiplayer.get_remote_sender_id(), ops)
+
+
+@rpc("any_peer", "reliable")
+func bucket(units: float, look: String) -> void:
+	if host != null:
+		host.on_bucket(multiplayer.get_remote_sender_id(), units, look)
+
+
+@rpc("any_peer", "reliable")
+func feed(units: float) -> void:
+	if host != null:
+		host.on_feed(multiplayer.get_remote_sender_id(), units)
+
+
+## Where a player is and what it holds; sent to everyone (the room relays it).
+@rpc("any_peer", "unreliable_ordered")
+func st(data: Dictionary) -> void:
+	if role == "client":
+		player_state.emit(multiplayer.get_remote_sender_id(), data)
+
+
+# ------------------------------------------------------------------ RPCs: room -> clients
+@rpc("authority", "reliable")
+func party_state(state: Dictionary) -> void:
+	party = state
+	party_changed.emit(state)
+
+
+@rpc("authority", "reliable")
+func game_start(info: Dictionary) -> void:
+	players = info.get("players", {})
+	refill_scale = float(info.get("refill_scale", 1.0))
+	in_game = true
+	Log.event("client", "game_start", {"players": players.size()})
+	game_starting.emit()
+
+
+@rpc("authority", "reliable")
+func snow_full(data: PackedByteArray) -> void:
+	snow_rows.emit(0, -1, data)
+
+
+@rpc("authority", "reliable")
+func snow_part(first: int, count: int, data: PackedByteArray) -> void:
+	snow_rows.emit(first, count, data)
+
+
+@rpc("authority", "reliable")
+func snow_remote(ops: Array) -> void:
+	for o in ops:
+		snow_op.emit(o[0], o[1], o[2], o[3])
+
+
+@rpc("authority", "reliable")
+func belt(owner: int, units: float, look: String) -> void:
+	belt_bucket.emit(owner, units, look)
+
+
+@rpc("authority", "reliable")
+func hatch(owner: int, units: float) -> void:
+	belt_feed.emit(owner, units)

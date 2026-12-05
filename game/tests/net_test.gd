@@ -1,0 +1,156 @@
+extends SceneTree
+## Two-player online check, one process per player, against a real lobby service and room process.
+## Run by tools/net_test.sh (it starts the lobby and both players). By hand:
+##   godot --headless -- --lobby --local-only                                   (lobby; env below)
+##   godot --headless -s res://game/tests/net_test.gd -- role=a file=/abs/code.txt
+##   godot --headless -s res://game/tests/net_test.gd -- role=b file=/abs/code.txt
+## with KONF_LOBBY_URL=ws://127.0.0.1:<lobby port> and KONF_ROOM_URL=ws://127.0.0.1:{port} in the environment.
+##
+## A creates a party, B joins by its code, A starts. A digs a hole and puts a full bucket on the belt.
+## B must see the hole and both players' avatars; only A gets paid.
+
+var role := "a"
+var file := ""
+var fails := 0
+var net: Node
+var main: Node
+var shot := ""      # shot=/abs/file.png (windowed run): B walks up to A and saves a frame
+
+
+func check(ok: bool, what: String) -> void:
+	print("[%s] %s %s" % [role, "ok  " if ok else "FAIL", what])
+	if not ok:
+		fails += 1
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("role="):
+			role = a.substr(5)
+		elif a.begins_with("file="):
+			file = a.substr(5)
+		elif a.begins_with("shot="):
+			shot = a.substr(5)
+	_run()
+
+
+func now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## Waits until cond() is true or `secs` pass; returns cond().
+func wait_for(cond: Callable, secs: float) -> bool:
+	var end := now() + secs
+	while not cond.call() and now() < end:
+		await process_frame
+	return cond.call()
+
+
+func sleep(secs: float) -> void:
+	var end := now() + secs
+	while now() < end:
+		await process_frame
+
+
+func _run() -> void:
+	net = root.get_node("Net")
+	GameSettings.load_and_apply()
+	GameSettings.values["name"] = "Player" + role.to_upper()
+	var reply := {}
+	var got := func(r): reply.merge(r)
+	net.lobby_reply.connect(got)
+	if role == "a":
+		net.request({"op": "create", "public": true})
+	else:
+		var ok_file := await wait_for(func(): return FileAccess.file_exists(file), 40.0)
+		check(ok_file, "party code file appeared")
+		var code := FileAccess.get_file_as_string(file).strip_edges()
+		net.request({"op": "resolve", "code": code})
+	check(await wait_for(func(): return not reply.is_empty(), 40.0), "lobby service answered")
+	check(reply.get("op") == "room", "lobby gave a room (%s)" % str(reply))
+	if reply.get("op") != "room":
+		_finish()
+		return
+	net.join(str(reply["url"]))
+	check(await wait_for(func(): return net.party.has("code"), 20.0), "joined the party")
+	if role == "a":
+		check(net.is_host(), "creator is the host")
+		var f := FileAccess.open(file, FileAccess.WRITE)
+		f.store_string(str(net.party["code"]))
+		f.close()
+		check(await wait_for(func(): return net.party.get("players", []).size() == 2, 60.0), "second player joined")
+		net.start_game()
+	check(await wait_for(func(): return net.in_game, 60.0), "game started")
+	change_scene_to_file("res://scenes/main.tscn")
+	check(await wait_for(func(): return current_scene != null and current_scene.get("ready_done") == true, 60.0), "game scene ready")
+	main = current_scene
+	await sleep(3.0)   # full snow arrives, avatars appear
+	check(main.remotes != null and main.remotes.count() == 1, "sees the other player's avatar")
+	var p := _snowy_point()
+	check(p != Vector3.INF, "found deep snow to dig")
+	# Baseline: the untouched snow depth (the other player may already have dug here on a slow machine).
+	var d0: float = _rest_depth(p)
+	if role == "a":
+		main.snow.dig(p, 0.6, 0.15)
+		check(main.snow.depth_at(p.x, p.z) < d0 - 0.05, "own dig shows at once")
+		main.progress.bucket = 20.0
+		main._place_bucket()
+		check(await wait_for(func(): return main.progress.acorns == 20 * Catalog.ACORNS_PER_UNIT, 15.0),
+			"own bucket paid: %d acorns" % main.progress.acorns)
+		main.progress.add_acorns(6000)
+		main._on_purchase_requested("sled")
+		main._on_purchase_requested("snowplow")
+		check(main.sled != null and main.machines.has("snowplow"), "bought a sled and a snowplow")
+		await sleep(8.0)   # let B finish its checks before the room goes
+	else:
+		check(await wait_for(func(): return main.snow.depth_at(p.x, p.z) < d0 - 0.05, 15.0),
+			"the other player's hole appears (%.2f -> %.2f)" % [d0, main.snow.depth_at(p.x, p.z)])
+		if shot != "":
+			await _shoot_other()
+		await sleep(6.0)
+		check(main.progress.acorns == 0, "not paid for the other player's bucket (%d)" % main.progress.acorns)
+		var other: Dictionary = main.remotes._avatars.values()[0]
+		check(await wait_for(func(): return other["sled"] != null and other["machines"].has("snowplow"), 15.0),
+			"sees the other player's sled and snowplow")
+	_finish()
+
+
+func _shoot_other() -> void:
+	var a_id: int = main.remotes._avatars.keys()[0]
+	var at: Vector3 = main.remotes.position_of(a_id)
+	var from := at + Vector3(2.2, 0.0, 2.6)
+	main.player.global_position = from
+	var d := at - from
+	main.player.yaw = atan2(-d.x, -d.z)
+	main.player.pitch = -0.12
+	await sleep(1.5)
+	RenderingServer.force_draw(false, 0.0)
+	await process_frame
+	root.get_viewport().get_texture().get_image().save_png(shot)
+	print("[b] shot saved")
+
+
+func _rest_depth(p: Vector3) -> float:
+	var sf = main.snow
+	var i := clampi(roundi((p.x - sf.origin.x) / sf.cell), 0, sf.n - 1)
+	var j := clampi(roundi((p.z - sf.origin.y) / sf.cell), 0, sf.n - 1)
+	return sf.rest[j * sf.n + i]
+
+
+## The same spot on both players: the first deep cell on a ring around the spawn.
+func _snowy_point() -> Vector3:
+	var c: Vector3 = main.world.marker("PlayerSpawn").origin
+	for r in [4.0, 6.0, 8.0, 10.0]:
+		for k in 16:
+			var a := TAU * float(k) / 16.0
+			var q := c + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			if main.snow.in_area(q.x, q.z) and _rest_depth(q) > 0.35:
+				return q
+	return Vector3.INF
+
+
+func _finish() -> void:
+	print("[%s] RESULT %s (%d failures)" % [role, "PASS" if fails == 0 else "FAIL", fails])
+	net.leave()
+	await Audio.shutdown()
+	quit(1 if fails > 0 else 0)

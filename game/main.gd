@@ -68,6 +68,9 @@ var _last_objective := []
 var _hopper_full_told := false
 var _marker_shown := false
 var _click_consumed := false   # the click that re-captured the mouse must not dig or drop
+var remotes: RemotePlayers       # the other players (online only)
+var _state_t := 0.0
+const MENU_SCENE := "res://scenes/menu.tscn"
 
 
 func _ready() -> void:
@@ -110,16 +113,7 @@ func _ready() -> void:
 	# The snow mask needs the art collision in the physics space.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	snow = SnowField.new()
-	snow.name = "Snow"
-	world.add_child(snow)
-	var area := world.snow_area()
-	var keep_clear := []
-	for m in ["PlayerSpawn", "WorkshopDoor", "IntakeHatch", "MachineParking"]:
-		keep_clear.append(world.marker(m).origin)
-	for i in Catalog.MACHINES.size():
-		keep_clear.append(_parking_spot(i).origin)
-	snow.setup(area["center"], area["size"], keep_clear, [world.interior_box], world.get_world_3d().direct_space_state)
+	snow = world.make_snow()
 	_apply_snow_cover()
 
 	player = Player.new()
@@ -141,6 +135,9 @@ func _ready() -> void:
 	shop.equip_requested.connect(_on_equip_requested)
 	shop.closed.connect(_on_shop_closed)
 	progress.acorns_changed.connect(hud.set_currency)
+	if Intro.wanted():   # a real run (the headless tests always start from nothing)
+		_restore_progress()
+		progress.acorns_changed.connect(func(_a): progress.save())
 	hud.set_currency(progress.acorns)
 	audio = Audio.new()
 	audio.name = "Audio"
@@ -149,8 +146,10 @@ func _ready() -> void:
 
 	viewmodel.show_item(progress.equipped)
 	_cam_from = player.eye_transform()
+	if Net.online:
+		_join_online()
 	ready_done = true
-	if Intro.wanted():
+	if Intro.wanted() and not Net.online:
 		_start_intro()
 	else:
 		# A browser locks the pointer only on a click, so the web build starts with a free mouse and asks for one.
@@ -300,7 +299,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not ready_done or mode == Mode.SHOP:
 		return
 	if event.is_action_pressed("ui_cancel") and _esc_block <= 0.0:
-		_capture_mouse(false)
+		if mouse_captured:
+			_capture_mouse(false)
+			_esc_block = 0.3
+		else:
+			_to_menu()   # a second Esc with the mouse already free
 	elif event is InputEventMouseButton and event.pressed and not mouse_captured:
 		_capture_mouse(true)
 		_click_consumed = true
@@ -335,6 +338,8 @@ func _process(delta: float) -> void:
 	post.set_shader_parameter("warmth", _warmth)
 	post.set_shader_parameter("low_res", Vector2(world_view.size))
 	_update_hud(inside)
+	if Net.online:
+		_send_state(delta)
 
 
 # --- Walking: dig, drop, carry, interact -------------------------------------------------
@@ -494,7 +499,10 @@ func _place_bucket() -> void:
 		units += progress.sled
 		progress.sled = 0.0
 	progress.bucket = 0.0
-	receiver.place_bucket(units, progress.bucket_look())
+	if Net.online:
+		Net.send_bucket(units, progress.bucket_look())   # the room puts it on every player's belt
+	else:
+		receiver.place_bucket(units, progress.bucket_look())
 	Audio.play("bucket_place")
 	hud.show_notification("The bucket rides into the furnace...")
 
@@ -502,12 +510,17 @@ func _place_bucket() -> void:
 func _unload_sled() -> void:
 	var units := progress.sled
 	progress.sled = 0.0
-	receiver.feed(units)
+	_feed(units)
 	Audio.play("unload")
 
 
-func _on_receiver_paid(acorns: int, _units: float) -> void:
-	if acorns <= 0:
+## Online the furnace pays every bucket on every screen; each player takes only its own.
+func _owner_id() -> int:
+	return Net.my_id() if Net.online else 0
+
+
+func _on_receiver_paid(acorns: int, _units: float, owner: int) -> void:
+	if acorns <= 0 or owner != _owner_id():
 		return
 	progress.add_acorns(acorns)
 	Audio.pay_out(acorns)
@@ -549,6 +562,8 @@ func _on_purchase_requested(id: String) -> void:
 	else:
 		Audio.play("buy")
 		_apply_purchase(id)
+		if Intro.wanted():
+			progress.save()
 	if shop.is_open():
 		shop.refresh(progress.acorns, progress.owned, progress.equipped)
 
@@ -558,6 +573,8 @@ func _on_equip_requested(id: String) -> void:
 		hud.show_notification("The %s waits by the workshop." % Catalog.item(id)["name"])
 	if progress.equip(id):
 		Audio.play("equip")
+		if Intro.wanted():
+			progress.save()
 	if shop.is_open():
 		shop.refresh(progress.acorns, progress.owned, progress.equipped)
 
@@ -577,11 +594,97 @@ func _apply_purchase(id: String) -> void:
 	hud.show_notification("Bought: " + item_name, Catalog.icon_path(id))
 
 
-## Machines park side by side, along the parking marker's X axis.
+## Puts back what a save says the player owns: the sled, the machines at their parking spots, the bucket rate.
+func _restore_progress() -> void:
+	if not progress.load_saved():
+		return
+	receiver.show_rate(progress.bucket_capacity())
+	if progress.has("sled"):
+		sled = Sled.new()
+		sled.name = "Sled"
+		world.add_child(sled)
+		sled.start_at(player.global_position - player.flat_forward() * 1.5)
+	for id in Catalog.MACHINES:
+		if progress.has(id):
+			_spawn_machine(id)
+
+
+func _feed(units: float) -> void:
+	if Net.online:
+		Net.send_feed(units)
+	else:
+		receiver.feed(units)
+
+
+## Machines park side by side; online each player has two spots of its own (by its slot in the party).
 func _parking_spot(index: int) -> Transform3D:
-	var t := world.marker("MachineParking")
-	t.origin += t.basis.x * 4.0 * float(index)
-	return t
+	if Net.online:
+		return world.online_parking(int(Net.players.get(Net.my_id(), {}).get("slot", 0)), index)
+	return world.parking_spot(index)
+
+
+# --- Online ------------------------------------------------------------------------------
+
+func _join_online() -> void:
+	remotes = RemotePlayers.new()
+	remotes.name = "RemotePlayers"
+	world.add_child(remotes)
+	for id in Net.players:
+		remotes.names[int(id)] = Net.players[id]["name"]
+	snow.refill_scale = Net.refill_scale
+	snow.edited.connect(Net.send_snow)
+	Net.snow_op.connect(snow.apply_remote)
+	Net.snow_rows.connect(snow.decode_rows)
+	Net.belt_bucket.connect(func(owner: int, units: float, look: String): receiver.place_bucket(units, look, owner))
+	Net.belt_feed.connect(func(owner: int, units: float): receiver.feed(units, owner))
+	Net.player_state.connect(remotes.apply)
+	Net.player_left.connect(remotes.remove)
+	Net.session_ended.connect(_on_session_ended)
+	# Spread the party out a little around the spawn so nobody starts inside another player.
+	var slot := int(Net.players.get(Net.my_id(), {}).get("slot", 0))
+	var spawn := world.marker("PlayerSpawn")
+	spawn.origin += spawn.basis.x * (float(slot % 4) - 1.5) * 1.2 + spawn.basis.z * float(slot / 4) * 1.2
+	player.place(spawn)
+	Net.send_ready()
+
+
+## What the other players need to draw this one (see RemotePlayers).
+func state_for_net() -> Dictionary:
+	var item := ""
+	if mode == Mode.WALK:
+		item = progress.equipped
+		if progress.bucket > 0.0 and (world.is_inside(player.global_position) or not can_collect()):
+			item = "bucket"
+	var ms := {}
+	for id in machines:
+		var m: Machine = machines[id]
+		ms[id] = [m.global_position, m.global_rotation.y]
+	var pos := driving.global_position if mode == Mode.DRIVE else player.global_position
+	return {"p": pos, "y": player.yaw, "i": item, "b": progress.bucket_look(),
+		"d": driving.id if mode == Mode.DRIVE else "", "m": ms,
+		"s": sled.global_position if sled != null else null}
+
+
+func _send_state(delta: float) -> void:
+	_state_t -= delta
+	if _state_t <= 0.0:
+		_state_t = 1.0 / float(NetConfig.get_value("state_rate"))
+		Net.send_state(state_for_net())
+
+
+## Back to the main menu (leaves the party when online). Progress is already saved.
+func _to_menu() -> void:
+	if Net.online:
+		Net.leave()
+	_capture_mouse(false)
+	get_tree().paused = false
+	get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
+
+
+func _on_session_ended(_why: String) -> void:
+	_capture_mouse(false)
+	get_tree().paused = false
+	get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 
 
 func _spawn_machine(id: String) -> void:
@@ -678,7 +781,7 @@ func _near_point(a: Vector3, b: Vector3, range_m: float) -> bool:
 
 func _unload_machine() -> void:
 	var units := driving.take_all()
-	receiver.feed(units)
+	_feed(units)
 	Audio.play("unload")
 
 
@@ -736,6 +839,7 @@ func _update_hud(inside: bool) -> void:
 	var prompts := []
 	if not mouse_captured and mode != Mode.SHOP:
 		prompts.append({"keys": ["LMB"], "text": "Click to play"})
+		prompts.append({"keys": ["ESC"], "text": "Main menu"})
 	for a in actions:
 		prompts.append({"keys": a["keys"], "text": a["text"]})
 	if prompts != _last_prompts:
