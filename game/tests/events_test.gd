@@ -9,7 +9,7 @@ func _run() -> void:
 	while not main.ready_done:
 		await process_frame
 	await bot.frames(10)
-	for step in [_blizzard, _avalanche, _schedule]:
+	for step in [_blizzard, _avalanche, _thieves, _schedule]:
 		print("\n== ", step.get_method())
 		await step.call()
 	print("\nchecks: %d, failures: %d" % [bot.checks, bot.failures.size()])
@@ -112,6 +112,74 @@ func _avalanche() -> void:
 	var walked := await bot.walk_to(p0 + Vector3(0, 0, 6), 1.0, 8.0)
 	bot.check(walked, "the player walks off the pile")
 	await bot.shot("event_avalanche_after")
+
+
+func _thieves() -> void:
+	var p: Progress = main.progress
+	main._capture_mouse(true)
+	await bot.walk_to(main.world.marker("PlayerSpawn").origin if main.world.node("PlayerSpawn") != null else bot.player().global_position, 1.0, 10.0)
+	p.acorns = 1000
+	p.bucket = 4.0
+	ev().start("thieves")
+	bot.check(ev().thieves.size() == Events.THIEF_COUNT, "%d thieves come (%d)" % [Events.THIEF_COUNT, ev().thieves.size()])
+	var toasts: Array = main.hud._toasts.get_children().map(func(c): return str(c.find_children("*", "Label", true, false)[0].text))
+	bot.check(toasts.any(func(t): return "thieves" in t), "they are announced (%s)" % [toasts])
+	bot.check(toasts.all(func(t): return _no_dash_colon(t)), "the texts have no dashes or colons")
+	var first := ev().thieves[1]
+	await bot.look_flat(first.global_position)
+	await bot.seconds(2.0)
+	await bot.shot("event_thieves")
+	# stand still and let one reach us
+	var end := bot.game_time() + 25.0
+	var close_shot := false
+	while bot.game_time() < end and not ev().thieves.any(func(m): return m.state == MouseThief.State.FLEE):
+		await bot.frames(5)
+		for m in ev().thieves:
+			if not close_shot and bot.xz_dist(m.global_position, bot.player().global_position) < 3.5:
+				close_shot = true
+				await bot.look_at_point(m.global_position + Vector3.UP * 0.4)
+				await bot.shot("event_thief_close")
+	var thief: MouseThief = null
+	for m in ev().thieves:
+		if m.state == MouseThief.State.FLEE:
+			thief = m
+	bot.check(thief != null, "a mouse reaches the player and runs off with the loot")
+	if thief == null:
+		return
+	bot.check(p.bucket == 0.0 and thief.loot_snow > 3.9, "it took the snow in the bucket (%.1f)" % thief.loot_snow)
+	bot.check(p.acorns == 850 and thief.loot_acorns == 150, "it took 15%% of the acorns (%d left, %d taken)" % [p.acorns, thief.loot_acorns])
+	await bot.seconds(0.6)
+	await bot.shot("event_thief_runs")
+	# the others take nothing more (the bucket is empty) but still steal acorns: keep them off, chase this one
+	for m in ev().thieves:
+		if m != thief:
+			m.age = Events.THIEF_GIVE_UP + 1.0
+	end = bot.game_time() + 15.0
+	var hit := false
+	while bot.game_time() < end and is_instance_valid(thief):
+		var tp := thief.global_position
+		if bot.xz_dist(bot.player().global_position, tp) > 2.2:
+			bot.key(KEY_W, true)
+			await bot.look_flat(tp)
+			await bot.frames(2)
+		else:
+			bot.key(KEY_W, false)
+			await bot.look_at_point(tp + Vector3.UP * 0.5)
+			Input.action_press("dig")
+			await bot.frames(3)
+			Input.action_release("dig")
+			await bot.seconds(0.7)
+	bot.key(KEY_W, false)
+	hit = not is_instance_valid(thief) or not ev().thieves.has(thief)
+	bot.check(hit, "the shovel knocks the thief out")
+	var want := 850 + 150 + maxi(Events.THIEF_BONUS_MIN, int(150 * Events.THIEF_BONUS))
+	bot.check(p.acorns == want, "it gives the acorns back with a bonus (%d, want %d)" % [p.acorns, want])
+	bot.check(p.bucket > 3.9, "and the snow (%.1f)" % p.bucket)
+	bot.check(Audio.counts.get("mouse_bonk", 0) > 0, "bonk")
+	end = bot.game_time() + 20.0
+	while bot.game_time() < end and ev().thieves_active():
+		await bot.frames(10)
+	bot.check(not ev().thieves_active(), "the others give up and run off")
 
 
 func _schedule() -> void:
