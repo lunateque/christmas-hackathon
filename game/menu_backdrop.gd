@@ -28,14 +28,14 @@ const STILL_LIFE := [
 	{"model": "present_red", "at": Vector3(-1.75, 0.0, 2.0), "yaw": -25.0, "scale": 0.5, "clean": true},
 	{"model": "present_green", "at": Vector3(-1.35, 0.0, 1.6), "yaw": 30.0, "scale": 0.38, "clean": true},
 	{"model": "env_snowman", "at": Vector3(-2.3, -0.05, 11.0), "yaw": 160.0, "scale": 1.0},
-	# The hero, sitting in the drift and leaning back, like in the concept (a block toy, see NutcrackerToy).
-	{"toy": "nutcracker", "at": Vector3(-0.15, -0.05, 2.85), "yaw": 200.0, "scale": 1.0},
+	# The hero, sitting in the drift and leaning back, like in the concept. The model faces +X, hence the extra 90.
+	{"model": "nutcracker", "at": Vector3(-0.15, -0.64, 2.95), "yaw": 275.0, "scale": 2.0, "pose": "sit", "clean": true},
 ]
 ## Soft snowdrifts in the foreground: camera-space centre (y above the snow) and radii (x, height, z).
 const DRIFTS := [
 	{"at": Vector3(2.0, -0.15, 3.4), "size": Vector3(3.0, 0.5, 1.6)},
 	{"at": Vector3(-2.6, -0.15, 3.0), "size": Vector3(2.4, 0.45, 1.5)},
-	{"at": Vector3(0.2, -0.25, 2.2), "size": Vector3(2.6, 0.4, 1.0)},
+	{"at": Vector3(1.2, -0.25, 2.2), "size": Vector3(1.6, 0.4, 0.9)},
 	{"at": Vector3(-0.1, -0.2, 3.35), "size": Vector3(1.1, 0.55, 0.7)},   # the drift the nutcracker leans on
 ]
 
@@ -153,16 +153,14 @@ func _build_still_life() -> void:
 	world.add_child(holder)
 	var yaw0 := _cam_base.basis.get_euler().y
 	for s in STILL_LIFE:
-		var n: Node3D
-		if s.has("toy"):
-			n = NutcrackerToy.build(true)
-		else:
-			var path := "res://assets/models/%s.glb" % s["model"]
-			if not ResourceLoader.exists(path):
-				push_warning("MenuBackdrop: missing model " + path)
-				continue
-			n = (load(path) as PackedScene).instantiate() as Node3D
+		var path := "res://assets/models/%s.glb" % s["model"]
+		if not ResourceLoader.exists(path):
+			push_warning("MenuBackdrop: missing model " + path)
+			continue
+		var n := (load(path) as PackedScene).instantiate() as Node3D
 		holder.add_child(n)
+		if s.get("pose", "") == "sit":
+			_sit(n)
 		n.global_position = _ground_point(s["at"])
 		n.rotation = Vector3(deg_to_rad(s.get("tilt", 0.0)), yaw0 + deg_to_rad(s["yaw"]), 0.0)
 		n.scale = Vector3.ONE * float(s["scale"])
@@ -189,3 +187,43 @@ func _build_still_life() -> void:
 	glow.omni_range = 4.5
 	holder.add_child(glow)
 	glow.global_position = _ground_point(Vector3(0.55, 0.55, 2.6))
+
+
+## Bends a Mixamo-rigged character (facing +X, standing) into the concept pose: sitting in the snow, legs out
+## front with the left knee up, leaning back, arms down at the sides. Angles are turns in the model's own space.
+const SIT_POSE := [
+	["RightUpLeg", Vector3.BACK, 105.0], ["RightUpLeg", Vector3.UP, -18.0], ["RightLeg", Vector3.BACK, -25.0],
+	["LeftUpLeg", Vector3.BACK, 125.0], ["LeftUpLeg", Vector3.UP, 18.0], ["LeftLeg", Vector3.BACK, -95.0],
+	["RightFoot", Vector3.BACK, -10.0], ["LeftFoot", Vector3.BACK, -5.0],
+	["Spine", Vector3.BACK, 22.0], ["Spine2", Vector3.BACK, 8.0], ["Head", Vector3.BACK, -4.0], ["Head", Vector3.UP, 12.0],
+	["LeftArm", Vector3.RIGHT, -68.0], ["RightArm", Vector3.RIGHT, 68.0],
+	["LeftForeArm", Vector3.UP, 20.0], ["RightForeArm", Vector3.UP, -20.0],
+]
+
+
+static func _sit(model: Node3D) -> void:
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty():
+		return
+	var sk := found[0] as Skeleton3D
+	for ap in model.find_children("*", "AnimationPlayer", true, false):
+		ap.get_parent().remove_child(ap)   # a still pose: nothing may play over it
+		ap.free()
+	for step in SIT_POSE:
+		var i := sk.find_bone("mixamorig_" + step[0])
+		if i < 0:
+			continue
+		var turn := Basis(step[1], deg_to_rad(step[2]))
+		var parent := _bone_basis(sk, sk.get_bone_parent(i))
+		var want := turn * _bone_basis(sk, i)
+		sk.set_bone_pose_rotation(i, (parent.inverse() * want).get_rotation_quaternion())
+
+
+## A bone's rotation in skeleton space, from the local poses up the chain (the skeleton's own global pose cache
+## is only refreshed when it is drawn, so it cannot be read between two turns).
+static func _bone_basis(sk: Skeleton3D, i: int) -> Basis:
+	var b := Basis.IDENTITY
+	while i >= 0:
+		b = Basis(sk.get_bone_pose_rotation(i)) * b
+		i = sk.get_bone_parent(i)
+	return b
