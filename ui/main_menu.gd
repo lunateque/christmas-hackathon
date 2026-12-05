@@ -26,9 +26,13 @@ var _sel := 0
 var _screen := "main"
 var _name_edit: LineEdit
 var _code_edit: LineEdit
+var _panel: PanelContainer   # party members / found parties, right of the column
+var _rooms: Array = []       # last list from the lobby service
 
 
 func _ready() -> void:
+	if Net.is_server_process():
+		return   # the lobby and room servers switch to their own scene
 	GameSettings.load_and_apply()
 	var back := MenuBackdrop.new()
 	back.name = "Backdrop"
@@ -50,9 +54,27 @@ func _ready() -> void:
 	_status = UiStyle.label("", UiStyle.text("medium"), 20, UiStyle.C_DIM)
 	_status.position = Vector2(COL_X + 16, 660)
 	_ui.add_child(_status)
+	_panel = PanelContainer.new()
+	_panel.position = Vector2(600, LIST_Y - 8)
+	_panel.custom_minimum_size = Vector2(380, 0)
+	_panel.add_theme_stylebox_override("panel", UiStyle.box("panel", 26, Vector4(26, 22, 26, 22)))
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.visible = false
+	_ui.add_child(_panel)
 	add_child(layer)
 	_start_sounds()
-	show_screen("main")
+	Net.lobby_reply.connect(_on_lobby_reply)
+	Net.party_changed.connect(_on_party_changed)
+	Net.game_starting.connect(_on_game_starting)
+	Net.session_ended.connect(_on_session_ended)
+	if Net.online:
+		Net.leave()   # back from an online game
+	if Net.last_error != "":
+		show_screen("coop")
+		_status.text = Net.last_error
+		Net.last_error = ""
+	else:
+		show_screen("main")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -131,6 +153,8 @@ func _flourish(top: bool) -> Control:
 func show_screen(id: String) -> void:
 	_screen = id
 	_status.text = ""
+	if _panel != null:
+		_panel.visible = false
 	match id:
 		"main":
 			var entries := [
@@ -144,11 +168,32 @@ func show_screen(id: String) -> void:
 		"coop":
 			_set_rows([
 				{"label": "Name", "kind": "input", "key": "name"},
-				{"label": "Find a game", "do": _online_soon},
-				{"label": "Create a party", "do": _online_soon},
-				{"label": "Join by code", "kind": "input", "key": "code", "do": _online_soon},
+				{"label": "Find a game", "do": _find},
+				{"label": "Create a party", "do": _create},
+				{"label": "Join by code", "kind": "input", "key": "code", "do": _join_code},
 				{"label": "Back", "do": show_screen.bind("main")},
 			])
+		"search":
+			var rows := []
+			for r in _rooms.slice(0, 5):
+				rows.append({"label": "%s  %d/%d" % [str(r["host"]).left(12), int(r["players"]), int(r["max"])],
+					"do": _resolve.bind(str(r["code"]))})
+			rows.append({"label": "Quick join", "do": _quick})
+			rows.append({"label": "Refresh", "do": _find})
+			rows.append({"label": "Back", "do": show_screen.bind("coop")})
+			_set_rows(rows)
+			_show_rooms_panel()
+		"party":
+			var rows := []
+			if Net.is_host():
+				rows.append({"label": "Start", "do": func(): _status.text = "Starting..."; Net.start_game()})
+				rows.append({"label": "Open to search", "kind": "toggle", "get": func(): return bool(Net.party.get("public", false)),
+					"set": func(v: bool): Net.set_public(v)})
+			rows.append({"label": "Leave", "do": _leave_party})
+			_set_rows(rows)
+			_show_party_panel()
+			if not Net.is_host():
+				_status.text = "Waiting for the host to start..." 
 		"settings":
 			var s := [
 				{"label": "Music", "kind": "percent", "key": "music"},
@@ -193,11 +238,12 @@ func _set_rows(entries: Array) -> void:
 		if value != null:
 			h.add_child(value)
 		_list.add_child(row)
-		var rec := {"node": row, "label": l, "value": value, "kind": kind, "do": e.get("do"), "key": e.get("key", "")}
+		var rec := {"node": row, "label": l, "value": value, "kind": kind, "do": e.get("do"), "key": e.get("key", ""),
+			"get": e.get("get"), "set": e.get("set")}
 		_rows.append(rec)
 		row.mouse_entered.connect(func(): _select(_rows.find(rec), true))
 		row.gui_input.connect(_on_row_input.bind(rec))
-	_sel = 0 if _screen != "coop" else 1
+	_sel = 1 if _screen == "coop" else 0
 	_refresh()
 
 
@@ -251,7 +297,7 @@ func _refresh() -> void:
 			"percent":
 				(r["value"] as Label).text = "<  %d%%  >" % roundi(float(GameSettings.get_value(r["key"])) * 100.0)
 			"toggle":
-				(r["value"] as Label).text = "<  %s  >" % ("On" if GameSettings.get_value(r["key"]) else "Off")
+				(r["value"] as Label).text = "<  %s  >" % ("On" if _toggle_value(r) else "Off")
 	if _sel >= 0 and _sel < _rows.size():
 		_arrow.visible = true
 		_arrow.position = Vector2(0, _sel * ROW_H + (ROW_H - 8) * 0.5 - 10)
@@ -314,7 +360,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_choose()
 	elif event.is_action_pressed("ui_cancel") and _screen != "main":
 		_sfx("close")
-		show_screen("main")
+		if _screen == "party":
+			_leave_party()
+		else:
+			show_screen("coop" if _screen == "search" else "main")
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -329,7 +378,10 @@ func _change(dir: int) -> void:
 			var v := clampf(snappedf(float(GameSettings.get_value(r["key"])) + 0.1 * dir, 0.1), 0.0, 1.0)
 			GameSettings.set_value(r["key"], v)
 		"toggle":
-			GameSettings.set_value(r["key"], not GameSettings.get_value(r["key"]))
+			if r["set"] is Callable:
+				(r["set"] as Callable).call(not _toggle_value(r))
+			else:
+				GameSettings.set_value(r["key"], not GameSettings.get_value(r["key"]))
 		_:
 			return
 	_sfx("move")
@@ -352,9 +404,124 @@ func _play() -> void:
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 
-func _online_soon() -> void:
+func _toggle_value(r: Dictionary) -> bool:
+	if r["get"] is Callable:
+		return bool((r["get"] as Callable).call())
+	return bool(GameSettings.get_value(r["key"]))
+
+
+# ------------------------------------------------------------------ online
+func _ask(msg: Dictionary, what: String) -> void:
+	if Net.busy():
+		return
+	_status.text = what
+	Net.request(msg)
+
+
+func _find() -> void:
+	if _screen != "search":
+		_rooms = []
+		show_screen("search")
+	_ask({"op": "list"}, "Looking for parties...")
+
+
+func _create() -> void:
+	_ask({"op": "create", "public": false}, "Creating a party...")
+
+
+func _quick() -> void:
+	_ask({"op": "quick"}, "Finding a party...")
+
+
+func _resolve(code: String) -> void:
+	_ask({"op": "resolve", "code": code}, "Looking for party %s..." % code)
+
+
+func _join_code() -> void:
+	var code := _code_edit.text.strip_edges().to_upper() if _code_edit != null else ""
+	if code.length() != LobbyServer.CODE_LEN:
+		_sfx("deny")
+		_status.text = "A party code has %d letters." % LobbyServer.CODE_LEN
+		return
+	_resolve(code)
+
+
+func _on_lobby_reply(r: Dictionary) -> void:
+	match str(r.get("op", "")):
+		"room":
+			_status.text = "Joining party %s..." % r.get("code", "")
+			Net.join(str(r["url"]))
+		"rooms":
+			_rooms = r.get("rooms", [])
+			show_screen("search")
+			_status.text = "No open parties right now." if _rooms.is_empty() else ""
+		_:
+			_sfx("deny")
+			_status.text = str(r.get("msg", "Something went wrong."))
+
+
+func _on_party_changed(_state: Dictionary) -> void:
+	if Net.party.get("started", false):
+		return
+	var keep := _sel
+	show_screen("party")
+	_select(clampi(keep, 0, _rows.size() - 1))
+
+
+func _on_game_starting() -> void:
+	_status.text = "The game begins..."
+	get_tree().change_scene_to_file.call_deferred(GAME_SCENE)
+
+
+func _on_session_ended(why: String) -> void:
+	show_screen("coop")
 	_sfx("deny")
-	_status.text = "Online play is on its way."
+	_status.text = why
+
+
+func _leave_party() -> void:
+	Net.leave()
+	show_screen("coop")
+
+
+func _panel_box() -> VBoxContainer:
+	for c in _panel.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(v)
+	_panel.visible = true
+	_panel.size = Vector2.ZERO
+	return v
+
+
+func _show_party_panel() -> void:
+	var v := _panel_box()
+	v.add_child(UiStyle.label("Party code", UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI))
+	v.add_child(UiStyle.label(str(Net.party.get("code", "....")), UiStyle.display(), 52))
+	var list: Array = Net.party.get("players", [])
+	v.add_child(UiStyle.label("Players %d/%d" % [list.size(), int(Net.party.get("max", 16))], UiStyle.text("bold"), 18,
+		UiStyle.C_BRASS_HI))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(grid)
+	for p in list:
+		var nm := str(p["name"])
+		if int(p["id"]) == int(Net.party.get("host", -1)):
+			nm += " *"
+		var me := int(p["id"]) == Net.my_id()
+		grid.add_child(UiStyle.label(nm, UiStyle.display(), 22, UiStyle.C_TEXT if me else UiStyle.C_DIM))
+
+
+func _show_rooms_panel() -> void:
+	if _rooms.is_empty():
+		return
+	var v := _panel_box()
+	v.add_child(UiStyle.label("Open parties", UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI))
+	v.add_child(UiStyle.label("Pick one to join, or Quick join.", UiStyle.text("medium"), 18, UiStyle.C_DIM))
 
 
 # ------------------------------------------------------------------ sound

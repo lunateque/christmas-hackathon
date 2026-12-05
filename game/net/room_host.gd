@@ -1,0 +1,215 @@
+class_name RoomHost
+extends Node
+## One party's server (`-- --room --port=N --code=XXXX --token=... --public=0|1`). Before the start it is the
+## party lobby: players come in, the first one is the host, the host starts the game. After the start nobody
+## else may join. In the game it owns the shared snow: every dig and pile goes through it and on to the others,
+## and it sends the snow out in slices so every player's field stays the same. The belt and the hatch are
+## relayed: each player's client animates every bucket and pays only its own.
+
+const SNAPSHOT_INTERVAL := 0.5   # seconds between slices
+const SNAPSHOT_ROWS := 16        # rows per slice: a 256-row field is fully resent every 8 s
+const REPORT_INTERVAL := 2.0
+
+var code := ""
+var port := 0
+var token := ""
+var public := false
+var started := false
+var players := {}          # id -> {name, slot}
+var host_id := -1
+var world: World
+var snow: SnowField
+
+var _peer := WebSocketMultiplayerPeer.new()
+var _lobby := WebSocketPeer.new()
+var _lobby_up := false
+var _report_t := 0.0
+var _snap_t := 0.0
+var _snap_row := 0
+var _idle_t := 0.0
+var _ever_joined := false
+
+
+func _ready() -> void:
+	code = _arg("code", "TEST")
+	port = int(_arg("port", "9100"))
+	token = _arg("token", "")
+	public = _arg("public", "0") == "1"
+	var err := _peer.create_server(port)
+	if err != OK:
+		Log.event("room", "listen_failed", {"code": code, "port": port, "error": err})
+		get_tree().quit(1)
+		return
+	multiplayer.multiplayer_peer = _peer
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	Net.host = self
+	_lobby.connect_to_url("ws://127.0.0.1:%d" % int(NetConfig.get_value("lobby_port")))
+	Log.event("room", "started", {"code": code, "port": port, "public": public})
+
+
+func _arg(key: String, def: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % key):
+			return a.split("=", true, 1)[1]
+	return def
+
+
+func _process(delta: float) -> void:
+	_lobby.poll()
+	if _lobby.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		if not _lobby_up:
+			_lobby_up = true
+			_lobby.send_text(JSON.stringify({"op": "room_up", "code": code, "token": token}))
+		while _lobby.get_available_packet_count() > 0:
+			_lobby.get_packet()
+		_report_t -= delta
+		if _report_t <= 0.0:
+			_report()
+	if players.is_empty():
+		_idle_t += delta
+		if _idle_t > float(NetConfig.get_value("room_idle_timeout")) or (_ever_joined and _idle_t > 3.0):
+			_close("empty")
+	else:
+		_idle_t = 0.0
+	if started and snow != null:
+		_snap_t -= delta
+		if _snap_t <= 0.0:
+			_snap_t = SNAPSHOT_INTERVAL
+			var count := mini(SNAPSHOT_ROWS, snow.n - _snap_row)
+			Net.snow_part.rpc(_snap_row, count, snow.encode_rows(_snap_row, count))
+			_snap_row = (_snap_row + count) % snow.n
+
+
+func _report() -> void:
+	_report_t = REPORT_INTERVAL
+	if _lobby.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		return
+	_lobby.send_text(JSON.stringify({"op": "room_state", "code": code, "token": token, "players": players.size(),
+		"host": players.get(host_id, {}).get("name", ""), "public": public, "started": started}))
+
+
+func _close(why: String) -> void:
+	Log.event("room", "closing", {"code": code, "reason": why})
+	set_process(false)
+	_lobby.close()
+	_peer.close()
+	get_tree().quit()
+
+
+# ------------------------------------------------------------------ party
+func _on_peer_connected(id: int) -> void:
+	if started:
+		Log.event("room", "refused", {"code": code, "peer": id, "reason": "started"})
+		_peer.disconnect_peer(id)
+	elif players.size() >= int(NetConfig.get_value("max_players")):
+		Log.event("room", "refused", {"code": code, "peer": id, "reason": "full"})
+		_peer.disconnect_peer(id)
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if not players.has(id):
+		return
+	Log.event("room", "left", {"code": code, "peer": id, "name": players[id]["name"]})
+	players.erase(id)
+	if host_id == id:
+		host_id = -1
+		var ids := players.keys()
+		ids.sort()
+		if not ids.is_empty():
+			host_id = ids[0]
+	if started and snow != null:
+		snow.refill_scale = NetConfig.refill_scale(players.size())
+	_broadcast_party()
+	_report()
+
+
+func on_hello(id: int, pname: String) -> void:
+	if started or players.has(id):
+		return
+	pname = pname.strip_edges().left(16)
+	if pname == "":
+		pname = "Nutcracker"
+	var used := {}
+	for p in players.values():
+		used[p["slot"]] = true
+	var slot := 0
+	while used.has(slot):
+		slot += 1
+	players[id] = {"name": pname, "slot": slot}
+	if host_id < 0:
+		host_id = id
+	_ever_joined = true
+	Log.event("room", "joined", {"code": code, "peer": id, "name": pname, "slot": slot, "players": players.size()})
+	_broadcast_party()
+	_report()
+
+
+func on_public(id: int, on: bool) -> void:
+	if id == host_id and not started:
+		public = on
+		_broadcast_party()
+		_report()
+
+
+func on_start(id: int) -> void:
+	if id != host_id or started:
+		return
+	started = true
+	Log.event("room", "game_started", {"code": code, "players": players.size()})
+	_report()
+	_broadcast_party()
+	await _build_world()
+	Net.game_start.rpc({"players": players, "refill_scale": snow.refill_scale})
+
+
+func _broadcast_party() -> void:
+	var list := []
+	for id in players:
+		list.append({"id": id, "name": players[id]["name"]})
+	Net.party_state.rpc({"code": code, "players": list, "host": host_id, "public": public, "started": started,
+		"max": int(NetConfig.get_value("max_players"))})
+
+
+# ------------------------------------------------------------------ game
+func _build_world() -> void:
+	world = World.new()
+	world.name = "World"
+	add_child(world)
+	world.build()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	snow = world.make_snow()
+	snow.refill_scale = NetConfig.refill_scale(players.size())
+
+
+func on_ready_for_world(id: int) -> void:
+	if started and snow != null and players.has(id):
+		Net.snow_full.rpc_id(id, snow.encode_rows(0, snow.n))
+
+
+func on_snow_batch(id: int, ops: Array) -> void:
+	if snow == null or not players.has(id):
+		return
+	var good := []
+	for o in ops.slice(0, 400):
+		if not (o is Array and o.size() == 4 and str(o[0]) in ["dig", "pile"] and o[1] is Vector3):
+			continue
+		var op := [str(o[0]), o[1], clampf(float(o[2]), 0.05, 3.0), clampf(float(o[3]), 0.0, 2.0)]
+		snow.apply_remote(op[0], op[1], op[2], op[3])
+		good.append(op)
+	if good.is_empty():
+		return
+	for other in players:
+		if other != id:
+			Net.snow_remote.rpc_id(other, good)
+
+
+func on_bucket(id: int, units: float, look: String) -> void:
+	if started and players.has(id) and units > 0.0:
+		Net.belt.rpc(id, minf(units, 2000.0), look)
+
+
+func on_feed(id: int, units: float) -> void:
+	if started and players.has(id) and units > 0.0:
+		Net.hatch.rpc(id, minf(units, 2000.0))

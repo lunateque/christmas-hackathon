@@ -66,9 +66,9 @@ jobs:
           path: |
             ~/.local/bin/godot
             ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR }}
-          key: godot-export-${{ env.GODOT_TAG }}-web-win-v1
+          key: godot-export-${{ env.GODOT_TAG }}-web-win-linux-v1
 
-      - name: Install Godot & Web/Windows templates
+      - name: Install Godot & Web/Windows/Linux templates
         if: steps.cache-export.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/.local/bin ~/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR} /tmp/godot
@@ -84,20 +84,23 @@ jobs:
           unzip -q -j /tmp/godot/templates.tpz \
             "templates/version.txt" \
             "templates/web_nothreads_release.zip" \
-            "templates/windows_release_x86_64.exe" \
+            "templates/windows_release_x86_64.exe"             "templates/linux_release.x86_64" \
             -d ~/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}
           rm -rf /tmp/godot
 
-      - name: Import & export Web + Windows builds
+      - name: Import & export Web + Windows builds and the Linux game server
         run: |
-          mkdir -p exports/web exports/win stage/web stage/downloads
+          mkdir -p exports/web exports/win exports/server stage/web stage/downloads stage/server
           ~/.local/bin/godot --headless --path . --import --quit
           ~/.local/bin/godot --headless --path . --export-release "Web" "exports/web/index.html"
           ~/.local/bin/godot --headless --path . --export-release "Windows Desktop" "exports/win/Konfetenburg.exe"
+          ~/.local/bin/godot --headless --path . --export-release "Linux Server" "exports/server/konfetenburg_server.x86_64"
           cp exports/web/* stage/web/
           (cd exports/win && zip -q -9 ../../stage/downloads/Konfetenburg_win64.zip *)
-          tar -czf deploy.tar.gz -C stage web downloads
-          ls -lh deploy.tar.gz stage/web/index.pck stage/downloads/Konfetenburg_win64.zip
+          cp exports/server/konfetenburg_server.x86_64 stage/server/
+          chmod +x stage/server/konfetenburg_server.x86_64
+          tar -czf deploy.tar.gz -C stage web downloads server
+          ls -lh deploy.tar.gz stage/web/index.pck stage/downloads/Konfetenburg_win64.zip stage/server/konfetenburg_server.x86_64
 
       - name: Deploy bundle over HTTPS to VPS
         env:

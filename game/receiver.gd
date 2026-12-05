@@ -2,7 +2,8 @@ class_name Receiver
 extends Node3D
 ## The Snow Receiver in the workshop: a bucket rides the belt into the furnace and turns into acorns.
 
-signal paid(acorns: int, units: float)
+## owner: who placed the snow (online: the player's peer id; solo: 0). Each client pays only its own.
+signal paid(acorns: int, units: float, owner: int)
 
 const RIDE_TIME := 2.6
 ## The belt texture scrolls in tiles per second; one tile is this many metres of belt (art contract).
@@ -56,7 +57,7 @@ func show_rate(bucket_capacity: int) -> void:
 
 
 ## Puts a bucket with `units` of snow on the belt. Acorns are paid when it reaches the furnace.
-func place_bucket(units: float, look := "") -> void:
+func place_bucket(units: float, look := "", owner := 0) -> void:
 	var b := Art.bucket(look)
 	b.name = "RidingBucket"
 	add_child(b)
@@ -72,14 +73,14 @@ func place_bucket(units: float, look := "") -> void:
 	tw.tween_property(b, "global_position", end.global_position, RIDE_TIME).set_trans(Tween.TRANS_LINEAR)
 	# swallowed: pulled on into the fire, faster as the furnace takes it
 	tw.tween_property(b, "global_position", inside, SWALLOW_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_callback(_gulp.bind(units)).set_delay(SWALLOW_TIME * 0.7)
+	tw.parallel().tween_callback(_gulp.bind(units, owner)).set_delay(SWALLOW_TIME * 0.7)
 	tw.tween_callback(_arrive.bind(b))
 
 
 ## Machines and the sled unload through the intake hatch straight into the furnace.
-func feed(units: float) -> void:
+func feed(units: float, owner := 0) -> void:
 	_flare = FLARE_TIME
-	_pay(units)
+	_pay(units, owner)
 
 
 func _arrive(b: Node3D) -> void:
@@ -88,7 +89,7 @@ func _arrive(b: Node3D) -> void:
 
 
 ## The moment the furnace takes the snow: a flare, a gulp of the whole machine, steam and sparks, the pay.
-func _gulp(units: float) -> void:
+func _gulp(units: float, owner := 0) -> void:
 	_flare = FLARE_TIME
 	var mouth := end.global_position + (end.global_position - start.global_position).normalized() * 0.25
 	if _steam != null:
@@ -104,7 +105,7 @@ func _gulp(units: float) -> void:
 		_pulse.tween_property(_model, "scale", _model_scale * Vector3(1.04, 0.95, 1.04), 0.08).set_trans(Tween.TRANS_QUAD)
 		_pulse.tween_property(_model, "scale", _model_scale * Vector3(0.98, 1.04, 0.98), 0.12).set_trans(Tween.TRANS_QUAD)
 		_pulse.tween_property(_model, "scale", _model_scale, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	_pay(units)
+	_pay(units, owner)
 
 
 ## Steam (melted snow) puffing out of the mouth and a spray of sparks. Built once, restarted per bucket.
@@ -192,10 +193,10 @@ func _puff_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _pay(units: float) -> void:
+func _pay(units: float, owner := 0) -> void:
 	Audio.play_at("furnace", end.global_position if end != null else global_position)
 	var acorns := int(round(units * Catalog.ACORNS_PER_UNIT))
-	paid.emit(acorns, units)
+	paid.emit(acorns, units, owner)
 
 
 func is_busy() -> bool:

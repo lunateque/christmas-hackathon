@@ -26,6 +26,17 @@ var _shape_dirty := false
 var _shape_timer := 0.0
 var _refill_row := 0
 var _rng_seed := 7
+## Online: refill runs faster with more players (NetConfig.refill_scale).
+var refill_scale := 1.0
+## Every dig and pile made here (by this player or its machine) is reported, so the room can share it.
+signal edited(kind: String, p: Vector3, radius: float, volume: float)
+var _remote := false
+## Rows touched by a local edit, with the time: a snapshot from the room must not undo them while the edit
+## is still on its way to the room.
+var _local_rows := {}
+const LOCAL_GRACE_MS := 2500
+## Snapshot quantisation: depths 0..SNAP_RANGE metres in one byte.
+const SNAP_RANGE := 1.5
 
 
 ## center/size: the SnowArea box. clear_spots: points to keep free of snow (spawn, doors).
@@ -216,6 +227,7 @@ func dig(p: Vector3, radius: float, volume: float) -> float:
 	if removed > 0.0:
 		_tex_dirty = true
 		_shape_dirty = true
+		_note_edit("dig", p, radius, volume)
 	return removed
 
 
@@ -240,7 +252,60 @@ func pile(p: Vector3, radius: float, volume: float) -> float:
 			placed += add * cell * cell
 	_tex_dirty = true
 	_shape_dirty = true
+	if placed > 0.0:
+		_note_edit("pile", p, radius, volume)
 	return placed
+
+
+func _note_edit(kind: String, p: Vector3, radius: float, volume: float) -> void:
+	if _remote:
+		return
+	var now := Time.get_ticks_msec()
+	var j0 := clampi(int((p.z - radius - origin.y) / cell) - 1, 0, n - 1)
+	var j1 := clampi(int((p.z + radius - origin.y) / cell) + 2, 0, n - 1)
+	for j in range(j0, j1 + 1):
+		_local_rows[j] = now
+	edited.emit(kind, p, radius, volume)
+
+
+## An edit made by another player, as the room reported it.
+func apply_remote(kind: String, p: Vector3, radius: float, volume: float) -> void:
+	_remote = true
+	if kind == "dig":
+		dig(p, radius, volume)
+	elif kind == "pile":
+		pile(p, radius, volume)
+	_remote = false
+
+
+## Rows [first, first + count) as bytes, one per sample.
+func encode_rows(first: int, count: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(count * n)
+	var k0 := first * n
+	for k in count * n:
+		out[k] = clampi(roundi(heights[k0 + k] / SNAP_RANGE * 255.0), 0, 255)
+	return out
+
+
+## Takes the room's rows. count = -1: the whole field. Rows this player edited a moment ago are kept.
+func decode_rows(first: int, count: int, data: PackedByteArray) -> void:
+	if count < 0:
+		count = data.size() / n
+	var now := Time.get_ticks_msec()
+	for r in count:
+		var j := first + r
+		if j >= n:
+			break
+		if now - int(_local_rows.get(j, -LOCAL_GRACE_MS)) < LOCAL_GRACE_MS:
+			continue
+		var base := j * n
+		for i in n:
+			var h := float(data[r * n + i]) / 255.0 * SNAP_RANGE
+			if absf(heights[base + i] - h) > SNAP_RANGE / 255.0:
+				heights[base + i] = h
+	_tex_dirty = true
+	_shape_dirty = true
 
 
 func _open_cell(idx: int) -> bool:
@@ -277,7 +342,7 @@ func _refill(delta: float) -> void:
 	if heights.is_empty():
 		return
 	var rows := maxi(1, ceili(float(n) * delta))
-	var step := Catalog.REFILL_M_PER_MIN / 60.0 * (float(n) / float(rows)) * delta
+	var step := Catalog.REFILL_M_PER_MIN * refill_scale / 60.0 * (float(n) / float(rows)) * delta
 	for _r in rows:
 		var base := _refill_row * n
 		for i in n:

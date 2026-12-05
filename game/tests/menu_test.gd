@@ -24,7 +24,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var menu: MainMenu = load("res://scenes/menu.tscn").instantiate()
+	var menu = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(menu)
 	for i in 10:
 		await process_frame

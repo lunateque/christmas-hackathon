@@ -20,6 +20,12 @@ func _run() -> void:
 	root.add_child(menu)
 	for i in 20:
 		await process_frame
+	if screen == "party":
+		var net := root.get_node("Net")
+		net.online = true
+		net.party = {"code": "K7QX", "host": 1, "public": false, "started": false, "max": 16, "players": [
+			{"id": 1, "name": "Nutcracker"}, {"id": 2, "name": "Clara"}, {"id": 3, "name": "Fritz"},
+			{"id": 4, "name": "Marie"}, {"id": 5, "name": "Drosselmeyer"}]}
 	if screen != "" and menu.has_method("show_screen"):
 		menu.show_screen(screen)
 	for i in 100:

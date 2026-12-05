@@ -45,5 +45,79 @@ func snow_area() -> Dictionary:
 	return {"center": a.global_position, "size": Vector2(30, 30)}
 
 
+## Spots the snow keeps clear: spawn, doors, hatch and the machine parking row. Server and clients use the same
+## list, so their snow starts identical.
+func snow_keep_clear() -> Array:
+	var out := []
+	for m in ["PlayerSpawn", "WorkshopDoor", "IntakeHatch", "MachineParking"]:
+		out.append(marker(m).origin)
+	for i in Catalog.MACHINES.size():
+		out.append(parking_spot(i).origin)
+	return out
+
+
+## Solo parking: machines side by side along the parking marker's X axis.
+func parking_spot(index: int) -> Transform3D:
+	var t := marker("MachineParking")
+	t.origin += t.basis.x * 4.0 * float(index)
+	return t
+
+
+## Online parking: every player gets two spots of its own (slot * 2 + machine index) from a grid that starts at
+## the parking marker and runs into the square, skipping spots blocked by buildings or props. The grid depends only
+## on the town, so every player computes the same list.
+var _online_spots: Array = []
+
+
+func online_parking(slot: int, index: int) -> Transform3D:
+	if _online_spots.is_empty():
+		_online_spots = _find_free_spots(32)
+	var k := slot * 2 + index
+	return _online_spots[k] if k < _online_spots.size() else parking_spot(index)
+
+
+func _find_free_spots(want: int) -> Array:
+	var out := []
+	var base := marker("MachineParking")
+	var area := snow_area()
+	var rect := Rect2(Vector2(area["center"].x, area["center"].z) - area["size"] * 0.5, area["size"]).grow(-2.0)
+	var avoid := [marker("PlayerSpawn").origin, marker("WorkshopDoor").origin, marker("IntakeHatch").origin]
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.6, 1.6, 3.6)
+	q.shape = box
+	q.collision_mask = 1
+	for r in 12:
+		for c in 7:
+			var t := base
+			t.origin += base.basis.x * (4.2 * float(c) - 8.4) + base.basis.z * 5.0 * float(r)
+			if not rect.has_point(Vector2(t.origin.x, t.origin.z)):
+				continue
+			var near := false
+			for a in avoid:
+				if Vector2(a.x - t.origin.x, a.z - t.origin.z).length() < 4.0:
+					near = true
+			if near:
+				continue
+			q.transform = Transform3D(t.basis, t.origin + Vector3.UP * 1.0)
+			if not space.intersect_shape(q, 1).is_empty():
+				continue
+			out.append(t)
+			if out.size() >= want:
+				return out
+	return out
+
+
+## Builds the diggable snow over the town (needs the town collision in the physics space).
+func make_snow() -> SnowField:
+	var snow := SnowField.new()
+	snow.name = "Snow"
+	add_child(snow)
+	var area := snow_area()
+	snow.setup(area["center"], area["size"], snow_keep_clear(), [interior_box], get_world_3d().direct_space_state)
+	return snow
+
+
 func is_inside(p: Vector3) -> bool:
 	return interior_box.has_point(p + Vector3.UP * 0.5)
