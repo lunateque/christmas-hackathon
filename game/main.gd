@@ -1004,11 +1004,11 @@ func _on_finale_ended(won: bool) -> void:
 	await get_tree().create_timer(RESULT_DELAY).timeout
 	if not is_inside_tree():
 		return
-	finale.measure()
+	# the share stays as it was at the verdict, and reads like the HUD: progress toward the goal, 100% = saved
 	result = ResultScreen.new()
 	result.name = "Result"
 	result.setup(won, {"hours": finale.end_hours, "melted": finale.melted, "earned": finale.earned,
-		"cleared": finale.cleared})
+		"cleared": finale.goal_progress()})
 	result.play_again.connect(_play_again)
 	result.main_menu.connect(_to_menu)
 	add_child(result)

@@ -71,6 +71,8 @@ func update(delta: float) -> void:
 		measure()
 	if not enabled:
 		return
+	if time >= Catalog.MIDNIGHT_SECONDS:
+		measure()      # the verdict takes a fresh count: a machine clears hundreds of units between two checks
 	if cleared >= Catalog.CLEAR_GOAL:
 		_end(true)
 	elif time >= Catalog.MIDNIGHT_SECONDS:
