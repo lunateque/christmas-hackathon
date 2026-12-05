@@ -4,7 +4,8 @@ extends Control
 ## an amount, a small progress bar. Done tasks get a strike and a wax seal, then the next card slides in.
 ## Lives inside the HUD's half-resolution pixel root, so sizes are canvas units (2 per UI pixel).
 
-const WIDTH := 380.0
+const WIDTH := 400.0
+const SEAL_ROOM := 114.0    # the right part of the title row stays free for the wax seal
 const INK := Color("3b2418")       # brown ink on the paper
 const INK_SOFT := Color("6f4528")
 const RED := Color("b02a31")
@@ -25,6 +26,7 @@ var _seal: TextureRect
 var _pin: TextureRect
 
 var _index := 0
+var _title_size := 28
 var _total := 1
 var _key := ""
 var _bar_shown := 0.0
@@ -55,6 +57,7 @@ func show_step(index: int, total: int, title: String, keys: Array, hint: String,
 	_index = index
 	_total = total
 	_title.text = title
+	_fit_title()
 	_hint.text = hint
 	for c in _hint_keys.get_children():
 		c.queue_free()
@@ -222,6 +225,17 @@ func _fit() -> void:
 	_card.size.x = WIDTH
 
 
+## Long titles step down a size so they end before the seal's corner.
+func _fit_title() -> void:
+	var avail := WIDTH - SEAL_ROOM
+	_title_size = 20
+	for sz in [28, 24, 22]:
+		if UiStyle.display().get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x <= avail:
+			_title_size = sz
+			break
+	_title.label_settings = UiStyle.settings(UiStyle.display(), _title_size, INK, false)
+
+
 func _place_decor() -> void:
 	_pin.position = _card.position + Vector2(WIDTH * 0.5 - 9, -8)
 	_seal.position = _card.position + Vector2(WIDTH - 92, 10)
@@ -258,7 +272,7 @@ func _draw_pips() -> void:
 func _draw_strike() -> void:
 	if _strike_t <= 0.0:
 		return
-	var w := UiStyle.display().get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 8.0
+	var w := UiStyle.display().get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _title_size).x + 8.0
 	var y := floorf(_strike.size.y * 0.5 / 2.0) * 2.0
 	var len := floorf(w * _strike_t / 2.0) * 2.0
 	_strike.draw_rect(Rect2(-4, y, len, 4), RED)

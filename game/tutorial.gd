@@ -69,7 +69,8 @@ func on_purchase() -> void:
 
 ## Is the note on screen (the regular objective hides meanwhile)?
 func showing() -> bool:
-	return active and _wait <= 0.0
+	# the last note still slides away after the tutorial ends: the objective waits for it
+	return (active and _wait <= 0.0) or (_card != null and _card.visible)
 
 
 func update(delta: float) -> void:
@@ -99,7 +100,7 @@ func update(delta: float) -> void:
 			if carried <= 0.0:
 				step = Step.DIG
 		Step.CLOCK:
-			_card.show_step(3, TOTAL, "Look at the clock tower", ["T"], "Clear the snow before midnight")
+			_card.show_step(3, TOTAL, "Look at the clock tower", ["T"], "Clear the snow by midnight")
 		Step.BUY:
 			var target := _cheapest()
 			var price := Catalog.price(target)
