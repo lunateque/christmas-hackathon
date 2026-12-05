@@ -24,6 +24,11 @@ var _marker_icon: TextureRect
 var _shade_tl: TextureRect
 var _shade_bl: TextureRect
 var _tutorial: TutorialCard
+var _clock_box: HBoxContainer
+var _clock_dial: Control
+var _clock_time: Label
+var _clock_pct: Label
+var _shade_tc: TextureRect
 
 var _bar_value := 0.0      # shown fraction (eases toward target)
 var _bar_target := 0.0
@@ -41,6 +46,9 @@ var _marker_on := false
 var _marker_icon_path := "<unset>"
 var _marker_time := 0.0
 var _hud_visible := true
+var _clock_on := false
+var _clock_hours := 16.0
+var _clock_key := ""
 
 
 func _init() -> void:
@@ -233,6 +241,31 @@ func set_world_marker(visible_: bool, screen_pos: Vector2 = Vector2.ZERO, icon_p
 	_marker.position = (p / 2.0).round() * 2.0
 
 
+## The race to midnight, top centre: a little clock dial, the time on the tower clock and how much of the goal is
+## cleared ("82%", 100% = Christmas is saved). hours: 16.0 .. 24.0; goal: 0..1 (it can fall: the snow grows back).
+func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0) -> void:
+	_build()
+	if visible_ != _clock_on:
+		_clock_on = visible_
+		_clock_box.visible = visible_
+		_shade_tc.visible = visible_
+	if not visible_:
+		return
+	var pct := clampi(int(floorf(goal * 100.0)), 0, 100)
+	var txt := Finale.clock_text(hours)
+	var key := "%s|%d" % [txt, pct]
+	if absf(hours - _clock_hours) > 0.004:
+		_clock_hours = hours
+		_clock_dial.queue_redraw()
+	if key == _clock_key:
+		return
+	_clock_key = key
+	_clock_time.text = txt
+	UiStyle.set_label_color(_clock_time, UiStyle.C_RED if hours >= 23.0 else UiStyle.C_TEXT)
+	_clock_pct.text = "%d%%" % pct
+	UiStyle.set_label_color(_clock_pct, UiStyle.C_BRASS_HI if pct >= 100 else UiStyle.C_TEXT)
+
+
 ## The "first steps" note (top-left, over the objective). The game drives it; see game/tutorial.gd.
 func tutorial_card() -> TutorialCard:
 	_build()
@@ -296,6 +329,8 @@ func _marker_zones() -> Array[Rect2]:
 	if _tutorial.visible:
 		zones.append(_tutorial.card_rect())
 	zones.append(_plate.get_rect())
+	if _clock_box.visible:
+		zones.append(_clock_box.get_rect())
 	if _prompts.get_child_count() > 0:
 		zones.append(_prompts.get_rect())
 	return zones
@@ -436,6 +471,55 @@ func _build() -> void:
 	_tutorial.position = MARGIN - Vector2(6, 4)
 	_root.add_child(_tutorial)
 
+	# ---- the race to midnight, top centre
+	_shade_tc = TextureRect.new()
+	_shade_tc.texture = UiStyle.corner_shade(0.4)
+	_shade_tc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_shade_tc.stretch_mode = TextureRect.STRETCH_SCALE
+	_shade_tc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shade_tc.anchor_left = 0.5
+	_shade_tc.anchor_right = 0.5
+	_shade_tc.offset_left = -300
+	_shade_tc.offset_right = 300
+	_shade_tc.offset_top = -110
+	_shade_tc.offset_bottom = 130
+	_shade_tc.visible = false
+	_root.add_child(_shade_tc)
+	_shade_tc.get_parent().move_child(_shade_tc, 0)
+	_clock_box = HBoxContainer.new()
+	_clock_box.name = "Clock"
+	_clock_box.add_theme_constant_override("separation", 12)
+	_clock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clock_box.anchor_left = 0.5
+	_clock_box.anchor_right = 0.5
+	_clock_box.offset_top = MARGIN.y - 8
+	_clock_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_clock_box.visible = false
+	_root.add_child(_clock_box)
+	_clock_dial = Control.new()
+	_clock_dial.custom_minimum_size = Vector2(46, 46)
+	_clock_dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clock_dial.draw.connect(_draw_clock)
+	_clock_box.add_child(_clock_dial)
+	_clock_time = UiStyle.label("4.00 pm", UiStyle.display(), 28)
+	_clock_time.custom_minimum_size.x = 132
+	_clock_box.add_child(_clock_time)
+	var sep := ColorRect.new()
+	sep.color = UiStyle.C_FAINT
+	sep.custom_minimum_size = Vector2(2, 26)
+	sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clock_box.add_child(sep)
+	_clock_pct = UiStyle.label("0%", UiStyle.display(), 28)
+	_clock_pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_clock_pct.custom_minimum_size.x = 64
+	_clock_box.add_child(_clock_pct)
+	_clock_box.add_child(UiStyle.label("cleared", UiStyle.text("bold"), 20, UiStyle.C_DIM))
+	# centre the row on the screen whatever its width
+	_clock_box.resized.connect(func():
+		_clock_box.offset_left = -roundf(_clock_box.size.x / 4.0) * 2.0
+		_clock_box.offset_right = _clock_box.offset_left + _clock_box.size.x)
+
 	# ---- crosshair
 	_cross = Control.new()
 	_cross.name = "Crosshair"
@@ -518,6 +602,21 @@ func _draw_bar() -> void:
 		_obj_bar.draw_rect(Rect2(x + 4, y - 2, 2, 8), UiStyle.C_BRASS)
 		_obj_bar.draw_rect(Rect2(x + 2, y, 6, 4), UiStyle.C_BRASS)
 		_obj_bar.draw_rect(Rect2(x + 4, y, 2, 2), UiStyle.C_BRASS_HI)
+
+
+## The dial texture, then the two hands in whole UI pixels (2 units), like the tower clock.
+func _draw_clock() -> void:
+	_clock_dial.draw_texture_rect(UiStyle.tex("clock"), Rect2(Vector2.ZERO, Vector2(46, 46)), false)
+	var c := Vector2(22, 22)
+	var h := _clock_hours
+	for hand in [[fmod(h, 12.0) / 12.0, 9.0], [fmod(h, 1.0), 14.0]]:
+		var a: float = hand[0] * TAU
+		var d := Vector2(sin(a), -cos(a))
+		var steps := int(hand[1] / 2.0)
+		for i in steps + 1:
+			var p := ((c + d * i * 2.0) / 2.0).floor() * 2.0
+			_clock_dial.draw_rect(Rect2(p, Vector2(2, 2)), UiStyle.C_INK)
+	_clock_dial.draw_rect(Rect2(c, Vector2(2, 2)), UiStyle.C_BRASS)
 
 
 func _draw_cross() -> void:

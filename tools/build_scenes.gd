@@ -961,7 +961,8 @@ func town_skyline(root: Node3D, o: Node) -> void:
 	var far := Node3D.new()
 	add(root, far, o, "Skyline")
 	var tower_y := ground_min(8, -72, 5.0)
-	fit(far, o, "clock_tower", "ClockTower", 30.0, 1, Vector3(8, tower_y - 0.3, -72), -90.0, 0.0)
+	var tower := fit(far, o, "clock_tower", "ClockTower", 30.0, 1, Vector3(8, tower_y - 0.3, -72), -90.0, 0.0)
+	clock_faces(tower, o)
 	# a ring of Tripo houses just beyond the square, standing on the snow
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
@@ -1024,6 +1025,40 @@ func town_skyline(root: Node3D, o: Node) -> void:
 	for m in ["env_mountains_mid", "env_mountains_far"]:
 		var gm: Array = glb_mesh(m)
 		mm_node(far, o, m.to_pascal_case(), gm[0], [Transform3D(Basis.IDENTITY, Vector3(TOWN_C.x, -1.0, TOWN_C.y)) * gm[1]])
+
+
+## The tower's own painted dials have painted hands; a clock_face model (tools/blender/props2.py) covers each of the
+## four, with moving Hour and Minute hands (game/finale.gd turns them). Dial centre: 57.6 % of the tower height,
+## measured on the model; radius 2.1 m covers the painted ring.
+const CLOCK_Y := 0.576
+const CLOCK_SCALE := 2.1
+
+
+func clock_faces(tower: Node3D, o: Node) -> void:
+	var faces := faces_of(tower)
+	var b := aabb_of(tower)
+	var c := b.get_center()
+	var yc := b.position.y + b.size.y * CLOCK_Y
+	var r := 1.04 * CLOCK_SCALE
+	var i := 0
+	for d in [Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(-1, 0, 0)]:
+		var side := Vector3.UP.cross(d)
+		# the outermost surface under the whole dial, so the dial never sinks into the wall
+		var out := -INF
+		for sx in [-0.8, 0.0, 0.8]:
+			for sy in [-0.8, 0.0, 0.8]:
+				var from: Vector3 = Vector3(c.x, yc, c.z) + d * 20.0 + side * sx * r + Vector3.UP * sy * r
+				var h: Variant = ray_hit(faces, from, -d)
+				if h != null:
+					out = maxf(out, ((h as Vector3) - c).dot(d))
+		if out == -INF:
+			push_warning("clock face %s: no wall found" % d)
+			continue
+		var face := glb("clock_face")
+		add(tower, face, o, "ClockFace%d" % i)
+		face.transform = Transform3D(Basis(side, Vector3.UP, d).scaled(Vector3.ONE * CLOCK_SCALE),
+			Vector3(c.x, yc, c.z) + d * (out + 0.07 * CLOCK_SCALE))
+		i += 1
 
 
 func town_forest(root: Node3D, o: Node) -> void:
