@@ -6,6 +6,8 @@
 - **Windows `.exe`:** https://hackathon.lunateque.com/downloads/Konfetenburg_win64.zip
 - **Команда №98 (Sigmas)** — Christmas Hackathon 2026 (Terricon Valley × Tomorrow School)
 
+> Что из ТЗ хакатона уже сделано и что осталось: [docs/TZ.md](docs/TZ.md).
+
 ## Локальный запуск
 
 1. Установи **Godot `4.7.2-stable`** (Standard).
