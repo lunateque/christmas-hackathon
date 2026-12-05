@@ -317,7 +317,7 @@ func _build_ui() -> void:
 	pv.add_child(big)
 
 	var info := PanelContainer.new()
-	info.add_theme_stylebox_override("panel", UiStyle.box("panel", 26, Vector4(24, 18, 24, 20)))
+	info.add_theme_stylebox_override("panel", UiStyle.box("panel", 26, Vector4(26, 20, 26, 32)))
 	info.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -337,7 +337,7 @@ func _build_ui() -> void:
 	var goal := UiStyle.label("Goal %d%% by midnight" % int(GOAL * 100.0), UiStyle.text("medium"), 18, UiStyle.C_DIM)
 	iv.add_child(goal)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 10
+	gap.custom_minimum_size.y = 4
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	iv.add_child(gap)
 	for e in [[C_SNOW_DEEP, "Deep snow"], [C_SNOW_MID, "Snow"], [C_SNOW_THIN, "Thin layer"], [Color(0, 0, 0, 0), "Cleared"]]:
