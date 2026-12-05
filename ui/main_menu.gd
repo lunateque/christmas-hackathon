@@ -71,7 +71,7 @@ func _ready() -> void:
 		Net.leave()   # back from an online game
 	if Net.last_error != "":
 		show_screen("coop")
-		_status.text = Net.last_error
+		_status.text = tr(Net.last_error)
 		Net.last_error = ""
 	else:
 		show_screen("main")
@@ -192,18 +192,19 @@ func show_screen(id: String) -> void:
 		"party":
 			var rows := []
 			if Net.is_host():
-				rows.append({"label": "Start", "do": func(): _status.text = "Starting..."; Net.start_game()})
+				rows.append({"label": "Start", "do": func(): _status.text = tr("Starting..."); Net.start_game()})
 				rows.append({"label": "Open to search", "kind": "toggle", "get": func(): return bool(Net.party.get("public", false)),
 					"set": func(v: bool): Net.set_public(v)})
 			rows.append({"label": "Leave", "do": _leave_party})
 			_set_rows(rows)
 			_show_party_panel()
 			if not Net.is_host():
-				_status.text = "Waiting for the host to start..." 
+				_status.text = tr("Waiting for the host to start...")
 		"settings":
 			var s := [
 				{"label": "Music", "kind": "percent", "key": "music"},
 				{"label": "Sound", "kind": "percent", "key": "sound"},
+				{"label": "Language", "kind": "choice", "key": "language"},
 			]
 			if not OS.has_feature("web"):
 				s.append({"label": "Fullscreen", "kind": "toggle", "key": "fullscreen"})
@@ -228,14 +229,14 @@ func _set_rows(entries: Array) -> void:
 		h.add_theme_constant_override("separation", 16)
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(h)
-		var l := UiStyle.label(e["label"], UiStyle.display(), ITEM_SIZE)
+		var l := UiStyle.label(tr(e["label"]), UiStyle.display(), ITEM_SIZE)
 		h.add_child(l)
 		var value: Control = null
 		var kind: String = e.get("kind", "button")
 		if kind == "input":
 			value = _make_edit(e["key"])
 			l.custom_minimum_size.x = 96 if e["key"] == "name" else 0
-		elif kind in ["percent", "toggle"]:
+		elif kind in ["percent", "toggle", "choice"]:
 			var spacer := Control.new()
 			spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -279,13 +280,13 @@ func _make_edit(key: String) -> LineEdit:
 	e.add_theme_stylebox_override("focus", sf)
 	if key == "name":
 		e.max_length = 16
-		e.placeholder_text = "Nutcracker"
+		e.placeholder_text = tr("Nutcracker")
 		e.text = str(GameSettings.get_value("name"))
 		e.text_changed.connect(func(t: String): GameSettings.set_value("name", t.strip_edges()))
 		_name_edit = e
 	else:
 		e.max_length = 4
-		e.placeholder_text = "CODE"
+		e.placeholder_text = tr("CODE")
 		e.text_changed.connect(func(t: String):
 			var up := t.to_upper()
 			if up != t:
@@ -308,7 +309,9 @@ func _refresh() -> void:
 			"percent":
 				(r["value"] as Label).text = "<  %d%%  >" % roundi(float(GameSettings.get_value(r["key"])) * 100.0)
 			"toggle":
-				(r["value"] as Label).text = "<  %s  >" % ("On" if _toggle_value(r) else "Off")
+				(r["value"] as Label).text = "<  %s  >" % (tr("On") if _toggle_value(r) else tr("Off"))
+			"choice":
+				(r["value"] as Label).text = "<  %s  >" % GameSettings.LANGUAGE_NAMES[GameSettings.language()]
 	if _sel >= 0 and _sel < _rows.size():
 		_arrow.visible = true
 		_arrow.position = Vector2(0, _sel * ROW_H + (ROW_H - 8) * 0.5 - 10)
@@ -353,7 +356,7 @@ func _select(i: int, _by_mouse := false) -> void:
 func _on_row_input(event: InputEvent, rec: Dictionary) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_select(_rows.find(rec), true)
-		if rec["kind"] in ["percent", "toggle"]:
+		if rec["kind"] in ["percent", "toggle", "choice"]:
 			var local_x: float = (event as InputEventMouseButton).position.x
 			_change(-1 if local_x < ROW_W * 0.72 and rec["kind"] == "percent" else 1)
 		elif rec["kind"] != "input" or rec["do"] != null:
@@ -396,6 +399,15 @@ func _change(dir: int) -> void:
 				(r["set"] as Callable).call(not _toggle_value(r))
 			else:
 				GameSettings.set_value(r["key"], not GameSettings.get_value(r["key"]))
+		"choice":
+			var langs: Array = GameSettings.LANGUAGES
+			GameSettings.set_value("language", langs[posmod(langs.find(GameSettings.language()) + dir, langs.size())])
+			_sfx("move")
+			var keep := _sel
+			show_screen("settings")
+			_sel = keep
+			_refresh()
+			return
 		_:
 			return
 	_sfx("move")
@@ -406,7 +418,7 @@ func _choose() -> void:
 	if _sel < 0 or _sel >= _rows.size():
 		return
 	var r: Dictionary = _rows[_sel]
-	if r["kind"] in ["percent", "toggle"]:
+	if r["kind"] in ["percent", "toggle", "choice"]:
 		_change(1)
 		return
 	if r["do"] is Callable:
@@ -436,26 +448,26 @@ func _find() -> void:
 	if _screen != "search":
 		_rooms = []
 		show_screen("search")
-	_ask({"op": "list"}, "Looking for parties...")
+	_ask({"op": "list"}, tr("Looking for parties..."))
 
 
 func _create() -> void:
-	_ask({"op": "create", "public": false}, "Creating a party...")
+	_ask({"op": "create", "public": false}, tr("Creating a party..."))
 
 
 func _quick() -> void:
-	_ask({"op": "quick"}, "Finding a party...")
+	_ask({"op": "quick"}, tr("Finding a party..."))
 
 
 func _resolve(code: String) -> void:
-	_ask({"op": "resolve", "code": code}, "Looking for party %s..." % code)
+	_ask({"op": "resolve", "code": code}, tr("Looking for party %s...") % code)
 
 
 func _join_code() -> void:
 	var code := _code_edit.text.strip_edges().to_upper() if _code_edit != null else ""
 	if code.length() != LobbyServer.CODE_LEN:
 		_sfx("deny")
-		_status.text = "A party code has %d letters." % LobbyServer.CODE_LEN
+		_status.text = tr("A party code has %d letters.") % LobbyServer.CODE_LEN
 		return
 	_resolve(code)
 
@@ -463,15 +475,23 @@ func _join_code() -> void:
 func _on_lobby_reply(r: Dictionary) -> void:
 	match str(r.get("op", "")):
 		"room":
-			_status.text = "Joining party %s..." % r.get("code", "")
+			_status.text = tr("Joining party %s...") % r.get("code", "")
 			Net.join(str(r["url"]))
 		"rooms":
 			_rooms = r.get("rooms", [])
 			show_screen("search")
-			_status.text = "No open parties right now." if _rooms.is_empty() else ""
+			_status.text = tr("No open parties right now.") if _rooms.is_empty() else ""
 		_:
 			_sfx("deny")
-			_status.text = str(r.get("msg", "Something went wrong."))
+			_status.text = _lobby_msg(str(r.get("msg", "Something went wrong.")))
+
+
+## The lobby sends its errors in English.
+func _lobby_msg(msg: String) -> String:
+	var m := RegEx.create_from_string("^No party with code (.+)[.]$").search(msg)
+	if m != null:
+		return tr("No party with code %s.") % m.get_string(1)
+	return tr(msg)
 
 
 func _on_party_changed(_state: Dictionary) -> void:
@@ -483,14 +503,14 @@ func _on_party_changed(_state: Dictionary) -> void:
 
 
 func _on_game_starting() -> void:
-	_status.text = "The game begins..."
+	_status.text = tr("The game begins...")
 	get_tree().change_scene_to_file.call_deferred(GAME_SCENE)
 
 
 func _on_session_ended(why: String) -> void:
 	show_screen("coop")
 	_sfx("deny")
-	_status.text = why
+	_status.text = tr(why)
 
 
 func _leave_party() -> void:
@@ -512,10 +532,10 @@ func _panel_box() -> VBoxContainer:
 
 func _show_party_panel() -> void:
 	var v := _panel_box()
-	v.add_child(UiStyle.label("Party code", UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI))
+	v.add_child(UiStyle.label(tr("Party code"), UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI))
 	v.add_child(UiStyle.label(str(Net.party.get("code", "....")), UiStyle.display(), 52))
 	var list: Array = Net.party.get("players", [])
-	v.add_child(UiStyle.label("Players %d/%d" % [list.size(), int(Net.party.get("max", 16))], UiStyle.text("bold"), 18,
+	v.add_child(UiStyle.label(tr("Players %d/%d") % [list.size(), int(Net.party.get("max", 16))], UiStyle.text("bold"), 18,
 		UiStyle.C_BRASS_HI))
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -524,18 +544,22 @@ func _show_party_panel() -> void:
 	v.add_child(grid)
 	for p in list:
 		var nm := str(p["name"])
+		if nm == "Nutcracker":
+			nm = tr(nm)
 		if int(p["id"]) == int(Net.party.get("host", -1)):
 			nm += " *"
 		var me := int(p["id"]) == Net.my_id()
-		grid.add_child(UiStyle.label(nm, UiStyle.display(), 22, UiStyle.C_TEXT if me else UiStyle.C_DIM))
+		var name_label := UiStyle.label(nm, UiStyle.display(), 22, UiStyle.C_TEXT if me else UiStyle.C_DIM)
+		name_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # or a player named "Map" shows up translated
+		grid.add_child(name_label)
 
 
 func _show_rooms_panel() -> void:
 	if _rooms.is_empty():
 		return
 	var v := _panel_box()
-	v.add_child(UiStyle.label("Open parties", UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI))
-	v.add_child(UiStyle.label("Pick one to join, or Quick join.", UiStyle.text("medium"), 18, UiStyle.C_DIM))
+	v.add_child(UiStyle.label(tr("Open parties"), UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI))
+	v.add_child(UiStyle.label(tr("Pick one to join, or Quick join."), UiStyle.text("medium"), 18, UiStyle.C_DIM))
 
 
 # ------------------------------------------------------------------ sound

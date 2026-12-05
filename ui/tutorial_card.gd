@@ -170,7 +170,7 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(head)
-	_head = UiStyle.label("FIRST STEPS", UiStyle.text("bold"), 16, INK_SOFT, false)
+	_head = UiStyle.label(tr("FIRST STEPS"), UiStyle.text("bold"), 16, INK_SOFT, false)
 	head.add_child(_head)
 
 	var title_box := Control.new()

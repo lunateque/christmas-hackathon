@@ -61,7 +61,7 @@ func throw() -> bool:
 	var p: Progress = main.progress
 	if not p.use(ROCKET):
 		Audio.play("deny")
-		main.hud.show_notification("No fireworks left. The shop has more.", Catalog.icon_path(ROCKET))
+		main.hud.show_notification(tr("No fireworks left. The shop has more."), Catalog.icon_path(ROCKET))
 		return false
 	_cool = float(Catalog.FIREWORK["cooldown"])
 	var cam: Camera3D = main.cam
@@ -202,7 +202,7 @@ func _hit_me(owner: int, pos: Vector3) -> void:
 	var p: Progress = main.progress
 	if p.use(MUFFS):
 		Audio.play("fw_muffled")
-		main.hud.show_notification("Your earmuffs took the bang! (%d left)" % p.count(MUFFS), Catalog.icon_path(MUFFS))
+		main.hud.show_notification(tr("Your earmuffs took the bang! (%d left)") % p.count(MUFFS), Catalog.icon_path(MUFFS))
 		Net.send_dazed(owner, true)
 		immune_t = float(Catalog.FIREWORK["immune"])
 		return
@@ -218,8 +218,10 @@ func _hit_me(owner: int, pos: Vector3) -> void:
 	_flash.color.a = 0.85
 	create_tween().tween_property(_flash, "color:a", 0.0, 0.6)
 	Audio.play("fw_ring")
-	var who := "your own" if owner == _me() else "%s's" % name_of(owner)
-	main.hud.show_notification("Dazed by %s firework! Tap Space to shake it off." % who, Catalog.icon_path(ROCKET))
+	if owner == _me():
+		main.hud.show_notification(tr("Dazed by your own firework! Tap Space to shake it off."), Catalog.icon_path(ROCKET))
+	else:
+		main.hud.show_notification(tr("Dazed by %s's firework! Tap Space to shake it off.") % name_of(owner), Catalog.icon_path(ROCKET))
 	Net.send_dazed(owner, false)
 
 
@@ -234,16 +236,16 @@ func on_dazed_report(victim: int, thrower: int, blocked: bool) -> void:
 	if thrower != _me() or victim == _me():
 		return
 	if blocked:
-		main.hud.show_notification("%s's earmuffs held. Next time!" % name_of(victim), Catalog.icon_path(MUFFS))
+		main.hud.show_notification(tr("%s's earmuffs held. Next time!") % name_of(victim), Catalog.icon_path(MUFFS))
 	else:
-		main.hud.show_notification("Boom! %s is seeing stars." % name_of(victim), Catalog.icon_path(ROCKET))
+		main.hud.show_notification(tr("Boom! %s is seeing stars.") % name_of(victim), Catalog.icon_path(ROCKET))
 
 
 func name_of(id: int) -> String:
 	var rp: RemotePlayers = main.remotes
 	if rp != null and rp.names.has(id):
 		return str(rp.names[id])
-	return "Someone"
+	return tr("Someone")
 
 
 func _me() -> int:
@@ -432,7 +434,7 @@ func _build_overlay() -> void:
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.add_child(_flash)
 	_banner = Label.new()
-	_banner.text = "* DAZED *"
+	_banner.text = tr("* DAZED *")
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_theme_font_override("font", UiStyle.display())
 	_banner.add_theme_font_size_override("font_size", 46)
@@ -448,7 +450,7 @@ func _build_overlay() -> void:
 	_banner.visible = false
 	_overlay.add_child(_banner)
 	var hint := Label.new()
-	hint.text = "tap SPACE to shake it off"
+	hint.text = tr("tap SPACE to shake it off")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_override("font", UiStyle.text("bold"))
 	hint.add_theme_font_size_override("font_size", 22)

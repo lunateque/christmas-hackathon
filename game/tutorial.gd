@@ -48,7 +48,7 @@ func start(delay := START_DELAY) -> void:
 	_bought = false
 	_placed = false
 	_card = main.hud.tutorial_card()
-	_card.set_header("FIRST STEPS")
+	_card.set_header(tr("FIRST STEPS"))
 	if not _card.stamped.is_connected(_on_stamped):
 		_card.stamped.connect(_on_stamped)
 
@@ -93,23 +93,23 @@ func update(delta: float) -> void:
 	match step:
 		Step.DIG:
 			var cap := float(p.bucket_capacity())
-			_card.show_step(0, TOTAL, "Fill your bucket", ["LMB"], "Dig the snow", roundf(p.bucket), cap)
+			_card.show_step(0, TOTAL, tr("Fill your bucket"), ["LMB"], tr("Dig the snow"), roundf(p.bucket), cap)
 			if p.bucket_full():
 				_complete()
 		Step.CARRY:
-			_card.show_step(1, TOTAL, "Carry it to the workshop", [], "Follow the marker")
+			_card.show_step(1, TOTAL, tr("Carry it to the workshop"), [], tr("Follow the marker"))
 			if carried <= 0.0:
 				step = Step.DIG          # snow dropped on the way: start again quietly
 			elif main.world.is_inside(main.player.global_position):
 				_complete()
 		Step.BELT:
-			_card.show_step(2, TOTAL, "Put it on the belt", ["E"], "Place the bucket")
+			_card.show_step(2, TOTAL, tr("Put it on the belt"), ["E"], tr("Place the bucket"))
 			if _placed:
 				_complete()
 			elif carried <= 0.0:
 				step = Step.DIG
 		Step.CLOCK:
-			_card.show_step(3, TOTAL, "Look at the clock tower", ["T"], "Clear the snow by midnight")
+			_card.show_step(3, TOTAL, tr("Look at the clock tower"), ["T"], tr("Clear the snow by midnight"))
 			if main.is_online():    # online there is no T view (no shared clock yet): nothing to look at
 				_complete()
 		Step.BUY:
@@ -122,9 +122,9 @@ func update(delta: float) -> void:
 			if _bought:
 				_complete()
 			elif p.acorns < price:
-				_card.show_step(4, TOTAL, "Buy the " + item_name, [], "Earn acorns bucket by bucket", p.acorns, price)
+				_card.show_step(4, TOTAL, tr("Buy the {item}").format({"item": item_name}), [], tr("Earn acorns bucket by bucket"), p.acorns, price)
 			else:
-				_card.show_step(4, TOTAL, "Buy the " + item_name, ["E"], "Talk to Drosselmeyer", price, price)
+				_card.show_step(4, TOTAL, tr("Buy the {item}").format({"item": item_name}), ["E"], tr("Talk to Drosselmeyer"), price, price)
 
 
 ## Where the marker should point for this task, or null to leave it to the game.

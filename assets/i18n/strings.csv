@@ -1,0 +1,262 @@
+keys,en,ru,kk,_note
+The blizzard is over.,The blizzard is over.,Метель утихла.,Боран басылды.,
+The Mouse King sends a blizzard. The snow falls fast!,The Mouse King sends a blizzard. The snow falls fast!,Мышиный король насылает метель. Снег валит вовсю!,Тышқан патша боран жіберді. Қар қалың жауып тұр!,
+The Mouse King shakes the mountain. Avalanche!,The Mouse King shakes the mountain. Avalanche!,Мышиный король трясёт гору. Лавина!,Тышқан патша тауды сілкіледі. Көшкін!,
+NEW MACHINE,NEW MACHINE,НОВАЯ МАШИНА,ЖАҢА КӨЛІК,
+It is parked by the workshop,It is parked by the workshop,Ждёт у мастерской,Шеберхана жанында тұр,
+Get in the {item},Get in the {item},Садись в {item},Мін: {item},
+Drive through the snow,Drive through the snow,Езжай по снегу,Қарды жарып өт,
+Fill the hopper,Fill the hopper,Наполни бункер,Шанақты толтыр,
+The snow goes to the furnace,The snow goes to the furnace,Снег отправится в печь,Қар пешке түседі,
+Unload at the hatch,Unload at the hatch,Выгрузи у люка,Люкке түсір,
+Follow the marker,Follow the marker,Иди за меткой,Белгіге қарай жүр,
+Carry it to the workshop,Carry it to the workshop,Неси в мастерскую,Шеберханаға апар,
+Place the bucket,Place the bucket,Поставь ведро,Шелекті қой,
+Put it on the belt,Put it on the belt,Поставь на ленту,Конвейерге қой,
+Clear the snow by midnight,Clear the snow by midnight,Убери снег до полуночи,Түн ортасына дейін тазала,
+Look at the clock tower,Look at the clock tower,Глянь на башенные часы,Сағат мұнарасына қара,
+Buy the {item},Buy the {item},Купи: {item},Сатып ал: {item},
+Earn acorns bucket by bucket,Earn acorns bucket by bucket,Зарабатывай жёлуди вёдрами,Шелек сайын жаңғақ тап,
+Talk to Drosselmeyer,Talk to Drosselmeyer,Поговори с Дроссельмейером,Дроссельмейермен сөйлес,
+FIRST STEPS,FIRST STEPS,ПЕРВЫЕ ШАГИ,АЛҒАШҚЫ ҚАДАМ,
+Dig the snow,Dig the snow,Копай снег,Қарды күре,
+Fill your bucket,Fill your bucket,Наполни ведро,Шелекті толтыр,
+cleared,cleared,убрано,тазаланды,
+THE TOWN,THE TOWN,ГОРОДОК,ҚАЛА,
+Snow Map,Snow Map,Карта снега,Қар картасы,
+CLEARED,CLEARED,УБРАНО,ТАЗАЛАНДЫ,
+Reach 100% by midnight,Reach 100% by midnight,Убери 100% до полуночи,Түн ортасына дейін 100%,
+Cleared,Cleared,Чисто,Таза,
+Unload hatch,Unload hatch,Люк выгрузки,Түсіру люкі,
+Snow,Snow,Снег,Қар,
+Thin layer,Thin layer,Тонкий слой,Жұқа қабат,
+Deep snow,Deep snow,Сугробы,Қалың қар,
+Close,Close,Закрыть,Жабу,
+"RATE
+1 snow = %d acorns
+Full bucket = %d","RATE
+1 snow = %d acorns
+Full bucket = %d","ЦЕНА
+Снег = %d
+Ведро = %d","БАҒА
+Қар = %d
+Шелек = %d","small chalkboard, keep lines short"
+"On Christmas Eve the snow came
+to Konfetenburg, and it did not stop.","On Christmas Eve the snow came
+to Konfetenburg, and it did not stop.","В Сочельник в Конфетенбурге
+пошёл снег и всё не кончался.","Рождество қарсаңында Конфетенбургке
+қар жауа бастады да, тоқтамады.",
+"By morning it had buried the square,
+the market and the big tree.","By morning it had buried the square,
+the market and the big tree.","К утру он засыпал площадь,
+рынок и главную ёлку.","Таңға қарай қар алаңды да, базарды да,
+үлкен шыршаны да көміп тастады.",
+"The town of the Nutcracker
+could not celebrate.
+Christmas was ruined.","The town of the Nutcracker
+could not celebrate.
+Christmas was ruined.","Городку Щелкунчика
+стало не до праздника.
+Рождество было испорчено.","Щелкунчик қаласы
+мереке тойлай алмады.
+Рождество бүлінді.",
+"Old Drosselmeyer pays an acorn
+for every scoop brought to his furnace.
+Take your shovel and clear the snow.","Old Drosselmeyer pays an acorn
+for every scoop brought to his furnace.
+Take your shovel and clear the snow.","Старый Дроссельмейер платит жёлудь
+за каждую лопату снега для печи.
+Хватай лопату и за дело!","Қарт Дроссельмейер пешіне әкелген
+әр күрек қарға бір жаңғақ береді.
+Күрегіңді ал да, қарды тазала.",
+The game service is unreachable.,The game service is unreachable.,Игровой сервис недоступен.,Ойын қызметіне қосыла алмадық.,
+The game service did not answer.,The game service did not answer.,Игровой сервис не ответил.,Ойын қызметі жауап бермеді.,
+All game servers are busy. Try again in a minute.,All game servers are busy. Try again in a minute.,Все серверы заняты. Попробуй через минуту.,Серверлер қазір бос емес. Бір минуттан соң қайталап көр.,
+Could not start a game server.,Could not start a game server.,Не удалось запустить сервер.,Ойын серверін іске қоса алмадық.,
+The game server did not start. Try again.,The game server did not start. Try again.,Сервер не запустился. Попробуй ещё раз.,Ойын сервері іске қосылмады. Қайталап көр.,
+Bad request,Bad request,Неверный запрос,Қате сұраныс,
+No party with code %s.,No party with code %s.,Группы с кодом %s нет.,%s коды бар топ жоқ.,
+That party has already started.,That party has already started.,Эта группа уже начала игру.,Бұл топ ойынды бастап қойған.,
+That party is full.,That party is full.,В этой группе нет мест.,Бұл топта орын жоқ.,
+Unknown request,Unknown request,Неизвестный запрос,Белгісіз сұраныс,
+Could not connect to the party.,Could not connect to the party.,Не удалось подключиться к группе.,Топқа қосыла алмадық.,
+The connection to the party was lost.,The connection to the party was lost.,Связь с группой потеряна.,Топпен байланыс үзілді.,
+Skip,Skip,Пропустить,Өткізу,
+Continue,Continue,Дальше,Жалғастыру,
+Play,Play,Играть,Ойнау,
+Co-op,Co-op,По сети,Бірге ойнау,
+Settings,Settings,Настройки,Баптаулар,
+Exit,Exit,Выход,Шығу,
+Name,Name,Имя,Есім,
+Find a game,Find a game,Найти игру,Ойын іздеу,
+Create a party,Create a party,Создать группу,Топ құру,
+Join by code,Join by code,По коду,Кодпен,
+Back,Back,Назад,Артқа,
+Quick join,Quick join,Быстрый вход,Жылдам кіру,
+Refresh,Refresh,Обновить,Жаңарту,
+Start,Start,Начать,Бастау,
+Starting...,Starting...,Запускаем...,Бастап жатырмыз...,
+Open to search,Open to search,Видна в поиске,Іздеуде көріну,
+Leave,Leave,Выйти,Топтан шығу,
+Waiting for the host to start...,Waiting for the host to start...,"Ждём, когда создатель группы начнёт игру...",Топ иесі бастағанша күтеміз...,
+Music,Music,Музыка,Әуен,
+Sound,Sound,Звук,Дыбыс,
+Language,Language,Язык,Тіл,
+Fullscreen,Fullscreen,Полный экран,Толық экран,
+Nutcracker,Nutcracker,Щелкунчик,Щелкунчик,
+CODE,CODE,КОД,КОД,
+Off,Off,Выкл,Жоқ,
+On,On,Вкл,Иә,
+Looking for parties...,Looking for parties...,Ищем группы...,Топтарды іздеп жатырмыз...,
+Creating a party...,Creating a party...,Создаём группу...,Топ құрып жатырмыз...,
+Finding a party...,Finding a party...,Подбираем группу...,Бос топ іздеп жатырмыз...,
+Looking for party %s...,Looking for party %s...,Ищем группу %s...,%s тобын іздеп жатырмыз...,
+A party code has %d letters.,A party code has %d letters.,В коде группы %d буквы.,Топ кодында %d әріп болады.,%d is always 4
+Joining party %s...,Joining party %s...,Входим в группу %s...,%s тобына кіріп жатырмыз...,
+No open parties right now.,No open parties right now.,Открытых групп пока нет.,Қазір ашық топ жоқ.,
+Something went wrong.,Something went wrong.,Что-то пошло не так.,Бірдеңе дұрыс болмады.,
+The game begins...,The game begins...,Игра начинается...,Ойын басталады...,
+Party code,Party code,Код группы,Топ коды,
+Players %d/%d,Players %d/%d,Игроки %d/%d,Ойыншылар %d/%d,
+Open parties,Open parties,Открытые группы,Ашық топтар,
+"Pick one to join, or Quick join.","Pick one to join, or Quick join.",Выбери группу или жми «Быстрый вход».,Топ таңда немесе «Жылдам кіру» бас.,
+Hopper,Hopper,Бункер,Шанақ,"shop stat, keep short"
+Extra capacity,Extra capacity,Доп. объём,Қосымша орын,"shop stat, keep short"
+Snow per swing,Snow per swing,Снега за взмах,Күрекке қар,"shop stat, keep short"
+Swing time,Swing time,Время взмаха,Сермеу,"shop stat, keep short"
+Snow per second,Snow per second,В секунду,Секундына қар,"shop stat, keep short"
+Speed,Speed,Скорость,Жылдамдық,"shop stat, keep short"
+Blade width,Blade width,Отвал,Қалақ ені,"shop stat, keep short"
+Bucket capacity,Bucket capacity,Объём ведра,Сыйымдылық,"shop stat, keep short"
+%s m,%s m,%s м,%s м,
+%s s,%s s,%s с,%s с,
+%s m/s,%s m/s,%s м/с,%s м/с,
+Shovel,Shovel,Лопата,Күрек,
+A plain old snow shovel.,A plain old snow shovel.,Старая добрая лопата для снега.,Қар күрейтін кәдімгі ескі күрек.,
+Scraper,Scraper,Скребок,Қырғыш,
+A wide blade that pushes a big load of snow at once.,A wide blade that pushes a big load of snow at once.,Широкий скребок. Сдвигает кучу снега за раз.,Көп қарды бірден итеретін кең қалақ.,
+Wind-up Snowplow,Wind-up Snowplow,Снегоуборщик,Қар күрегіш,"shop list, keep short"
+A clockwork machine that scoops snow as it drives.,A clockwork machine that scoops snow as it drives.,Заводная машина сама гребёт снег на ходу.,Жүріп бара жатып қар күрейтін серіппелі машина.,
+Steam Bulldozer,Steam Bulldozer,Паровой бульдозер,Бу бульдозері,
+Clears huge areas in a single pass.,Clears huge areas in a single pass.,Расчищает огромные участки за один проход.,Үлкен аумақты бір өткенде тазалайды.,
+Sled,Sled,Санки,Шана,
+Follows you around and holds extra snow.,Follows you around and holds extra snow.,Едут за тобой и вмещают больше снега.,"Соңыңнан еріп жүріп, қосымша қар тасиды.",
+Bigger Bucket,Bigger Bucket,Ведро побольше,Үлкен шелек,
+A larger bucket: more snow per trip.,A larger bucket: more snow per trip.,Ведро крупнее: больше снега за ходку.,Үлкенірек шелек: әр барғанда көбірек қар.,
+Huge Bucket,Huge Bucket,Огромное ведро,Алып шелек,
+Twice as big again. Fewer trips to the workshop.,Twice as big again. Fewer trips to the workshop.,Ещё вдвое больше. Меньше ходок в мастерскую.,Тағы екі есе үлкен. Шеберханаға сирек барасың.,
+Unknown item,Unknown item,Неизвестный товар,Белгісіз зат,
+Already owned,Already owned,Уже куплено,Бұл сенде бар,
+Not enough acorns,Not enough acorns,Не хватает желудей,Жаңғақ жетпейді,
+Tools,Tools,Инструменты,Құралдар,
+Transport,Transport,Транспорт,Көлік,
+Upgrades,Upgrades,Улучшения,Жақсартулар,
+DROSSELMEYER'S,DROSSELMEYER'S,ДРОССЕЛЬМЕЙЕР,ДРОССЕЛЬМЕЙЕР,small line above the shop title
+Toy & Tool Shop,Toy & Tool Shop,Игрушки и лопаты,Ойыншық дүкені,
+Nothing here yet.,Nothing here yet.,Пока пусто.,Әзірге бос.,
+Buy,Buy,Купить,Сатып алу,
+EQUIPPED,EQUIPPED,ВЫБРАНО,ТАҢДАЛҒАН,
+OWNED,OWNED,КУПЛЕНО,СЕНДЕ БАР,
+Equipped,Equipped,Выбрано,Таңдалған,
+Owned,Owned,Куплено,Сенде бар,
+Equip,Equip,Выбрать,Таңдау,
+Need %s more acorns,Need %s more acorns,Не хватает желудей: %s,Тағы %s жаңғақ керек,
+Midnight,Midnight,Полночь,Түн ортасы,
+{h}.{m} pm,{h}.{m} pm,{h24}.{m},{h24}.{m},"{h} 12-hour, {h24} 24-hour, {m} minutes"
+{h}.{m} am,{h}.{m} am,{h24}.{m},{h24}.{m},"{h} 12-hour, {h24} 24-hour, {m} minutes"
+Midnight. The clock strikes twelve.,Midnight. The clock strikes twelve.,Полночь. Часы бьют двенадцать.,Түн ортасы. Сағат он екіні соқты.,
+Christmas is saved!,Christmas is saved!,Рождество спасено!,Рождество құтқарылды!,
+The bucket is full. Bring it to the workshop!,The bucket is full. Bring it to the workshop!,Ведро полное! Неси в мастерскую.,Шелек толды. Шеберханаға апар!,
+Place bucket,Place bucket,Поставить ведро,Шелекті қою,
+Talk,Talk,Поговорить,Сөйлесу,
+Get in,Get in,Сесть,Міну,
+Unload sled,Unload sled,Разгрузить санки,Шананы босату,
+Dig,Dig,Копать,Күреу,
+Drop snow,Drop snow,Высыпать снег,Қарды төгу,
+The bucket rides into the furnace...,The bucket rides into the furnace...,Ведро едет в печь...,Шелек пешке қарай жылжып барады...,
++%d acorns,+%d acorns,Жёлуди: +%d,Жаңғақ: +%d,"no plural forms, write it like ""Acorns: +%d"""
+The %s waits by the workshop.,The %s waits by the workshop.,%s ждёт у мастерской.,%s шеберхана жанында күтіп тұр.,
+Bought: %s (parked outside),Bought: %s (parked outside),Куплено: %s (стоит у мастерской),Сатып алдың: %s (сыртта тұр),
+Bought: %s,Bought: %s,Куплено: %s,Сатып алдың: %s,
+The hopper is full. Unload it at the intake hatch!,The hopper is full. Unload it at the intake hatch!,Бункер полон! Вези снег к люку выгрузки.,Шанақ толды. Қарды люкке түсір!,
+Unload,Unload,Выгрузить,Қарды түсіру,
+Get out,Get out,Выйти,Көліктен түсу,
+Drive,Drive,Ехать,Жүргізу,
+Steer,Steer,Рулить,Бұру,
+Collect snow,Collect snow,Собери снег,Қар жина,
+Deliver the snow,Deliver the snow,Отнеси снег,Қарды жеткіз,
+Click to play,Click to play,Жми и играй,"Бас та, ойна",
+Main menu,Main menu,Главное меню,Басты мәзір,
+Clock,Clock,Часы,Сағат,
+Map,Map,Карта,Карта,
+Drosselmeyer's Workshop,Drosselmeyer's Workshop,Мастерская Дроссельмейера,Дроссельмейер шеберханасы,plaque over the door
+"Toys
+& Snow","Toys
+& Snow","Игрушки
+и снег","Ойыншық
+& қар","hanging sign, about 6 letters a line"
+Snow Receiver,Snow Receiver,Приём снега,Қар қабылдау,
+Play again,Play again,Ещё раз,Қайта ойнау,
+Christmas is saved,Christmas is saved,Рождество спасено,Рождество құтқарылды,
+Christmas is ruined,Christmas is ruined,Рождество испорчено,Рождество бүлінді,
+The square was cleared before midnight. Konfetenburg can celebrate.,The square was cleared before midnight. Konfetenburg can celebrate.,Площадь расчищена к полуночи. Конфетенбург празднует.,Алаң түн ортасына дейін тазарды. Конфетенбург мерекені тойлайды.,
+The clock struck twelve and the square is still under snow.,The clock struck twelve and the square is still under snow.,"Часы пробили двенадцать, а площадь всё ещё в снегу.","Сағат он екіні соқты, ал алаң әлі қар астында.",
+Time,Time,Время,Уақыт,
+Snow melted,Snow melted,Снега растоплено,Ерітілген қар,
+Acorns earned,Acorns earned,Желудей собрано,Тапқан жаңғақ,
+Square cleared,Square cleared,Площадь убрана,Алаң тазаланды,
+The Mouse King sends his thieves! Hit them with your shovel.,The Mouse King sends his thieves! Hit them with your shovel.,Мышиный король прислал воришек! Бей их лопатой.,Тышқан патша ұрыларын жіберді! Оларды күрекпен ұр.,
+A mouse stole %d acorns! Catch it!,A mouse stole %d acorns! Catch it!,Мышь стащила жёлуди: %d. Лови её!,Тышқан жаңғақ ұрлады: %d. Ұстап ал!,
+A mouse stole your snow! Catch it!,A mouse stole your snow! Catch it!,Мышь стащила твой снег! Лови её!,Тышқан қарыңды ұрлады! Ұстап ал!,
+A mouse ran off with %d acorns.,A mouse ran off with %d acorns.,Мышь удрала с желудями: %d.,Тышқан жаңғақты алып қашты: %d.,
+Got it! +%d acorns,Got it! +%d acorns,Поймал! Жёлуди: +%d,Ұстадың! Жаңғақ: +%d,
+%s's earmuffs held. Next time!,%s's earmuffs held. Next time!,"%s в наушниках, не вышло. В другой раз!",%s құлаққап киіп алыпты. Келесі жолы!,%s is a player name
+* DAZED *,* DAZED *,* ГОЛОВА КРУГОМ *,* БАС АЙНАЛДЫ *,
+Bangs blocked,Bangs blocked,Защита от хлопка,Гүрсілден қорғау,"shop stat, keep short"
+Be the first,Be the first,Будь первым,Бірінші бол,"records board, keep short"
+Boom! %s is seeing stars.,Boom! %s is seeing stars.,Бабах! У %s звёздочки перед глазами.,Гүрс! %s есеңгіреп қалды.,%s is a player name
+Bought: %s (%d in your pocket),Bought: %s (%d in your pocket),Куплено: %s (в кармане: %d),Сатып алдың: %s (қалтаңда: %d),
+Clara,Clara,Клара,Клара,
+Daze radius,Daze radius,Радиус оглушения,Әсер радиусы,"shop stat, keep short"
+Daze time,Daze time,Время оглушения,Әсер уақыты,"shop stat, keep short"
+Dazed by %s's firework! Tap Space to shake it off.,Dazed by %s's firework! Tap Space to shake it off.,"Тебя оглушил фейерверк от %s! Жми пробел, чтобы очнуться.","Сені %s атқан фейерверк есеңгіретті! Пробелді жиі-жиі басып, есіңді жи.",%s is a player name
+Dazed by your own firework! Tap Space to shake it off.,Dazed by your own firework! Tap Space to shake it off.,"Оглушило своим же фейерверком! Жми пробел, чтобы очнуться.","Өз фейерверкің өзіңді есеңгіретті! Пробелді жиі-жиі басып, есіңді жи.",
+Earmuffs,Earmuffs,Наушники,Құлаққап,"shop list, keep short"
+Firework Rocket,Firework Rocket,Фейерверк,Фейерверк,"shop list, keep short"
+Firework x%d,Firework x%d,Фейерверк x%d,Фейерверк x%d,
+First place on the board!,First place on the board!,Первое место на доске!,Тақтада бірінші орын!,
+Forty years of ballet and now I sell candy in the cold. Same shoes.,Forty years of ballet and now I sell candy in the cold. Same shoes.,"Сорок лет в балете, а теперь торгую конфетами на морозе. Пуанты те же.","Қырық жыл балетте биледім, енді аязда кәмпит сатып тұрмын. Пуантым сол баяғы.",
+I asked for a pony. I got a man who cracks walnuts with his face.,I asked for a pony. I got a man who cracks walnuts with his face.,"Я просила пони. А мне подарили дядьку, который колет орехи лицом.",Пони сұрап едім. Жаңғақты бетімен шағатын бір ағайды сыйлады.,
+I take your snow because you want it gone. I'm basically a contractor.,I take your snow because you want it gone. I'm basically a contractor.,"Забираю твой снег, тебе же он не нужен. Я, считай, подрядчик.","Қарыңды мен алып кетемін, саған ол керек емес қой. Негізі мен мердігермін.",
+In your pocket,In your pocket,В кармане,Қалтада,"shop stat, keep short"
+Kept on the board,Kept on the board,Результат записан,Тақтаға жазылды,
+Machines bought,Machines bought,Машин куплено,Сатып алған көлік,
+Mice caught,Mice caught,Мышей поймано,Ұсталған тышқан,
+Mouse King,Mouse King,Мышиный король,Тышқан патша,
+My mom in Karaganda thinks I'm a general. Don't tell her about the shovel.,My mom in Karaganda thinks I'm a general. Don't tell her about the shovel.,"Мама в Караганде думает, что я генерал. Только про лопату ей не говори.",Қарағандыдағы мамам мені генерал деп жүр. Күрек туралы оған айтып қойма.,
+No fireworks left. The shop has more.,No fireworks left. The shop has more.,Фейерверки кончились. В лавке есть ещё.,Фейерверк таусылды. Дүкенде әлі бар.,
+Place %d of %d,Place %d of %d,%d место из %d,%d-орын (барлығы %d),"place, then board size"
+Pranks,Pranks,Шалости,Тентектік,"shop tab, keep short"
+RECORDS,RECORDS,РЕКОРДЫ,РЕКОРДТАР,"board title, keep short"
+Read the records,Read the records,Смотреть рекорды,Рекордтарды қарау,
+Seven heads and not one of them remembered a scarf.,Seven heads and not one of them remembered a scarf.,"Семь голов, и ни одна не вспомнила про шарф.","Жеті басым бар, бірде-біреуі шарфты ойламапты.",
+Shake it off!,Shake it off!,Очнись!,Есіңді жи!,
+Soak up one firework bang. They go on by themselves when a rocket bursts next to you.,Soak up one firework bang. They go on by themselves when a rocket bursts next to you.,"Спасают от одного хлопка. Надеваются сами, когда рядом взрывается ракета.","Фейерверктің бір гүрсілінен қорғайды. Қасыңда зымыран жарылса, өздігінен киіле қалады.",
+Someone,Someone,Кто-то,Біреу,
+Sugar Plum Fairy,Sugar Plum Fairy,Фея Драже,Драже перісі,
+"Sugar plums, two acorns each. No, I don't know what a sugar plum is either.","Sugar plums, two acorns each. No, I don't know what a sugar plum is either.","Сахарные сливы, по два жёлудя. Нет, я сама не знаю, что это такое.","Қант алхоры, екі жаңғақтан. Жоқ, оның не екенін өзім де білмеймін.",
+Talk to {name},Talk to {name},Поговорить: {name},Сөйлесу: {name},{name} is an NPC name
+The card machine froze. Acorns only.,The card machine froze. Acorns only.,Терминал замёрз. Только жёлуди.,Терминал қатып қалды. Тек жаңғақпен.,
+The snow here is imported. Kazakhstan had too much and we said yes.,The snow here is imported. Kazakhstan had too much and we said yes.,"Снег тут импортный. У Казахстана был лишний, мы и взяли.","Мұндағы қар импорттық. Қазақстанда артық қалған екен, біз ала салдық.",
+They sent me here from Karaganda to toughen up. I'm in short sleeves.,They sent me here from Karaganda to toughen up. I'm in short sleeves.,Меня из Караганды сюда закаляться прислали. Хожу в коротком рукаве.,Мені Қарағандыдан осында шынық деп жіберді. Ал мен футболкамен жүрмін.,
+This lantern is the only one in town who gets me.,This lantern is the only one in town who gets me.,Во всём городе меня понимает только этот фонарь.,Бүкіл қалада мені түсінетін жалғыз осы шам.,
+Those mice don't work for me. They work with me. It's a tax thing.,Those mice don't work for me. They work with me. It's a tax thing.,Эти мыши не работают на меня. Они работают со мной. Так с налогами проще.,Бұл тышқандар менде жұмыс істемейді. Менімен бірге істейді. Салыққа солай ыңғайлы.,
+Throw it with G. The bang dazes every nutcracker close by for a moment. Teammates too. You too.,Throw it with G. The bang dazes every nutcracker close by for a moment. Teammates too. You too.,Бросай на G. Хлопок ненадолго оглушает всех щелкунчиков рядом. И своих тоже. И тебя.,G пернесімен лақтыр. Гүрс еткенде маңайдағы щелкунчиктердің бәрі сәл есеңгіреп қалады. Командаластарың да. Өзің де.,
+Toy soldier,Toy soldier,Солдатик,Ойыншық сарбаз,
+You call this a blizzard? In Karaganda we call this Tuesday.,You call this a blizzard? In Karaganda we call this Tuesday.,"Это, по-твоему, метель? У нас в Караганде это просто вторник.",Мұны боран дейсің бе? Біздің Қарағандыда бұл жай ғана сейсенбі.,
+You look tired. Have you tried not shoveling?,You look tired. Have you tried not shoveling?,Ты какой-то уставший. Не пробовал не копать?,Шаршаған сияқтысың. Күремей көрдің бе?,
+Your earmuffs took the bang! (%d left),Your earmuffs took the bang! (%d left),Наушники приняли хлопок на себя! (осталось %d),Құлаққап гүрсілді өзіне алды! (%d қалды),
+Your name,Your name,Твоё имя,Атың,
+Your name goes on the board by the workshop door,Your name goes on the board by the workshop door,Имя появится на доске у двери мастерской,Атың шеберхана есігінің қасындағы тақтаға жазылады,
+Your pockets are full,Your pockets are full,Карманы забиты,Қалтаң толы,
+tap SPACE to shake it off,tap SPACE to shake it off,"жми ПРОБЕЛ, чтобы очнуться","ПРОБЕЛДІ жиі-жиі басып, есіңді жи",

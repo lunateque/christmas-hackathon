@@ -531,7 +531,7 @@ func _build() -> void:
 	_clock_pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_clock_pct.custom_minimum_size.x = 64
 	_clock_box.add_child(_clock_pct)
-	_clock_box.add_child(UiStyle.label("cleared", UiStyle.text("bold"), 20, UiStyle.C_DIM))
+	_clock_box.add_child(UiStyle.label(tr("cleared"), UiStyle.text("bold"), 20, UiStyle.C_DIM))
 	# centre the row on the screen whatever its width
 	_clock_box.resized.connect(func():
 		_clock_box.offset_left = -roundf(_clock_box.size.x / 4.0) * 2.0

@@ -99,7 +99,9 @@ func _make(id: int) -> Dictionary:
 	hand.position = Vector3(0.32, 0.82, -0.18)
 	body.add_child(hand)
 	var label := Label3D.new()
-	label.text = names.get(id, "Nutcracker")
+	var pname: String = names.get(id, "Nutcracker")
+	label.text = tr(pname) if pname == "Nutcracker" else pname
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = false
 	label.fixed_size = false

@@ -53,7 +53,7 @@ func place_point() -> Vector3:
 
 func show_rate(bucket_capacity: int) -> void:
 	if rate_label != null:
-		rate_label.text = "RATE\n1 snow = %d acorns\nFull bucket = %d" % [Catalog.ACORNS_PER_UNIT, bucket_capacity * Catalog.ACORNS_PER_UNIT]
+		rate_label.text = tr("RATE\n1 snow = %d acorns\nFull bucket = %d") % [Catalog.ACORNS_PER_UNIT, bucket_capacity * Catalog.ACORNS_PER_UNIT]
 
 
 ## Puts a bucket with `units` of snow on the belt. Acorns are paid when it reaches the furnace.

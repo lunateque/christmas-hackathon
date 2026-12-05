@@ -347,10 +347,10 @@ func _build() -> void:
 	pv.add_theme_constant_override("separation", -4)
 	pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plaque.add_child(pv)
-	var small := UiStyle.label("DROSSELMEYER'S", UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI)
+	var small := UiStyle.label(tr("DROSSELMEYER'S"), UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI)
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(small)
-	var big := UiStyle.label("Toy & Tool Shop", UiStyle.display(), 34)
+	var big := UiStyle.label(tr("Toy & Tool Shop"), UiStyle.display(), 34)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(big)
 
@@ -420,7 +420,7 @@ func _build() -> void:
 		var ic := UiStyle.tex_rect(UiStyle.tex(TAB_ICONS[TABS[i]]), Vector2(32, 32))
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		thb.add_child(ic)
-		var tl := UiStyle.label(TAB_NAMES[TABS[i]], UiStyle.display(), 24)
+		var tl := UiStyle.label(tr(TAB_NAMES[TABS[i]]), UiStyle.display(), 24)
 		thb.add_child(tl)
 		tabs.add_child(tb)
 		_tab_boxes.append(tb)
@@ -457,7 +457,7 @@ func _build() -> void:
 	_list.add_theme_constant_override("separation", 8)
 	_list.mouse_filter = Control.MOUSE_FILTER_PASS
 	_list_scroll.add_child(_list)
-	_list_empty = UiStyle.label("Nothing here yet.", UiStyle.text("medium"), 20, UiStyle.C_DIM)
+	_list_empty = UiStyle.label(tr("Nothing here yet."), UiStyle.text("medium"), 20, UiStyle.C_DIM)
 	_list_empty.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_list_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list_empty.visible = false
@@ -524,7 +524,7 @@ func _build() -> void:
 	bh.add_theme_constant_override("separation", 10)
 	bh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buy.add_child(bh)
-	_buy_label = UiStyle.label("Buy", UiStyle.display(), 26)
+	_buy_label = UiStyle.label(tr("Buy"), UiStyle.display(), 26)
 	_buy_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bh.add_child(_buy_label)
 	_buy_price = HBoxContainer.new()
@@ -646,11 +646,11 @@ func _make_row(it: Dictionary, i: int) -> PanelContainer:
 			right.add_child(UiStyle.label(UiStyle.fmt_int(int(it.get("price", 0))), UiStyle.display(), 22,
 				UiStyle.C_TEXT if st == "buy" else UiStyle.C_RED))
 		"equipped":
-			right.add_child(UiStyle.label("EQUIPPED", UiStyle.text("bold"), 16, UiStyle.C_BRASS_HI))
+			right.add_child(UiStyle.label(tr("EQUIPPED"), UiStyle.text("bold"), 16, UiStyle.C_BRASS_HI))
 		"equip":
-			right.add_child(UiStyle.label("OWNED", UiStyle.text("bold"), 16, UiStyle.C_DIM))
+			right.add_child(UiStyle.label(tr("OWNED"), UiStyle.text("bold"), 16, UiStyle.C_DIM))
 		_:
-			right.add_child(UiStyle.label("OWNED", UiStyle.text("bold"), 16, UiStyle.C_DIM))
+			right.add_child(UiStyle.label(tr("OWNED"), UiStyle.text("bold"), 16, UiStyle.C_DIM))
 	UiStyle.ignore_mouse(hb)
 	return r
 
@@ -697,11 +697,11 @@ func _update_detail(animate: bool) -> void:
 	_buy_price.visible = st in ["buy", "poor"]
 	_buy_price_label.text = UiStyle.fmt_int(price)
 	UiStyle.set_label_color(_buy_price_label, UiStyle.C_RED if st == "poor" else UiStyle.C_TEXT)
-	_buy_label.text = {"buy": "Buy", "poor": "Buy", "equip": "Equip", "equipped": "Equipped", "owned": "Owned"}[st]
+	_buy_label.text = tr({"buy": "Buy", "poor": "Buy", "equip": "Equip", "equipped": "Equipped", "owned": "Owned"}[st])
 	_buy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _buy_price.visible else HORIZONTAL_ALIGNMENT_CENTER
 	UiStyle.set_label_color(_buy_label, {"buy": UiStyle.C_TEXT, "equip": UiStyle.C_TEXT,
 		"poor": UiStyle.C_DIM, "equipped": UiStyle.C_BRASS_HI, "owned": UiStyle.C_DIM}[st])
-	_buy_note.text = "Need %s more acorns" % UiStyle.fmt_int(price - _currency) if st == "poor" else ""
+	_buy_note.text = tr("Need %s more acorns") % UiStyle.fmt_int(price - _currency) if st == "poor" else ""
 	_buy_note.visible = st == "poor"
 	_update_buy_style()
 	if animate and is_inside_tree():
@@ -761,7 +761,7 @@ func _update_hints(it: Dictionary) -> void:
 		hb.add_theme_constant_override("separation", 10)
 		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(UiStyle.key_group(p[0], 30))
-		hb.add_child(UiStyle.label(p[1], UiStyle.text("bold"), 22))
+		hb.add_child(UiStyle.label(tr(p[1]), UiStyle.text("bold"), 22))
 		_hint_bar.add_child(hb)
 
 

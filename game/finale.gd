@@ -103,11 +103,14 @@ static func clock_text(h: float) -> String:
 	var hh := (mins / 60) % 24
 	var mm := mins % 60
 	if hh == 0 and mm == 0:
-		return "Midnight"
+		return TranslationServer.translate("Midnight")
 	var h12 := hh % 12
 	if h12 == 0:
 		h12 = 12
-	return "%d.%02d %s" % [h12, mm, "pm" if hh >= 12 else "am"]
+	var parts := {"h": h12, "h24": hh, "m": "%02d" % mm}
+	if hh >= 12:
+		return TranslationServer.translate("{h}.{m} pm").format(parts)
+	return TranslationServer.translate("{h}.{m} am").format(parts)
 
 
 func _set_hands() -> void:

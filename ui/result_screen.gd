@@ -61,13 +61,13 @@ func _build() -> void:
 	_ui.add_child(col)
 
 	col.add_child(_centered(_flourish(true)))
-	var title := UiStyle.label("Christmas is saved" if won else "Christmas is ruined", UiStyle.display(), 64,
+	var title := UiStyle.label(tr("Christmas is saved") if won else tr("Christmas is ruined"), UiStyle.display(), 64,
 		UiStyle.C_BRASS_HI if won else UiStyle.C_TEXT)
 	title.name = "Title"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	var sub := UiStyle.label("The square is clear before midnight. Konfetenburg can celebrate." if won
-		else "The clock struck twelve and the square is still under snow.", UiStyle.text("medium"), 22, UiStyle.C_DIM)
+	var sub := UiStyle.label(tr("The square was cleared before midnight. Konfetenburg can celebrate.") if won
+		else tr("The clock struck twelve and the square is still under snow."), UiStyle.text("medium"), 22, UiStyle.C_DIM)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 	col.add_child(_centered(_flourish(false)))
@@ -91,7 +91,7 @@ func _build() -> void:
 			["Mice caught", "", float(stats.get("mice", 0)), "int"],
 			["Machines bought", "", float(stats.get("machines", 0)), "int"],
 			["Square cleared", "", float(cleared), "pct"]]:
-		var l := UiStyle.label(r[0], UiStyle.text("bold"), 22, UiStyle.C_DIM)
+		var l := UiStyle.label(tr(r[0]), UiStyle.text("bold"), 22, UiStyle.C_DIM)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(l)
 		var v := UiStyle.label(r[1] if r[2] < 0.0 else _fmt(r[2], r[3]), UiStyle.display(), 28)
@@ -114,7 +114,7 @@ func _build() -> void:
 		var row := PanelContainer.new()
 		row.custom_minimum_size = Vector2(240, 52)
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
-		var l := UiStyle.label(e[0], UiStyle.display(), 30)
+		var l := UiStyle.label(tr(e[0]), UiStyle.display(), 30)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(l)
 		buttons.add_child(row)
@@ -152,7 +152,7 @@ func _build_record(col: VBoxContainer) -> void:
 	e.name = "NameEdit"
 	e.custom_minimum_size = Vector2(230, 40)
 	e.max_length = Records.NAME_MAX
-	e.placeholder_text = "Your name"
+	e.placeholder_text = tr("Your name")
 	e.text = str(GameSettings.get_value("name"))
 	e.add_theme_font_override("font", UiStyle.display())
 	e.add_theme_font_size_override("font_size", 24)
@@ -179,7 +179,7 @@ func _build_record(col: VBoxContainer) -> void:
 	_name_edit = e
 	row.add_child(e)
 	col.add_child(row)
-	var hint := UiStyle.label("Your name goes on the board by the workshop door", UiStyle.text("medium"), 18, UiStyle.C_DIM)
+	var hint := UiStyle.label(tr("Your name goes on the board by the workshop door"), UiStyle.text("medium"), 18, UiStyle.C_DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(hint)
 
@@ -187,10 +187,10 @@ func _build_record(col: VBoxContainer) -> void:
 func _place_text() -> String:
 	var p := Records.place(str(stats.get("record_id", "")))
 	if p == 1:
-		return "First place on the board!"
+		return tr("First place on the board!")
 	if p > 0:
-		return "Place %d of %d" % [p, Records.board().size()]
-	return "Kept on the board"
+		return tr("Place %d of %d") % [p, Records.board().size()]
+	return tr("Kept on the board")
 
 
 ## Stores the typed name for the record and as the player's name (the co-op menu uses the same one).
