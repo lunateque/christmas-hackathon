@@ -1,0 +1,150 @@
+class_name Tutorial
+extends RefCounted
+## First steps for a new player, one task at a time on the HUD note. Each task closes by doing it:
+##   1. fill the bucket   2. carry it to the workshop   3. put it on the belt   4. buy a better tool
+## main.gd calls update() every frame and reports the bucket on the belt and purchases.
+## It runs once per computer: when it is done (or the player already has progress) it never shows again.
+
+static var save_path := "user://tutorial.cfg"    # tests point it elsewhere
+const TOTAL := 4
+const START_DELAY := 1.2      # seconds of looking at the town before the first note slides in
+const NEXT_DELAY := 0.9       # the done note stays this long with its seal before the next one
+
+enum Step { DIG, CARRY, BELT, BUY, DONE }
+
+var active := false
+var step := Step.DIG
+var main: Node
+
+var _wait := START_DELAY
+var _completing := false
+var _bought := false
+var _card: TutorialCard
+
+
+func _init(main_node: Node) -> void:
+	main = main_node
+
+
+static func seen() -> bool:
+	var cfg := ConfigFile.new()
+	return cfg.load(save_path) == OK and bool(cfg.get_value("tutorial", "done", false))
+
+
+static func mark_seen() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("tutorial", "done", true)
+	cfg.save(save_path)
+
+
+func start(delay := START_DELAY) -> void:
+	active = true
+	step = Step.DIG
+	_wait = delay
+	_completing = false
+	_bought = false
+	_card = main.hud.tutorial_card()
+	if not _card.stamped.is_connected(_on_stamped):
+		_card.stamped.connect(_on_stamped)
+
+
+## The player put a bucket on the belt.
+func on_bucket_placed() -> void:
+	if active and step == Step.BELT and not _completing:
+		_complete()
+
+
+## The player bought something (the step closes when the shop is closed, so the seal is seen).
+func on_purchase() -> void:
+	if active and step == Step.BUY:
+		_bought = true
+
+
+## Is the note on screen (the regular objective hides meanwhile)?
+func showing() -> bool:
+	return active and _wait <= 0.0
+
+
+func update(delta: float) -> void:
+	if not active:
+		return
+	if _wait > 0.0:
+		_wait -= delta
+		return
+	if _completing or main.shop.is_open():
+		return
+	var p: Progress = main.progress
+	var carried: float = main.carried_load()
+	match step:
+		Step.DIG:
+			var cap := float(p.bucket_capacity())
+			_card.show_step(0, TOTAL, "Fill your bucket", ["LMB"], "Dig the snow", roundf(p.bucket), cap)
+			if p.bucket_full():
+				_complete()
+		Step.CARRY:
+			_card.show_step(1, TOTAL, "Carry it to the workshop", [], "Follow the marker")
+			if carried <= 0.0:
+				step = Step.DIG          # snow dropped on the way: start again quietly
+			elif main.world.is_inside(main.player.global_position):
+				_complete()
+		Step.BELT:
+			_card.show_step(2, TOTAL, "Put it on the belt", ["E"], "Place the bucket")
+			if carried <= 0.0:
+				step = Step.DIG
+		Step.BUY:
+			var target := _cheapest()
+			var price := Catalog.price(target)
+			var item_name: String = Catalog.item(target).get("name", "tool")
+			if _bought:
+				_complete()
+			elif p.acorns < price:
+				_card.show_step(3, TOTAL, "Buy the " + item_name, [], "Earn acorns bucket by bucket", p.acorns, price)
+			else:
+				_card.show_step(3, TOTAL, "Buy the " + item_name, ["E"], "Talk to Drosselmeyer", price, price)
+
+
+## Where the marker should point for this task, or null to leave it to the game.
+func marker() -> Variant:
+	if not showing() or _completing:
+		return null
+	match step:
+		Step.CARRY:
+			return main.world.marker("WorkshopDoor").origin + Vector3.UP * 2.2
+		Step.BELT:
+			return main.world.marker("ConveyorStart").origin + Vector3.UP * 0.6
+		Step.BUY:
+			if main.progress.acorns >= Catalog.price(_cheapest()):
+				return main.world.marker("ShopCounter").origin + Vector3.UP * 1.4
+	return null
+
+
+func _cheapest() -> String:
+	var best := "scraper"
+	var best_price := 1 << 30
+	for it in Catalog.shop_items():
+		var id: String = it["id"]
+		var price := Catalog.price(id)
+		if price > 0 and price < best_price and not main.progress.has(id):
+			best = id
+			best_price = price
+	return best
+
+
+func _complete() -> void:
+	_completing = true
+	_card.complete()
+
+
+func _on_stamped() -> void:
+	if not active:
+		return
+	await main.get_tree().create_timer(NEXT_DELAY, true, false, true).timeout
+	if not active:
+		return
+	_completing = false
+	step = (step + 1) as Step
+	if step == Step.DONE:
+		active = false
+		_card.dismiss()
+		Audio.play("town_bells")
+		mark_seen()

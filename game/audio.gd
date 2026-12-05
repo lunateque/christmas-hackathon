@@ -60,8 +60,10 @@ const LOOPS := {
 	"music": {"file": "music_bed", "db": -16.0, "bus": "Music"},
 }
 
-## The background music bed ducks to this level while the music box plays its own carol.
+## The background music bed ducks to this level while the music box plays somewhere in the workshop,
+## and goes silent at the counter and in the shop, where the box is the music.
 const MUSIC_UNDER_BOX := 0.12
+const BOX_NEAR := Vector2(3.0, 8.0)   # metres from the box: full silence of the bed .. no extra ducking
 
 ## Drosselmeyer's music box (a snow globe playing "We Wish You a Merry Christmas") plays now and then in the workshop.
 const MUSIC_BOX := {"file": "music_box", "db": -14.0, "range": 12.0, "pause": Vector2(35.0, 70.0)}
@@ -277,20 +279,33 @@ func _process(delta: float) -> void:
 	_level(_loops["fire"], LOOPS["fire"]["db"], w, delta, 1.5)
 	_level(_loops["clock"], LOOPS["clock"]["db"], w, delta, 1.5)
 	_level(_loops["belt"], LOOPS["belt"]["db"], 1.0 if main.receiver.is_busy() else 0.0, delta, 2.0)
-	_music_box(delta, w)
-	var box_heard := _music.playing and w > 0.5
-	_level(_loops["music"], LOOPS["music"]["db"], MUSIC_UNDER_BOX if box_heard else 1.0, delta, 0.6)
+	var near := _box_nearness()
+	_music_box(delta, w, near)
+	var bed := 1.0
+	if _music.playing and w > 0.5:
+		bed = lerpf(MUSIC_UNDER_BOX, 0.0, near)
+	_level(_loops["music"], LOOPS["music"]["db"], bed, delta, 1.2 if bed < 1.0 else 0.6)
 	_bells(delta, inside)
 	_player()
 	_machines(delta)
 	_sled(delta)
 
 
-func _music_box(delta: float, w: float) -> void:
+## 1 at the counter and in the shop, 0 from BOX_NEAR.y metres away.
+func _box_nearness() -> float:
+	if main.mode == main.Mode.SHOP:
+		return 1.0
+	var d: float = main.cam.global_position.distance_to(_music.global_position)
+	return 1.0 - smoothstep(BOX_NEAR.x, BOX_NEAR.y, d)
+
+
+func _music_box(delta: float, w: float, near: float) -> void:
 	_level(_music, MUSIC_BOX["db"], w, delta, 1.0, false)
 	if _music.playing:
 		return
 	_music_in -= delta
+	if near > 0.5:
+		_music_in = 0.0    # at the counter the box keeps playing, no pauses
 	if _music_in <= 0.0:
 		_music_in = randf_range(MUSIC_BOX["pause"].x, MUSIC_BOX["pause"].y)
 		counts["music_box"] = counts.get("music_box", 0) + 1

@@ -68,6 +68,7 @@ var _last_objective := []
 var _hopper_full_told := false
 var _marker_shown := false
 var _click_consumed := false   # the click that re-captured the mouse must not dig or drop
+var tutorial: Tutorial
 var remotes: RemotePlayers       # the other players (online only)
 var _state_t := 0.0
 const MENU_SCENE := "res://scenes/menu.tscn"
@@ -139,6 +140,11 @@ func _ready() -> void:
 		_restore_progress()
 		progress.acorns_changed.connect(func(_a): progress.save())
 	hud.set_currency(progress.acorns)
+	tutorial = Tutorial.new(self)
+	# first steps for a new player: not in tests, not for someone who already has progress
+	var returning := progress.acorns > 0 or progress.owned.size() > 1
+	if Intro.wanted() and not Tutorial.seen() and not returning:
+		tutorial.start()
 	audio = Audio.new()
 	audio.name = "Audio"
 	add_child(audio)
@@ -323,6 +329,7 @@ func _process(delta: float) -> void:
 			_walk(delta)
 		Mode.DRIVE:
 			_drive()
+	tutorial.update(delta)
 	_update_camera(delta)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length() if mode == Mode.WALK else 0.0
 	viewmodel.update_pose(delta, player.bob_phase, speed)
@@ -505,6 +512,7 @@ func _place_bucket() -> void:
 		receiver.place_bucket(units, progress.bucket_look())
 	Audio.play("bucket_place")
 	hud.show_notification("The bucket rides into the furnace...")
+	tutorial.on_bucket_placed()
 
 
 func _unload_sled() -> void:
@@ -562,6 +570,7 @@ func _on_purchase_requested(id: String) -> void:
 	else:
 		Audio.play("buy")
 		_apply_purchase(id)
+		tutorial.on_purchase()
 		if Intro.wanted():
 			progress.save()
 	if shop.is_open():
@@ -832,9 +841,11 @@ func _update_hud(inside: bool) -> void:
 	elif not can_collect():
 		title = "Deliver the snow"
 	var objective := [title, roundf(value), cap]
+	if tutorial.showing() and mode == Mode.WALK:
+		objective = ["", 0.0, 0.0]     # the tutorial note stands in for the objective
 	if objective != _last_objective:
 		_last_objective = objective
-		hud.set_objective(title, roundf(value), cap)
+		hud.set_objective(objective[0], objective[1], objective[2])
 
 	var prompts := []
 	if not mouse_captured and mode != Mode.SHOP:
@@ -851,7 +862,12 @@ func _update_hud(inside: bool) -> void:
 
 	var marker_at = null
 	var icon := Catalog.icon_path("bucket_1")
-	if mode == Mode.WALK and carried_load() > 0.0 and inside:
+	var tut_at = tutorial.marker() if mode == Mode.WALK else null
+	if tut_at != null:
+		marker_at = tut_at
+		if tutorial.step == Tutorial.Step.BUY:
+			icon = Catalog.icon_path("acorn")
+	elif mode == Mode.WALK and carried_load() > 0.0 and inside:
 		marker_at = world.marker("ConveyorStart").origin + Vector3.UP * 0.6
 	elif mode == Mode.WALK and not can_collect():
 		marker_at = world.marker("WorkshopDoor").origin + Vector3.UP * 2.2
