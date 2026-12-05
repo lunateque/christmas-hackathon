@@ -3,13 +3,15 @@ extends Node3D
 ## The other players in an online game: a blocky wooden nutcracker with the name above it, the tool or bucket
 ## in its hands, and its sled and machines. Driven by the state each player sends (Main.state_for_net()):
 ##   p: position, y: body yaw, i: item in hand ("shovel", "scraper", "bucket", ""), b: bucket look,
-##   d: id of the machine it drives ("" walking), m: {machine id: [position, yaw]}, s: sled position or null.
+##   d: id of the machine it drives ("" walking), m: {machine id: [position, yaw]}, s: sled position or null,
+##   z: dazed by a firework (stars spin over the head and the body sways).
 ## Positions are smoothed towards the latest state.
 
 const SMOOTH := 12.0
 const C_WOOD := Color("6f4528")
 
 var names := {}       # id -> name
+var _time := 0.0
 var _avatars := {}    # id -> {root, body, hand, item, label, target, yaw, sled, machines, data}
 
 
@@ -27,6 +29,7 @@ func apply(id: int, data: Dictionary) -> void:
 	if item != a["item"]:
 		a["item"] = item
 		_hold(a, str(data.get("i", "")), str(data.get("b", "")))
+	a["dazed"] = bool(data.get("z", false))
 	_sync_sled(a, data.get("s"))
 	_sync_machines(a, data.get("m", {}))
 
@@ -47,16 +50,31 @@ func count() -> int:
 	return _avatars.size()
 
 
+func ids() -> Array:
+	return _avatars.keys()
+
+
 func position_of(id: int) -> Vector3:
 	return (_avatars[id]["root"] as Node3D).global_position if _avatars.has(id) else Vector3.INF
 
 
 func _process(delta: float) -> void:
 	var k := 1.0 - exp(-SMOOTH * delta)
+	_time += delta
 	for a in _avatars.values():
 		var root := a["root"] as Node3D
 		root.global_position = root.global_position.lerp(a["target"], k)
 		root.rotation.y = lerp_angle(root.rotation.y, a["yaw"], k)
+		var stars := a["stars"] as Node3D
+		var body := a["body"] as Node3D
+		stars.visible = a["dazed"] and body.visible
+		if stars.visible:
+			stars.rotation.y += delta * 5.0
+			body.rotation.z = sin(_time * 7.0) * 0.18
+			body.rotation.x = sin(_time * 4.3) * 0.08
+		else:
+			body.rotation.z = lerpf(body.rotation.z, 0.0, k)
+			body.rotation.x = lerpf(body.rotation.x, 0.0, k)
 		if a["sled"] != null:
 			var s := a["sled"] as Node3D
 			s.global_position = s.global_position.lerp(a["sled_target"], k)
@@ -94,8 +112,20 @@ func _make(id: int) -> Dictionary:
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	label.position = Vector3(0, 2.2, 0)
 	root.add_child(label)
+	# Dazed by a firework: brass stars circling over the shako.
+	var stars := Node3D.new()
+	stars.position = Vector3(0, 1.72, 0)
+	stars.visible = false
+	root.add_child(stars)
+	var star_mesh := _star_mesh()
+	for i in 4:
+		var s := MeshInstance3D.new()
+		s.mesh = star_mesh
+		var ang := TAU * float(i) / 4.0
+		s.position = Vector3(cos(ang) * 0.42, 0.06 * float(i % 2), sin(ang) * 0.42)
+		stars.add_child(s)
 	return {"root": root, "body": body, "hand": hand, "item": "", "label": label, "target": Vector3.ZERO,
-		"yaw": 0.0, "sled": null, "sled_target": Vector3.ZERO, "machines": {}}
+		"yaw": 0.0, "sled": null, "sled_target": Vector3.ZERO, "machines": {}, "stars": stars, "dazed": false}
 
 
 func _hold(a: Dictionary, item: String, look: String) -> void:
@@ -149,3 +179,29 @@ func _sync_machines(a: Dictionary, ms: Dictionary) -> void:
 			have[id] = {"node": n}
 		have[id]["pos"] = v[0]
 		have[id]["yaw"] = float(v[1])
+
+
+## A flat four-pointed brass star that always faces the camera (the dazed stars).
+static func _star_mesh() -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var pts: Array[Vector3] = []
+	for k in 8:
+		var a := TAU * float(k) / 8.0 + PI * 0.5
+		var r := 0.13 if k % 2 == 0 else 0.045
+		pts.append(Vector3(cos(a) * r, sin(a) * r, 0.0))
+	for k in 8:
+		verts.append(Vector3.ZERO)
+		verts.append(pts[(k + 1) % 8])
+		verts.append(pts[k])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color("f2c14e")
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED   # always face the camera
+	mesh.surface_set_material(0, m)
+	return mesh

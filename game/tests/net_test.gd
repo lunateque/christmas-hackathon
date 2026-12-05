@@ -7,7 +7,8 @@ extends SceneTree
 ## with KONF_LOBBY_URL=ws://127.0.0.1:<lobby port> and KONF_ROOM_URL=ws://127.0.0.1:{port} in the environment.
 ##
 ## A creates a party, B joins by its code, A starts. A digs a hole and puts a full bucket on the belt.
-## B must see the hole and both players' avatars; only A gets paid.
+## B must see the hole and both players' avatars; only A gets paid. A throws a firework at B: B is dazed and A hears
+## about it.
 
 var role := "a"
 var file := ""
@@ -101,6 +102,14 @@ func _run() -> void:
 		main._on_purchase_requested("sled")
 		main._on_purchase_requested("snowplow")
 		check(main.sled != null and main.machines.has("snowplow"), "bought a sled and a snowplow")
+		var reports := []
+		net.dazed_report.connect(func(victim: int, thrower: int, blocked: bool): reports.append([victim, thrower, blocked]))
+		var b_id: int = main.remotes.ids()[0]
+		var at: Vector3 = main.remotes.position_of(b_id) + Vector3.UP * 1.4
+		main.fireworks.launch(net.my_id(), at, Vector3.DOWN * 3.0)
+		net.send_firework(at, Vector3.DOWN * 3.0)
+		check(await wait_for(func(): return reports.any(func(r): return r[0] == b_id and r[1] == net.my_id()), 10.0),
+			"the other player reports being hit by my firework (%s)" % str(reports))
 		await sleep(8.0)   # let B finish its checks before the room goes
 	else:
 		check(await wait_for(func(): return main.snow.depth_at(p.x, p.z) < d0 - 0.05, 15.0),
@@ -109,6 +118,7 @@ func _run() -> void:
 			await _shoot_other()
 		await sleep(6.0)
 		check(main.progress.acorns == 0, "not paid for the other player's bucket (%d)" % main.progress.acorns)
+		check(await wait_for(func(): return main.fireworks.times_dazed > 0, 15.0), "dazed by the other player's firework")
 		var other: Dictionary = main.remotes._avatars.values()[0]
 		check(await wait_for(func(): return other["sled"] != null and other["machines"].has("snowplow"), 15.0),
 			"sees the other player's sled and snowplow")

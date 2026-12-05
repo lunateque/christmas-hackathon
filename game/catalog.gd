@@ -47,7 +47,18 @@ const ITEMS := [
 		"description": "A larger bucket: more snow per trip."},
 	{"id": "bucket_2", "tab": "upgrades", "name": "Huge Bucket", "price": 3000,
 		"description": "Twice as big again. Fewer trips to the workshop."},
+	# Pranks (game/fireworks.gd): bought again and again, kept in the pocket up to "max".
+	{"id": "firecracker", "tab": "pranks", "name": "Firework Rocket", "price": 150, "consumable": true, "max": 5,
+		"description": "Throw it with G. The bang dazes every nutcracker close by for a moment. Teammates too. You too."},
+	{"id": "earmuffs", "tab": "pranks", "name": "Earmuffs", "price": 250, "consumable": true, "max": 3,
+		"description": "Soak up one firework bang. They go on by themselves when a rocket bursts next to you."},
 ]
+
+## Firework pranks. speed: m/s of the throw; fuse: seconds before it bursts in the air; radius: metres of the daze;
+## stun: seconds dazed; mash: seconds each Space tap takes off; immune: seconds nobody can daze you again after a
+## daze (or after the earmuffs took one); knock: m/s you are thrown back; cooldown: seconds between two throws.
+const FIREWORK := {"speed": 12.0, "fuse": 1.3, "radius": 3.5, "stun": 2.5, "mash": 0.15, "immune": 5.0,
+	"knock": 6.0, "cooldown": 1.5}
 
 
 static func item(id: String) -> Dictionary:
@@ -67,6 +78,11 @@ static func is_hand_tool(id: String) -> bool:
 
 static func is_machine(id: String) -> bool:
 	return MACHINES.has(id)
+
+
+## Bought again and again (the pranks), never "owned".
+static func is_consumable(id: String) -> bool:
+	return bool(item(id).get("consumable", false))
 
 
 static func icon_path(id: String) -> String:
@@ -97,16 +113,24 @@ static func stats(id: String) -> Array:
 		return [{"icon": "capacity", "label": "Extra capacity", "value": "+%d" % SLED_CAPACITY}]
 	if BUCKET_CAPACITY.has(id):
 		return [{"icon": "capacity", "label": "Bucket capacity", "value": str(BUCKET_CAPACITY[id])}]
+	if id == "firecracker":
+		return [{"icon": "wind", "label": "Daze radius", "value": "%s m" % _fmt(FIREWORK["radius"])},
+			{"icon": "speed", "label": "Daze time", "value": "%s s" % _fmt(FIREWORK["stun"])}]
+	if id == "earmuffs":
+		return [{"icon": "capacity", "label": "Bangs blocked", "value": "1"}]
 	return []
 
 
-## The array the UI shop expects (see the shared contract).
-static func shop_items() -> Array:
+## The array the UI shop expects (see the shared contract). stock: how many of each prank the player has.
+static func shop_items(stock: Dictionary = {}) -> Array:
 	var out := []
 	for it in ITEMS:
 		var d: Dictionary = it.duplicate()
 		d["icon"] = icon_path(it["id"])
 		d["stats"] = stats(it["id"])
+		if d.get("consumable", false):
+			d["stats"].append({"icon": "capacity", "label": "In your pocket",
+				"value": "%d / %d" % [int(stock.get(it["id"], 0)), int(it.get("max", 1))]})
 		out.append(d)
 	return out
 
