@@ -92,8 +92,12 @@ func _build_shade() -> void:
 	var shade := TextureRect.new()
 	shade.texture = gt
 	shade.stretch_mode = TextureRect.STRETCH_SCALE
-	shade.position = Vector2.ZERO
-	shade.size = Vector2(640, 720)
+	# full height whatever the window shape (a tall browser window is more than 720 units high)
+	shade.anchor_bottom = 1.0
+	shade.offset_left = 0
+	shade.offset_top = 0
+	shade.offset_right = 640
+	shade.offset_bottom = 0
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(shade)
 
