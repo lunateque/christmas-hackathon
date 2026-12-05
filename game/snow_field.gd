@@ -29,6 +29,8 @@ var _refill_row := 0
 var _rng_seed := 7
 ## Online: refill runs faster with more players (NetConfig.refill_scale).
 var refill_scale := 1.0
+## The blizzard (game/events.gd): extra metres per minute of refill on dug ground while it blows.
+var storm_refill := 0.0
 ## Every dig and pile made here (by this player or its machine) is reported, so the room can share it.
 signal edited(kind: String, p: Vector3, radius: float, volume: float)
 var _remote := false
@@ -270,6 +272,31 @@ func pile(p: Vector3, radius: float, volume: float) -> float:
 	return placed
 
 
+## Fills cleared ground back towards its resting depth, never above it (the avalanche): it undoes digging
+## but never makes a pile where no snow lay. Spread by how much each cell is missing. Returns m3 placed.
+func fill(p: Vector3, radius: float, volume: float) -> float:
+	var cells := _cells_in(p, radius)
+	var wsum := 0.0
+	for c in cells:
+		wsum += maxf(0.0, rest[c.x] - heights[c.x]) * c.y
+	if wsum <= 0.0:
+		return 0.0
+	var per := volume / (cell * cell) / wsum
+	var placed := 0.0
+	for c in cells:
+		var gap := rest[c.x] - heights[c.x]
+		if gap <= 0.0:
+			continue
+		var add := minf(per * gap * c.y, gap)
+		heights[c.x] += add
+		placed += add * cell * cell
+	_tex_dirty = true
+	_shape_dirty = true
+	if placed > 0.0:
+		_note_edit("fill", p, radius, volume)
+	return placed
+
+
 func _note_edit(kind: String, p: Vector3, radius: float, volume: float) -> void:
 	if _remote:
 		return
@@ -288,6 +315,8 @@ func apply_remote(kind: String, p: Vector3, radius: float, volume: float) -> voi
 		dig(p, radius, volume)
 	elif kind == "pile":
 		pile(p, radius, volume)
+	elif kind == "fill":
+		fill(p, radius, volume)
 	_remote = false
 
 
@@ -365,7 +394,7 @@ func _refill(delta: float) -> void:
 	if heights.is_empty():
 		return
 	var rows := maxi(1, ceili(float(n) * delta))
-	var step := Catalog.REFILL_M_PER_MIN * refill_scale / 60.0 * (float(n) / float(rows)) * delta
+	var step := (Catalog.REFILL_M_PER_MIN * refill_scale + storm_refill) / 60.0 * (float(n) / float(rows)) * delta
 	for _r in rows:
 		var base := _refill_row * n
 		for i in n:
