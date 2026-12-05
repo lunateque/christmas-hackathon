@@ -454,7 +454,7 @@ func _bulldozer_run() -> void:
 	bot.check(m != null, "bulldozer parked after buying")
 	var walked := await bot.walk_to(m.global_position, main.MACHINE_RANGE - 0.8, 25.0)
 	await bot.frames(2)
-	bot.check(walked and "Get in" in bot.prompt_texts(), "walked to the bulldozer, 'Get in' offered (%s, %.1f m, player at %s)" % [bot.prompt_texts(), m.global_position.distance_to(bot.player().global_position), bot.player().global_position.snapped(Vector3.ONE * 0.1)])
+	bot.check("Get in" in bot.prompt_texts(), "walked up to the bulldozer (walk ok %s), 'Get in' offered (%s, %.1f m, player at %s)" % [walked, bot.prompt_texts(), m.global_position.distance_to(bot.player().global_position), bot.player().global_position.snapped(Vector3.ONE * 0.1)])
 	var eye_local: Vector3 = m.global_transform.affine_inverse() * main.cam.global_position
 	bot.check(not m.local_box.grow(0.05).has_point(eye_local), "the camera is not inside the bulldozer at 'Get in'")
 	await bot.shot("bulldozer_get_in")

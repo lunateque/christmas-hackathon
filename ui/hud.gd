@@ -266,6 +266,13 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0) -> void:
 	UiStyle.set_label_color(_clock_pct, UiStyle.C_BRASS_HI if pct >= 100 else UiStyle.C_TEXT)
 
 
+## While the map is open the note and the notifications step aside (they would cover the map's corner).
+func set_map_open(open: bool) -> void:
+	_build()
+	_tutorial.modulate.a = 0.0 if open else 1.0
+	_toasts.visible = not open
+
+
 ## The "first steps" note (top-left, over the objective). The game drives it; see game/tutorial.gd.
 func tutorial_card() -> TutorialCard:
 	_build()

@@ -937,7 +937,8 @@ func town_market_and_decor(root: Node3D, props: Node3D, o: Node) -> void:
 		["present_cream", Vector3(9.4, 0, 8.9), 0.5, 10.0], ["present_red", Vector3(-8.2, 0, 25.4), 0.7, 25.0],
 		["present_green", Vector3(-8.9, 0, 26.1), 0.55, -15.0], ["present_cream", Vector3(8.7, 0, 25.6), 0.6, 35.0],
 		["crate", Vector3(-8, 0, -18), 1.0, 10.0], ["barrel", Vector3(-9.2, 0, -18.3), 0.9, 0.0],
-		["crate", Vector3(9.5, 0, -27), 1.0, 0.0], ["crate", Vector3(9.5, 1.0, -27), 1.0, 25.0], ["barrel", Vector3(9.6, 0, -29.3), 0.9, 0.0],
+		# behind the workshop's back corner: the side wall by the intake hatch stays free for the machines
+		["crate", Vector3(9.2, 0, -33.4), 1.0, 0.0], ["crate", Vector3(9.2, 1.0, -33.4), 1.0, 25.0], ["barrel", Vector3(10.6, 0, -33.6), 0.9, 0.0],
 		["env_snowman", Vector3(-15.5, 0, 21.5), 2.3, 150.0], ["env_snowman", Vector3(14.0, 0, 13.5), 2.1, -140.0],
 		["env_snowman", Vector3(-19.5, 0, -12.0), 2.2, 60.0],
 		["sled", Vector3(-12.8, 0, 22.6), 1.0, 120.0], ["sled", Vector3(18.6, 0, -11.0), 1.0, -40.0],
