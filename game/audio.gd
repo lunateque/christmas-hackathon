@@ -52,6 +52,10 @@ const SOUNDS := {
 	"avalanche": {"files": ["avalanche_rumble"], "db": -3.0, "pitch": 0.0, "bus": "SFX"},
 	"squeak": {"files": ["mouse_squeak_0", "mouse_squeak_1"], "db": -10.0, "pitch": 0.1, "range": 22.0},
 	"mouse_bonk": {"files": ["mouse_bonk"], "db": -5.0, "pitch": 0.08},
+	# Firework pranks (game/fireworks.gd; the whistle plays on the rocket itself). Made in code: .wav
+	"fw_bang": {"files": ["fw_bang"], "db": -2.0, "pitch": 0.08, "range": 40.0},
+	"fw_ring": {"files": ["fw_ring"], "db": -10.0, "pitch": 0.0, "bus": "UI"},
+	"fw_muffled": {"files": ["fw_muffled"], "db": -6.0, "pitch": 0.05, "bus": "UI"},
 }
 
 ## Loops: file, top volume, bus; with a range they are 3D and sit on a world node.
@@ -195,7 +199,10 @@ func attach(game: Node) -> void:
 
 func _stream(file: String) -> AudioStream:
 	if not _streams.has(file):
-		_streams[file] = load(DIR + file + ".ogg")
+		var path := DIR + file + ".ogg"
+		if not ResourceLoader.exists(path):
+			path = DIR + file + ".wav"
+		_streams[file] = load(path)
 	return _streams[file]
 
 

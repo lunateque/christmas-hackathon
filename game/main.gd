@@ -77,6 +77,7 @@ var machine_tips: MachineTips
 var tips_enabled := false      # the machine notes run in a real game, not in the tests
 var finale: Finale
 var events: Events
+var fireworks: Fireworks         # the firework pranks (G)
 const STORM_FOG := Color(0.42, 0.42, 0.55)
 const STORM_FOG_DENSITY := 0.97      # depth fog: its opacity at the far end
 const STORM_FOG_END := 26.0
@@ -175,6 +176,10 @@ func _ready() -> void:
 	events.name = "Events"
 	add_child(events)
 	events.setup(self)
+	fireworks = Fireworks.new()
+	fireworks.name = "Fireworks"
+	world.add_child(fireworks)
+	fireworks.setup(self)
 	if DisplayServer.get_name() != "headless":
 		var warm := Warmup.new()
 		warm.name = "Warmup"
@@ -396,6 +401,7 @@ func _process(delta: float) -> void:
 	machine_tips.update(delta)
 	finale.update(delta)
 	events.update(delta)
+	fireworks.update(delta)
 	_update_clock_look(delta)
 	_update_camera(delta)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length() if mode == Mode.WALK else 0.0
@@ -450,7 +456,9 @@ func _walk(delta: float) -> void:
 	viewmodel.show_item(item)
 	viewmodel.set_fill(progress.bucket / float(progress.bucket_capacity()))
 
-	var can_act := mouse_captured and not _click_consumed
+	var can_act := mouse_captured and not _click_consumed and not fireworks.dazed()
+	if can_act and Input.is_action_just_pressed("throw"):
+		fireworks.throw()
 	if _click_consumed and not Input.is_action_pressed("dig") and not Input.is_action_pressed("drop"):
 		_click_consumed = false
 	if can_act and Input.is_action_just_pressed("interact"):
@@ -533,6 +541,10 @@ func _walk_actions() -> Array:
 		filtered.append({"keys": ["LMB"], "text": "Dig"})
 	if progress.bucket > 0.0 and aim.get("in_area", false):
 		filtered.append({"keys": ["RMB"], "text": "Drop snow"})
+	if fireworks.dazed():
+		return [{"keys": ["SPACE"], "text": "Shake it off!"}]
+	if progress.count(Fireworks.ROCKET) > 0:
+		filtered.append({"keys": ["G"], "text": "Firework x%d" % progress.count(Fireworks.ROCKET)})
 	return filtered
 
 
@@ -644,7 +656,7 @@ func open_shop() -> void:
 	hud.set_prompts([])
 	_last_prompts = []
 	hud.set_hud_visible(false)
-	shop.open(Catalog.shop_items(), progress.acorns, progress.owned, progress.equipped)
+	shop.open(Catalog.shop_items(progress.stock), progress.acorns, progress.owned, progress.equipped)
 
 
 func _on_shop_closed() -> void:
@@ -668,7 +680,7 @@ func _on_purchase_requested(id: String) -> void:
 		_apply_purchase(id)
 		tutorial.on_purchase()
 	if shop.is_open():
-		shop.refresh(progress.acorns, progress.owned, progress.equipped)
+		shop.refresh(progress.acorns, progress.owned, progress.equipped, Catalog.shop_items(progress.stock))
 
 
 func _on_equip_requested(id: String) -> void:
@@ -682,6 +694,9 @@ func _on_equip_requested(id: String) -> void:
 
 func _apply_purchase(id: String) -> void:
 	var item_name: String = Catalog.item(id)["name"]
+	if Catalog.is_consumable(id):
+		hud.show_notification("Bought: %s (%d in your pocket)" % [item_name, progress.count(id)], Catalog.icon_path(id))
+		return
 	if Catalog.BUCKET_CAPACITY.has(id):
 		receiver.show_rate(progress.bucket_capacity())
 	elif id == "sled":
@@ -742,6 +757,8 @@ func _join_online() -> void:
 	Net.belt_bucket.connect(func(owner: int, units: float, look: String): receiver.place_bucket(units, look, owner))
 	Net.belt_feed.connect(func(owner: int, units: float): receiver.feed(units, owner))
 	Net.player_state.connect(remotes.apply)
+	Net.firework.connect(fireworks.launch)
+	Net.dazed_report.connect(fireworks.on_dazed_report)
 	Net.player_left.connect(remotes.remove)
 	Net.session_ended.connect(_on_session_ended)
 	# Spread the party out a little around the spawn so nobody starts inside another player.
@@ -766,7 +783,7 @@ func state_for_net() -> Dictionary:
 	var pos := driving.global_position if mode == Mode.DRIVE else player.global_position
 	return {"p": pos, "y": player.yaw, "i": item, "b": progress.bucket_look(),
 		"d": driving.id if mode == Mode.DRIVE else "", "m": ms,
-		"s": sled.global_position if sled != null else null}
+		"s": sled.global_position if sled != null else null, "z": fireworks.dazed()}
 
 
 func _send_state(delta: float) -> void:
@@ -932,6 +949,8 @@ func _update_camera(delta: float) -> void:
 		var a := shake * shake * 0.18
 		t.origin += Vector3(randf_range(-a, a), randf_range(-a, a) * 0.6, randf_range(-a, a))
 		t.basis = t.basis.rotated(t.basis.z.normalized(), randf_range(-a, a) * 0.15)
+	if mode == Mode.WALK:
+		t = fireworks.wobble(t)
 	cam.global_transform = t
 	vm_cam.global_transform = t
 	viewmodel.visible = mode == Mode.WALK and clock_blend <= 0.0

@@ -57,6 +57,18 @@ func setup(main_node: Node) -> void:
 		_props.append(b)
 	# the dig and avalanche bursts, and the blizzard layer (drawn round the camera; strength 0 hides its flakes)
 	main.fx.warm(SPOT + Vector3(0.8, 0.3, 0.0))
+	# a firework rocket and its burst (sparks, the flash); the burst's light shrunk so it never reaches the street
+	var fw: Node = main.get("fireworks")
+	if fw:
+		var rocket: Node3D = Fireworks.build_rocket()
+		main.world.add_child(rocket)
+		rocket.global_position = SPOT + Vector3(1.2, 0.5, 0.0)
+		_props.append(rocket)
+		var before := fw.get_child_count()
+		fw._boom_fx(SPOT + Vector3(-0.8, 0.6, 0.0))
+		for n in fw.get_child(before).get_children():
+			if n is OmniLight3D:
+				(n as OmniLight3D).omni_range = 0.5
 	process_mode = Node.PROCESS_MODE_ALWAYS     # the story pauses the tree
 
 

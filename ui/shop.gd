@@ -8,9 +8,9 @@ signal purchase_requested(item_id: String)
 signal equip_requested(item_id: String)
 signal closed
 
-const TABS := ["tools", "transport", "upgrades"]
-const TAB_NAMES := {"tools": "Tools", "transport": "Transport", "upgrades": "Upgrades"}
-const TAB_ICONS := {"tools": "tab_tools", "transport": "tab_transport", "upgrades": "tab_upgrades"}
+const TABS := ["tools", "transport", "upgrades", "pranks"]
+const TAB_NAMES := {"tools": "Tools", "transport": "Transport", "upgrades": "Upgrades", "pranks": "Pranks"}
+const TAB_ICONS := {"tools": "tab_tools", "transport": "tab_transport", "upgrades": "tab_upgrades", "pranks": "tab_pranks"}
 const STAT_ICONS := {"volume": "stat_volume", "speed": "stat_speed", "capacity": "stat_capacity", "wind": "stat_wind"}
 const ROW_H := 92.0
 const DETAIL_W := 300.0
@@ -103,8 +103,11 @@ func open(catalog: Array, currency: int, owned: Dictionary, equipped: String) ->
 		_root.modulate.a = 1.0
 
 
-func refresh(currency: int, owned: Dictionary, equipped: String) -> void:
+## catalog: a new item list (the pranks show how many are in the pocket); empty keeps the one from open().
+func refresh(currency: int, owned: Dictionary, equipped: String, catalog: Array = []) -> void:
 	_build()
+	if not catalog.is_empty():
+		_catalog = catalog
 	var newly: Array = []
 	for k in owned.keys():
 		if _is_truthy(owned[k]) and not _is_owned(str(k)):
