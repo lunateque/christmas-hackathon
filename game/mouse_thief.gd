@@ -25,7 +25,12 @@ var stuck := 0.0                     # seconds it has barely moved while running
 
 var _model: Node3D
 var _anim: AnimationPlayer
-var _carry: Node3D                    # the stolen bucket held up over its head
+var _bucket: Node3D                   # the stolen bucket, hanging from the right hand by its handle
+var _acorn: Node3D                    # the stolen acorn, in the left hand
+var _bucket_h := 0.0
+var _skel: Skeleton3D
+var _hand_r := -1
+var _hand_l := -1
 var _anim_now := ""
 var _hop := 0.0
 
@@ -43,7 +48,21 @@ func _ready() -> void:
 	_model = _load_model()
 	add_child(_model)
 	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_skel = _find_skeleton(_model)
+	if _skel != null:
+		for b in _skel.get_bone_count():
+			var bn := _skel.get_bone_name(b)
+			if bn.ends_with("RightHand"):
+				_hand_r = b
+			elif bn.ends_with("LeftHand"):
+				_hand_l = b
 	_play("run")
+
+
+func _find_skeleton(n: Node) -> Skeleton3D:
+	for c in n.find_children("*", "Skeleton3D", true, false):
+		return c as Skeleton3D
+	return null
 
 
 func _load_model() -> Node3D:
@@ -98,34 +117,55 @@ func _play(name_part: String) -> void:
 			return
 
 
-## Holds what it stole: the bucket over its head, with an acorn on top when it took acorns too.
+## Holds what it stole: the bucket in the right hand by its handle, the acorn in the left hand. They are
+## placed at the hand bones every frame (see _hold_in_hands), so they swing with the run.
 func carry(bucket_scene: PackedScene, acorn_scene: PackedScene) -> void:
-	if _carry != null:
-		_carry.queue_free()
-	_carry = Node3D.new()
-	_carry.position = Vector3(0, HEIGHT + 0.12, 0)
-	add_child(_carry)
-	var y := 0.0
+	drop_carry()
 	if loot_snow > 0.0 and bucket_scene != null:
-		y = _hold(bucket_scene.instantiate() as Node3D, 0.42, y)
+		_bucket = _sized(bucket_scene.instantiate() as Node3D, 0.36)
+		_bucket_h = 0.36
 	if loot_acorns > 0 and acorn_scene != null:
-		_hold(acorn_scene.instantiate() as Node3D, 0.3, y)
+		_acorn = _sized(acorn_scene.instantiate() as Node3D, 0.22)
+	_hold_in_hands()
 
 
-## Sizes a carried thing to `height` metres and stands it at `y` over the head; returns the top.
-func _hold(n: Node3D, height: float, y: float) -> float:
-	_carry.add_child(n)
+## A holder node, top level (it follows the hand, not the body's turn), with `n` sized to `height` metres
+## and its bottom middle at the holder's origin.
+func _sized(n: Node3D, height: float) -> Node3D:
+	var holder := Node3D.new()
+	holder.top_level = true
+	add_child(holder)
+	holder.add_child(n)
 	var b := _aabb(n)
 	var s := height / maxf(b.size.y, 0.01)
 	n.scale = Vector3.ONE * s
-	n.position = Vector3(-b.get_center().x * s, y - b.position.y * s, -b.get_center().z * s)
-	return y + height
+	n.position = Vector3(-b.get_center().x * s, -b.position.y * s, -b.get_center().z * s)
+	return holder
 
 
 func drop_carry() -> void:
-	if _carry != null:
-		_carry.queue_free()
-		_carry = null
+	for n in [_bucket, _acorn]:
+		if n != null:
+			n.queue_free()
+	_bucket = null
+	_acorn = null
+
+
+func _hand(idx: int) -> Vector3:
+	if _skel == null or idx < 0:
+		return global_position + Vector3(0, HEIGHT * 0.55, 0)
+	return _skel.global_transform * _skel.get_bone_global_pose(idx).origin
+
+
+func _hold_in_hands() -> void:
+	var upright := Basis(Vector3.UP, rotation.y)
+	if _bucket != null:
+		var h := _hand(_hand_r)
+		# the handle top sits in the hand, the bucket hangs under it with a little swing
+		_bucket.global_transform = Transform3D(upright * Basis(Vector3.FORWARD, sin(age * 9.0) * 0.12), h - Vector3(0, _bucket_h + 0.05, 0))
+	if _acorn != null:
+		var h := _hand(_hand_l)
+		_acorn.global_transform = Transform3D(upright, h - Vector3(0, 0.13, 0))
 
 
 func has_loot() -> bool:
@@ -164,5 +204,4 @@ func step(delta: float) -> void:
 	if _anim == null and _model != null:
 		_hop += delta * 14.0 * (1.0 if v.length() > 0.1 else 0.0)
 		_model.position.y = absf(sin(_hop)) * 0.08
-	if _carry != null:
-		_carry.rotation.z = sin(age * 9.0) * 0.12
+	_hold_in_hands()
