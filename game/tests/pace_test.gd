@@ -4,6 +4,7 @@ extends "res://game/tests/economy_test.gd"
 ##   godot --headless --fixed-fps 60 -s res://game/tests/pace_test.gd
 ##   ... -- --shovel-only     the same 8 minutes with the starting shovel and no purchases
 ##   ... -- --dump            at the end, list where the snow is left
+##   ... -- --events          with the blizzard and the avalanche at their times
 ## The game runs at its normal speed: headless with --fixed-fps every frame is 1/60 s of game time,
 ## the machine just computes frames faster than real time.
 
@@ -28,6 +29,9 @@ func _run() -> void:
 		await process_frame
 	await bot.frames(10)
 	_shovel_only = OS.get_cmdline_user_args().has("--shovel-only")
+	if OS.get_cmdline_user_args().has("--events"):
+		main.events.always = true      # the Mouse King's blizzard and avalanche on the bot's clock
+		print("with the Mouse King's events")
 	vol0 = main.snow.total_volume()
 	t0 = bot.game_time()
 	print("snow at the start: %.0f m3 (%.0f units), goal %.0f%%" % [vol0, vol0 * Catalog.UNITS_PER_M3, GOAL * 100.0])
@@ -73,7 +77,9 @@ func _run() -> void:
 		bot.check(won_at < 0.0, "with the shovel only the goal is out of reach by midnight (%.1f%% cleared)" % [cleared() * 100.0])
 	else:
 		# The bot never hesitates in the shop and walks straight; a good person needs ~6-7 min for the same path.
-		bot.check(won_at > 4.5 * 60.0 and won_at < 6.5 * 60.0, "the bot clears %.0f%% in %.2f min, 4.5-6.5 expected" % [GOAL * 100.0, won_at / 60.0])
+		# The events cost the bot up to half a minute more, still a good minute before midnight.
+		var hi := 7.0 if main.events.always else 6.5
+		bot.check(won_at > 4.5 * 60.0 and won_at < hi * 60.0, "the bot clears %.0f%% in %.2f min, 4.5-%.1f expected" % [GOAL * 100.0, won_at / 60.0, hi])
 	print("\nchecks: %d, failures: %d" % [bot.checks, bot.failures.size()])
 	await Audio.shutdown()
 	quit(1 if bot.failures.size() > 0 else 0)

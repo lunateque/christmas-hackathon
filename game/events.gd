@@ -1,0 +1,192 @@
+class_name Events
+extends Node
+## The Mouse King's mischief during the race to midnight. Each event fires once, at its time on the session clock
+## (Finale.time, so it waits while the clock stands still: the first notes, the shop, the click to play):
+##   blizzard   the sky closes in: thick sideways snow, fog, a howling wind, and dug ground fills back fast
+##   avalanche  he shakes the mountain: a wave of snow rolls over the most cleared part of the town and
+##              fills the dug ground back (never above where the snow lay, so it makes no piles)
+## main.gd calls update() every frame. Off online (no shared clock yet) and in the test scripts unless asked for.
+
+const SCHEDULE := [
+	{"id": "blizzard", "at": 150.0},     # about 6.30 pm
+	{"id": "avalanche", "at": 270.0},    # about 8.30 pm
+]
+
+const BLIZZARD_LEN := 40.0          # seconds, ramps included
+const BLIZZARD_RAMP := 5.0
+const BLIZZARD_REFILL := 0.03       # m per minute of extra refill on dug ground at the storm's height (6x the calm)
+const AVALANCHE_SHARE := 0.03       # of the start snow, dropped by the wave
+const AVALANCHE_WARN := 2.2         # seconds of rumble before the wave comes over the edge
+const AVALANCHE_LEN := 3.2          # seconds for the wave to cross its part of the town
+
+var enabled := true
+## Tests: run the schedule on our own timer, without the finale.
+var always := false
+var main: Node
+var t := 0.0                        # seconds of session clock seen
+var storm := 0.0                    # 0..1, how hard the blizzard blows now
+var fired: Array[String] = []
+
+var _blizzard_t := -1.0
+var _aval_t := -1.0
+var _aval_rect := Rect2()
+var _aval_done := 0.0               # how far the wave front has come, 0..1
+var _aval_left := 0.0               # m3 the wave still carries
+var _aval_from_far := true
+
+
+func setup(main_node: Node) -> void:
+	main = main_node
+
+
+func update(delta: float) -> void:
+	if main == null or main.finale.done:
+		_set_storm(move_toward(storm, 0.0, delta / BLIZZARD_RAMP))
+		return
+	var running: bool = always or (main.finale.enabled and main.finale.counting())
+	if enabled and not main.is_online():
+		t = main.finale.time if not always else t + (delta if running else 0.0)
+		for e in SCHEDULE:
+			if t >= e["at"] and not fired.has(e["id"]):
+				start(e["id"])
+	_update_blizzard(delta)
+	_update_avalanche(delta)
+
+
+## Starts an event now (the schedule calls this; tests call it directly).
+func start(id: String) -> void:
+	if not fired.has(id):
+		fired.append(id)
+	match id:
+		"blizzard":
+			_blizzard_t = 0.0
+			Audio.play("notify")
+			main.hud.show_notification("The Mouse King sends a blizzard. The snow falls fast!")
+		"avalanche":
+			_aval_rect = _pick_avalanche_rect()
+			_aval_t = 0.0
+			_aval_done = 0.0
+			_aval_left = AVALANCHE_SHARE * (main.finale.start_volume if main.finale.start_volume > 0.0 else main.snow.start_volume)
+			Audio.play("avalanche")
+			main.shake = maxf(main.shake, 0.5)
+			main.hud.show_notification("The Mouse King shakes the mountain. Avalanche!")
+
+
+func blizzard_active() -> bool:
+	return _blizzard_t >= 0.0
+
+
+func avalanche_active() -> bool:
+	return _aval_t >= 0.0
+
+
+## Where the wave goes (for the map and the tests): empty when no avalanche is running.
+func avalanche_rect() -> Rect2:
+	return _aval_rect if _aval_t >= 0.0 else Rect2()
+
+
+# --- Blizzard ---------------------------------------------------------------------------
+
+func _update_blizzard(delta: float) -> void:
+	if _blizzard_t < 0.0:
+		_set_storm(move_toward(storm, 0.0, delta / BLIZZARD_RAMP))
+		return
+	_blizzard_t += delta
+	var k := 1.0
+	if _blizzard_t < BLIZZARD_RAMP:
+		k = _blizzard_t / BLIZZARD_RAMP
+	elif _blizzard_t > BLIZZARD_LEN - BLIZZARD_RAMP:
+		k = clampf((BLIZZARD_LEN - _blizzard_t) / BLIZZARD_RAMP, 0.0, 1.0)
+	_set_storm(smoothstep(0.0, 1.0, k))
+	if _blizzard_t >= BLIZZARD_LEN:
+		_blizzard_t = -1.0
+		main.hud.show_notification("The blizzard is over.")
+
+
+func _set_storm(k: float) -> void:
+	if is_equal_approx(k, storm) and not (k == 0.0 and storm != 0.0):
+		return
+	storm = k
+	main.snow.storm_refill = BLIZZARD_REFILL * k
+	main.fx.set_storm(k)
+	main.set_storm(k)
+
+
+# --- Avalanche --------------------------------------------------------------------------
+
+## Of the two quarters far from the workshop (the mountain side), the one with the most ground cleared: the
+## Mouse King undoes the player's best work, but never buries the way to the intake hatch.
+func _pick_avalanche_rect() -> Rect2:
+	var s: SnowField = main.snow
+	var a: Rect2 = s.area
+	var best := Rect2()
+	var best_gap := -1.0
+	var far_z := 1 if main.world.marker("IntakeHatch").origin.z < a.get_center().y else 0
+	for qx in 2:
+		for qz in [far_z]:
+			var r := Rect2(a.position + a.size * Vector2(qx, qz) * 0.5, a.size * 0.5)
+			var gap := 0.0
+			for j in range(0, s.n, 2):
+				for i in range(0, s.n, 2):
+					var w := s.sample_world(i, j)
+					if r.has_point(Vector2(w.x, w.z)):
+						var k := j * s.n + i
+						gap += maxf(0.0, s.rest[k] - s.heights[k])
+			if gap > best_gap:
+				best_gap = gap
+				best = r
+	# the wave comes from the town's outer edge of that quarter
+	_aval_from_far = best.get_center().y > a.get_center().y
+	return best
+
+
+func _update_avalanche(delta: float) -> void:
+	if _aval_t < 0.0:
+		return
+	_aval_t += delta
+	if _aval_t < AVALANCHE_WARN:
+		main.shake = maxf(main.shake, 0.25 + 0.25 * _aval_t / AVALANCHE_WARN)
+		return
+	var p := clampf((_aval_t - AVALANCHE_WARN) / AVALANCHE_LEN, 0.0, 1.0)
+	var p_eased := 1.0 - pow(1.0 - p, 1.6)
+	var dp := p_eased - _aval_done
+	if dp > 0.0:
+		_lay_wave(_aval_done, p_eased)
+		_aval_done = p_eased
+	main.shake = maxf(main.shake, 0.6 * (1.0 - p) + 0.15)
+	if p >= 1.0:
+		_aval_t = -1.0
+
+
+## Moves the wave front between two positions (0 = the outer edge, 1 = the inner edge). The wave buries the
+## dug ground under it back to its old depth, a deep tongue from the mountain side, and stops where it runs out
+## of snow: one solid drift to dig again, not a thin dusting over the whole quarter.
+func _lay_wave(p0: float, p1: float) -> void:
+	if _aval_left <= 0.0:
+		return
+	var s: SnowField = main.snow
+	var r := _aval_rect
+	var z_out := r.end.y if _aval_from_far else r.position.y
+	var z_in := r.position.y if _aval_from_far else r.end.y
+	var steps := maxi(1, ceili(absf(z_in - z_out) * (p1 - p0) / 0.6))
+	var pts := []
+	for k in steps:
+		var z := lerpf(z_out, z_in, lerpf(p0, p1, (k + 0.5) / steps))
+		var x := r.position.x + 0.8
+		while x < r.end.x:
+			pts.append(Vector3(x, 0.0, z))
+			x += 1.6
+	if pts.is_empty():
+		return
+	var any := false
+	for q in pts:
+		if _aval_left <= 0.0:
+			break
+		var put := s.fill(q, 1.7, minf(_aval_left, 12.0))
+		_aval_left -= put
+		any = any or put > 0.0
+	# the spray at the front, a few bursts at a time
+	for i in 3:
+		var q: Vector3 = pts[randi() % pts.size()]
+		q.y = s.depth_at(q.x, q.z) + 0.3
+		main.fx.burst(q, Vector3(0, 1.0, -1.0 if _aval_from_far else 1.0), 22)

@@ -76,6 +76,13 @@ var tutorial: Tutorial
 var machine_tips: MachineTips
 var tips_enabled := false      # the machine notes run in a real game, not in the tests
 var finale: Finale
+var events: Events
+const STORM_FOG := Color(0.42, 0.42, 0.55)
+const STORM_FOG_DENSITY := 0.97      # depth fog: its opacity at the far end
+const STORM_FOG_END := 26.0
+## Camera shake, 0..1 (the avalanche); fades by itself.
+var shake := 0.0
+var _storm := 0.0
 var clock_blend := 0.0           # 0 = first-person view, 1 = looking at the tower clock
 var clock_looking := false
 var result: ResultScreen
@@ -164,6 +171,10 @@ func _ready() -> void:
 	finale.name = "Finale"
 	add_child(finale)
 	finale.setup(self)
+	events = Events.new()
+	events.name = "Events"
+	add_child(events)
+	events.setup(self)
 	# the test scripts play longer than a session and turn it on themselves; online has no shared timer yet
 	finale.enabled = Intro.wanted() and not Net.online
 	finale.ended.connect(_on_finale_ended)
@@ -242,6 +253,7 @@ func _setup_lighting() -> void:
 	if _env != null:
 		_env_out = {"ambient": _env.ambient_light_color, "energy": _env.ambient_light_energy,
 			"sky": _env.ambient_light_sky_contribution, "fog": _env.fog_light_color, "density": _env.fog_density,
+			"begin": _env.fog_depth_begin, "end": _env.fog_depth_end,
 			"reflect": _env.reflected_light_source}
 	for d in world.town.find_children("*", "DirectionalLight3D", true, false):
 		_moon = d as DirectionalLight3D
@@ -265,13 +277,24 @@ func _apply_warmth(w: float) -> void:
 		_env.ambient_light_color = (_env_out["ambient"] as Color).lerp(INSIDE_AMBIENT, w)
 		_env.ambient_light_energy = lerpf(_env_out["energy"], 0.75, w)
 		_env.ambient_light_sky_contribution = lerpf(_env_out["sky"], 0.0, w)
-		_env.fog_light_color = (_env_out["fog"] as Color).lerp(INSIDE_FOG, w)
-		_env.fog_density = lerpf(_env_out["density"], 0.003, w)
+		# the blizzard closes in outdoors: thick grey-violet fog (game/events.gd)
+		var fog_out := (_env_out["fog"] as Color).lerp(STORM_FOG, _storm)
+		_env.fog_light_color = fog_out.lerp(INSIDE_FOG, w)
+		_env.fog_density = lerpf(lerpf(_env_out["density"], STORM_FOG_DENSITY, _storm), 0.003, w)
+		# depth fog: in the storm it starts close and is thick by STORM_FOG_END metres
+		_env.fog_depth_begin = lerpf(_env_out["begin"], 1.5, _storm * (1.0 - w))
+		_env.fog_depth_end = lerpf(_env_out["end"], STORM_FOG_END, _storm * (1.0 - w))
 		# Indoors nothing mirrors the night sky (it tinted the plank walls purple).
 		_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if w > 0.5 else _env_out["reflect"]
 	if _moon != null:
 		_moon.light_energy = _moon_energy * (1.0 - 0.85 * w)
 	_hands_env.ambient_light_color = HANDS_AMBIENT_OUT.lerp(HANDS_AMBIENT_IN, w)
+
+
+## The blizzard's strength, 0..1 (Events): the fog outdoors follows it.
+func set_storm(k: float) -> void:
+	_storm = k
+	_apply_warmth(smoothstep(0.0, 1.0, _warmth))
 
 
 func _ensure_fog() -> void:
@@ -363,6 +386,7 @@ func _process(delta: float) -> void:
 	tutorial.update(delta)
 	machine_tips.update(delta)
 	finale.update(delta)
+	events.update(delta)
 	_update_clock_look(delta)
 	_update_camera(delta)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length() if mode == Mode.WALK else 0.0
@@ -890,6 +914,11 @@ func _update_camera(delta: float) -> void:
 		t = _cam_from.interpolate_with(target, ease(_cam_blend, -2.0))
 	if clock_blend > 0.0:
 		t = t.interpolate_with(_clock_view, smoothstep(0.0, 1.0, clock_blend))
+	if shake > 0.0:
+		shake = maxf(0.0, shake - delta * 0.8)
+		var a := shake * shake * 0.18
+		t.origin += Vector3(randf_range(-a, a), randf_range(-a, a) * 0.6, randf_range(-a, a))
+		t.basis = t.basis.rotated(t.basis.z.normalized(), randf_range(-a, a) * 0.15)
 	cam.global_transform = t
 	vm_cam.global_transform = t
 	viewmodel.visible = mode == Mode.WALK and clock_blend <= 0.0

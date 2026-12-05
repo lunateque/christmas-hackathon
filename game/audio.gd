@@ -48,6 +48,8 @@ const SOUNDS := {
 	# Finale: the tower bell strikes midnight (twelve times), the town bells ring for a saved Christmas
 	"clock_strike": {"files": ["clock_strike"], "db": -6.0, "pitch": 0.0, "bus": "SFX"},
 	"bells_win": {"files": ["town_bells"], "db": -6.0, "pitch": 0.0, "bus": "SFX"},
+	# The Mouse King's events (game/events.gd)
+	"avalanche": {"files": ["avalanche_rumble"], "db": -3.0, "pitch": 0.0, "bus": "SFX"},
 }
 
 ## Loops: file, top volume, bus; with a range they are 3D and sit on a world node.
@@ -61,6 +63,7 @@ const LOOPS := {
 	"bulldozer": {"file": "dozer_loop", "db": -9.0, "bus": "SFX", "range": 28.0},
 	"sled": {"file": "sled_loop", "db": -13.0, "bus": "SFX", "range": 12.0},
 	"music": {"file": "music_bed", "db": -16.0, "bus": "Music"},
+	"storm": {"file": "storm_loop", "db": -8.0, "bus": "Ambience"},
 }
 
 ## The background music bed ducks to this level while the music box plays somewhere in the workshop,
@@ -165,6 +168,7 @@ func attach(game: Node) -> void:
 	belt.global_position = a.lerp(b, 0.5)
 	_loop("belt", belt)
 	_loop("music", null)
+	_loop("storm", null)
 	_music =AudioStreamPlayer3D.new()
 	_music.stream = _stream(MUSIC_BOX["file"])
 	_music.bus = &"Music"
@@ -277,6 +281,8 @@ func _process(delta: float) -> void:
 	var inside: bool = main.world.is_inside(main.cam.global_position - Vector3.UP * 0.5)
 	var w := 1.0 if inside else 0.0
 	_level(_loops["wind"], LOOPS["wind"]["db"], 1.0 - w, delta, 1.0)
+	var storm: float = main.events.storm if main.get("events") != null else 0.0
+	_level(_loops["storm"], LOOPS["storm"]["db"], storm * (1.0 - w * 0.8), delta, 1.0)
 	_level(_loops["room"], LOOPS["room"]["db"], w, delta, 1.0)
 	# The fire and the clock are inside the workshop: walls don't stop sound in the engine, so mute them outdoors.
 	_level(_loops["fire"], LOOPS["fire"]["db"], w, delta, 1.5)

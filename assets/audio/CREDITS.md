@@ -69,5 +69,7 @@ Freesound sounds were taken from the high-quality preview of the page.
 | File | Source | Author | Extra edit |
 | --- | --- | --- | --- |
 | clock_strike | made in code by `tools/audio/make_clock_strike.py` (additive synthesis of bell partials), released as CC0 | the team | one stroke of the tower bell, mono, 32 kHz, Ogg Vorbis q3; played twelve times at midnight |
+| avalanche_rumble | made in code by `tools/audio/make_event_sounds.sh` (low-passed brown noise with a swell and a fade), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3; the Mouse King's avalanche |
+| storm_loop | made in code by `tools/audio/make_event_sounds.sh` (band-passed pink noise with gust tremolo, cross-faded seam), released as CC0 | the team | mono, 32 kHz, 12 s seamless loop, Ogg Vorbis q3; the blizzard |
 
 The win fanfare (`bells_win` in `game/audio.gd`) reuses `town_bells` above, played louder.
