@@ -29,7 +29,7 @@ const STILL_LIFE := [
 	{"model": "present_green", "at": Vector3(-1.35, 0.0, 1.6), "yaw": 30.0, "scale": 0.38, "clean": true},
 	{"model": "env_snowman", "at": Vector3(-2.3, -0.05, 11.0), "yaw": 160.0, "scale": 1.0},
 	# The hero, sitting in the drift and leaning back, like in the concept. The model faces +X, hence the extra 90.
-	{"model": "nutcracker", "at": Vector3(-0.15, -0.64, 2.95), "yaw": 275.0, "scale": 2.0, "pose": "sit", "clean": true},
+	{"model": "nutcracker", "at": Vector3(-0.15, -0.64, 2.95), "yaw": 290.0, "scale": 2.0, "pose": "sit", "clean": true},
 ]
 ## Soft snowdrifts in the foreground: camera-space centre (y above the snow) and radii (x, height, z).
 const DRIFTS := [
@@ -195,7 +195,7 @@ const SIT_POSE := [
 	["RightUpLeg", Vector3.BACK, 105.0], ["RightUpLeg", Vector3.UP, -18.0], ["RightLeg", Vector3.BACK, -25.0],
 	["LeftUpLeg", Vector3.BACK, 125.0], ["LeftUpLeg", Vector3.UP, 18.0], ["LeftLeg", Vector3.BACK, -95.0],
 	["RightFoot", Vector3.BACK, -10.0], ["LeftFoot", Vector3.BACK, -5.0],
-	["Spine", Vector3.BACK, 22.0], ["Spine2", Vector3.BACK, 8.0], ["Head", Vector3.BACK, -4.0], ["Head", Vector3.UP, 12.0],
+	["Spine", Vector3.BACK, 22.0], ["Spine2", Vector3.BACK, 8.0], ["Head", Vector3.BACK, -4.0], ["Head", Vector3.UP, 8.0],
 	["LeftArm", Vector3.RIGHT, -68.0], ["RightArm", Vector3.RIGHT, 68.0],
 	["LeftForeArm", Vector3.UP, 20.0], ["RightForeArm", Vector3.UP, -20.0],
 ]
