@@ -1248,6 +1248,48 @@ def gear(r=0.8, teeth=12):
     prism(prof2, 0.06, look("metal", "6b4a14", hi="c08a26", dirt_col="241c2b"), axis="y", bevel=0.0)
 
 
+def _ccw(profile):
+    """prism() wants the profile counter-clockwise."""
+    s = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(profile, profile[1:] + profile[:1]))
+    return profile if s > 0 else profile[::-1]
+
+
+@build("clock_face", 256)
+def clock_face():
+    """Clock dial for the town tower, radius 1.04, front -Y, centre at the origin. Three nodes: Dial (still),
+    Hour and Minute (hands, origin on the axle, pointing up at 12; Godot turns them about the dial normal).
+    The cream face glows a little, like a lit clock at night (GLOW below)."""
+    up = (math.pi / 2, 0, 0)   # lathe/cylinder axis Z -> -Y (towards the viewer)
+    rcyl(1.04, 0.06, (0, 0.04, 0), look("paint", PLUM, "241c2b", wear=0.3), up, seg=24, group="Dial")
+    rcyl(0.92, 0.05, (0, 0, 0), look("glow", "edcfb0", CREAM), up, seg=24, bevel=0.0, group="Dial")
+    lathe([(0.9, -0.01), (1.0, -0.01), (1.03, 0.04), (1.0, 0.075), (0.9, 0.06), (0.9, -0.01)],
+          BRASS(edge_r=0.01), rot=up, seg=24, cap_top=False, cap_bottom=False, group="Dial")
+    ink = look("paint", "3b2418", "17131c", wear=0.2, edge_r=0.004)
+    red = look("paint", CRIMSON, "6e1620", wear=0.3, edge_r=0.004)
+    for k in range(12):
+        a = k * math.pi / 6
+        big = k % 3 == 0
+        r = 0.74 if big else 0.77
+        rbox((0.1 if big else 0.055, 0.025, 0.24 if big else 0.15), (math.sin(a) * r, -0.035, math.cos(a) * r),
+             red if big else ink, rot=(0, a, 0), bevel=0.006, chip=0.0, group="Dial")
+    for k in range(60):   # minute dots between the hour marks
+        if k % 5:
+            a = k * math.pi / 30
+            rbox((0.025, 0.02, 0.025), (math.sin(a) * 0.84, -0.033, math.cos(a) * 0.84), ink, bevel=0.0, chip=0.0,
+                 group="Dial")
+    hand = look("metal", "241c2b", hi="6b5a70", dirt_col="17131c", edge_r=0.006)
+    hour = [(-0.05, -0.14), (0.05, -0.14), (0.045, 0.3), (0.11, 0.37), (0.0, 0.52), (-0.11, 0.37), (-0.045, 0.3)]
+    prism(_ccw(hour), 0.03, hand, loc=(0, -0.065, 0), axis="y", bevel=0.006, group="Hour")
+    minute = [(-0.035, -0.18), (0.035, -0.18), (0.03, 0.64), (0.075, 0.69), (0.0, 0.82), (-0.075, 0.69), (-0.03, 0.64)]
+    prism(_ccw(minute), 0.03, hand, loc=(0, -0.1, 0), axis="y", bevel=0.006, group="Minute")
+    rcyl(0.075, 0.05, (0, -0.13, 0), BRASS(edge_r=0.008), up, seg=8, group="Minute")
+    for g in ("Dial", "Hour", "Minute"):
+        pivot(g, (0, 0, 0))
+
+
+GLOW = {"clock_face": 0.8}
+
+
 @build("workbench", 512)
 def workbench():
     w = WOOD("a87444")
@@ -2193,5 +2235,5 @@ if __name__ == "__main__":
         fn, size = BUILDERS[n]
         craft.reset(seed=sum(map(ord, n)))
         fn()
-        craft.bake_model(n, size, scale=1 if size >= 1024 else 2, post=POST.get(n))
+        craft.bake_model(n, size, scale=1 if size >= 1024 else 2, post=POST.get(n), glow_strength=GLOW.get(n, 3.0))
         print("SIZE", n, size)

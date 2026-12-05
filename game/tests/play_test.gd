@@ -242,7 +242,7 @@ func _earn_until_scraper() -> void:
 	print("  first purchase affordable after %.2f min, %d trips" % [minutes, trips])
 	bot.check(progress().acorns >= price, "earned %d acorns for the scraper" % price)
 	# The bot never hesitates; a person looks around and walks less straight, roughly 1.5-2x slower.
-	bot.check(minutes > 0.9 and minutes < 2.5, "first purchase in %.2f min for the bot, ~2-3 min for a person" % minutes)
+	bot.check(minutes > 0.3 and minutes < 1.2, "first purchase in %.2f min for the bot, ~1 min for a person" % minutes)
 
 
 func _shop_esc_while_opening() -> void:

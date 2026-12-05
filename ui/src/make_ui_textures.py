@@ -697,6 +697,36 @@ def seal():
     px.save("seal")
 
 
+def clock():
+    # HUD clock dial, 23x23 art: bevelled brass ring like the marker, cream face, hour ticks (hands drawn in hud.gd)
+    import math
+    S = 23
+    px = Pix(S, S)
+    c = (S - 1) / 2.0
+    for y in range(S):
+        for x in range(S):
+            d = math.hypot(x - c, y - c)
+            if d > c + 0.5:
+                continue
+            if d > c - 0.5:
+                col = INK
+            elif d > c - 1.5:
+                col = B4 if y < c - 3 else (B3 if y < c + 3 else B1)
+            elif d > c - 2.5:
+                col = B2 if y < c else B0
+            elif d > c - 3.3:
+                col = INK
+            else:
+                col = CR if (x + y) % 7 else CR1
+            px.p(x, y, col)
+    for k in range(12):
+        a = k * math.pi / 6
+        r = c - 4.6
+        x, y = round(c + math.sin(a) * r), round(c - math.cos(a) * r)
+        px.p(x, y, R3 if k % 3 == 0 else W1)
+    px.save("clock")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     note()
@@ -724,4 +754,5 @@ if __name__ == "__main__":
     acorn_fix()
     marker_ring()
     slot()
+    clock()
     print("ok")

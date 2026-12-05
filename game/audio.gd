@@ -45,6 +45,9 @@ const SOUNDS := {
 	"notify": {"files": ["ui_notify"], "db": -18.0, "pitch": 0.0, "bus": "UI"},
 	# Ambience
 	"town_bells": {"files": ["town_bells"], "db": -24.0, "pitch": 0.0, "bus": "Ambience"},
+	# Finale: the tower bell strikes midnight (twelve times), the town bells ring for a saved Christmas
+	"clock_strike": {"files": ["clock_strike"], "db": -6.0, "pitch": 0.0, "bus": "SFX"},
+	"bells_win": {"files": ["town_bells"], "db": -6.0, "pitch": 0.0, "bus": "SFX"},
 }
 
 ## Loops: file, top volume, bus; with a range they are 3D and sit on a world node.

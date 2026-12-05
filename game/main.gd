@@ -14,6 +14,9 @@ const SLED_RANGE := 9.0
 const DROP_UNITS := 2.0
 const DROP_INTERVAL := 0.18
 const CAMERA_BLEND := 0.45
+const CLOCK_BLEND := 0.8           # seconds for the camera to fly to the tower clock (T) and back
+const CLOCK_VIEW_DIST := 15.0      # metres in front of the dial
+const RESULT_DELAY := 2.8          # seconds of looking at the clock before the result screen
 const HUD_SCENE := "res://ui/hud.tscn"
 const SHOP_SCENE := "res://ui/shop.tscn"
 
@@ -30,6 +33,7 @@ var machines := {}
 var driving: Machine
 var hud: CanvasLayer
 var shop: CanvasLayer
+var snow_map: SnowMap
 var audio: Audio
 var cam: Camera3D
 var vm_cam: Camera3D
@@ -69,6 +73,12 @@ var _hopper_full_told := false
 var _marker_shown := false
 var _click_consumed := false   # the click that re-captured the mouse must not dig or drop
 var tutorial: Tutorial
+var finale: Finale
+var clock_blend := 0.0           # 0 = first-person view, 1 = looking at the tower clock
+var clock_looking := false
+var result: ResultScreen
+var _clock_view := Transform3D.IDENTITY
+var _clock_forced := false       # the session ended: the camera goes to the clock on its own
 var remotes: RemotePlayers       # the other players (online only)
 var _state_t := 0.0
 const MENU_SCENE := "res://scenes/menu.tscn"
@@ -135,16 +145,25 @@ func _ready() -> void:
 	shop.purchase_requested.connect(_on_purchase_requested)
 	shop.equip_requested.connect(_on_equip_requested)
 	shop.closed.connect(_on_shop_closed)
+	snow_map = SnowMap.new()
+	snow_map.name = "SnowMap"
+	add_child(snow_map)
+	snow_map.setup(self)
 	progress.acorns_changed.connect(hud.set_currency)
-	if Intro.wanted():   # a real run (the headless tests always start from nothing)
-		_restore_progress()
-		progress.acorns_changed.connect(func(_a): progress.save())
+	# Every session starts from nothing: no acorns, only the shovel (the old save is not loaded any more).
 	hud.set_currency(progress.acorns)
 	tutorial = Tutorial.new(self)
-	# first steps for a new player: not in tests, not for someone who already has progress
-	var returning := progress.acorns > 0 or progress.owned.size() > 1
-	if Intro.wanted() and not Tutorial.seen() and not returning:
+	# first steps for a new player: not in tests
+	if Intro.wanted() and not Tutorial.seen():
 		tutorial.start()
+	finale = Finale.new()
+	finale.name = "Finale"
+	add_child(finale)
+	finale.setup(self)
+	# the test scripts play longer than a session and turn it on themselves; online has no shared timer yet
+	finale.enabled = Intro.wanted() and not Net.online
+	finale.ended.connect(_on_finale_ended)
+	_clock_view = _make_clock_view()
 	audio = Audio.new()
 	audio.name = "Audio"
 	add_child(audio)
@@ -155,7 +174,9 @@ func _ready() -> void:
 	if Net.online:
 		_join_online()
 	ready_done = true
-	if Intro.wanted() and not Net.online:
+	var replay := Finale.replay
+	Finale.replay = false
+	if Intro.wanted() and not Net.online and not replay:
 		_start_intro()
 	else:
 		# A browser locks the pointer only on a click, so the web build starts with a free mouse and asks for one.
@@ -292,7 +313,7 @@ func _sync_web_mouse(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not ready_done:
 		return
-	if event is InputEventMouseMotion and mouse_captured:
+	if event is InputEventMouseMotion and mouse_captured and not clock_looking and clock_blend <= 0.0:
 		var rel := (event as InputEventMouseMotion).screen_relative
 		if mode == Mode.WALK:
 			player.look(rel)
@@ -303,6 +324,9 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not ready_done or mode == Mode.SHOP:
+		return
+	if _map_input(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") and _esc_block <= 0.0:
 		if mouse_captured:
@@ -321,15 +345,20 @@ func _process(delta: float) -> void:
 		return
 	_esc_block = maxf(0.0, _esc_block - delta)
 	_sync_web_mouse(delta)
+	if finale.done and snow_map.is_open():
+		snow_map.close()       # midnight or the win takes over the screen
 	if vm_view.size != world_view.size:
 		vm_view.size = world_view.size
 		vm_rect.size = Vector2(world_view.size)
-	match mode:
-		Mode.WALK:
-			_walk(delta)
-		Mode.DRIVE:
-			_drive()
+	if not finale.done:     # after midnight (or the win) the town only waits for the result screen
+		match mode:
+			Mode.WALK:
+				_walk(delta)
+			Mode.DRIVE:
+				_drive()
 	tutorial.update(delta)
+	finale.update(delta)
+	_update_clock_look(delta)
 	_update_camera(delta)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length() if mode == Mode.WALK else 0.0
 	viewmodel.update_pose(delta, player.bob_phase, speed)
@@ -349,9 +378,30 @@ func _process(delta: float) -> void:
 		_send_state(delta)
 
 
+# --- Map: M shows the town from above with the snow still left (ui/snow_map.gd) ---------
+
+## M opens and closes the map, Esc closes it too (the mouse stays captured; a browser drops its lock on Esc by itself,
+## _sync_web_mouse follows that). Time keeps running; the player stands still. Returns true if it took the event.
+func _map_input(event: InputEvent) -> bool:
+	if snow_map.is_open() and (event.is_action_pressed("map") or event.is_action_pressed("ui_cancel")):
+		snow_map.close()
+		player.controls_enabled = mode == Mode.WALK
+		_esc_block = 0.3
+		return true
+	if event.is_action_pressed("map") and mode == Mode.WALK:
+		snow_map.open()
+		player.controls_enabled = false
+		return true
+	return false
+
+
 # --- Walking: dig, drop, carry, interact -------------------------------------------------
 
 func _walk(delta: float) -> void:
+	if snow_map.is_open() or clock_looking or clock_blend > 0.0:
+		aim = {"hit": false}
+		actions = []
+		return
 	aim = _aim()
 	actions = _walk_actions()
 	var item := progress.equipped
@@ -571,8 +621,6 @@ func _on_purchase_requested(id: String) -> void:
 		Audio.play("buy")
 		_apply_purchase(id)
 		tutorial.on_purchase()
-		if Intro.wanted():
-			progress.save()
 	if shop.is_open():
 		shop.refresh(progress.acorns, progress.owned, progress.equipped)
 
@@ -582,8 +630,6 @@ func _on_equip_requested(id: String) -> void:
 		hud.show_notification("The %s waits by the workshop." % Catalog.item(id)["name"])
 	if progress.equip(id):
 		Audio.play("equip")
-		if Intro.wanted():
-			progress.save()
 	if shop.is_open():
 		shop.refresh(progress.acorns, progress.owned, progress.equipped)
 
@@ -604,6 +650,7 @@ func _apply_purchase(id: String) -> void:
 
 
 ## Puts back what a save says the player owns: the sled, the machines at their parking spots, the bucket rate.
+## Not called any more (every session starts from nothing); kept for an endless mode and menu_test.
 func _restore_progress() -> void:
 	if not progress.load_saved():
 		return
@@ -818,9 +865,11 @@ func _update_camera(delta: float) -> void:
 	if _cam_blend < 1.0:
 		_cam_blend = minf(1.0, _cam_blend + delta / CAMERA_BLEND)
 		t = _cam_from.interpolate_with(target, ease(_cam_blend, -2.0))
+	if clock_blend > 0.0:
+		t = t.interpolate_with(_clock_view, smoothstep(0.0, 1.0, clock_blend))
 	cam.global_transform = t
 	vm_cam.global_transform = t
-	viewmodel.visible = mode == Mode.WALK
+	viewmodel.visible = mode == Mode.WALK and clock_blend <= 0.0
 
 
 func _update_hud(inside: bool) -> void:
@@ -848,25 +897,35 @@ func _update_hud(inside: bool) -> void:
 		hud.set_objective(objective[0], objective[1], objective[2])
 
 	var prompts := []
-	if not mouse_captured and mode != Mode.SHOP:
+	if finale.done:
+		pass
+	elif not mouse_captured and mode != Mode.SHOP:
 		prompts.append({"keys": ["LMB"], "text": "Click to play"})
 		prompts.append({"keys": ["ESC"], "text": "Main menu"})
 	for a in actions:
 		prompts.append({"keys": a["keys"], "text": a["text"]})
+	var clock_known := not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
+	if can_look_at_clock() and not finale.done and clock_known and not snow_map.is_open():
+		prompts.append({"keys": ["T"], "text": "Clock"})
+	if mode == Mode.WALK and mouse_captured and not snow_map.is_open() and not finale.done and clock_blend <= 0.0:
+		prompts.append({"keys": ["M"], "text": "Map"})
 	if prompts != _last_prompts:
 		_last_prompts = prompts
 		hud.set_prompts(prompts)
 
+	hud.set_clock(finale.enabled and clock_known, finale.hours(), finale.goal_progress())
 	var highlight: bool = aim.get("snow", false) or actions.any(func(a): return "E" in a["keys"])
-	hud.set_crosshair(mode == Mode.WALK, mode == Mode.WALK and highlight)
+	hud.set_crosshair(mode == Mode.WALK and clock_blend <= 0.0 and not snow_map.is_open(), mode == Mode.WALK and highlight)
 
 	var marker_at = null
 	var icon := Catalog.icon_path("bucket_1")
-	var tut_at = tutorial.marker() if mode == Mode.WALK else null
+	var tut_at = tutorial.marker() if mode == Mode.WALK and clock_blend <= 0.0 else null
 	if tut_at != null:
 		marker_at = tut_at
 		if tutorial.step == Tutorial.Step.BUY:
 			icon = Catalog.icon_path("acorn")
+	elif clock_blend > 0.0:
+		pass
 	elif mode == Mode.WALK and carried_load() > 0.0 and inside:
 		marker_at = world.marker("ConveyorStart").origin + Vector3.UP * 0.6
 	elif mode == Mode.WALK and not can_collect():
@@ -874,6 +933,8 @@ func _update_hud(inside: bool) -> void:
 	elif mode == Mode.DRIVE and driving.is_full():
 		marker_at = world.marker("IntakeHatch").origin + Vector3.UP * 1.5
 		icon = Catalog.icon_path(driving.id)
+	if snow_map.is_open():
+		marker_at = null
 	if marker_at != null and not cam.is_position_behind(marker_at):
 		var scale := screen.size / Vector2(world_view.size)
 		hud.set_world_marker(true, screen.global_position + cam.unproject_position(marker_at) * scale, icon)
@@ -881,3 +942,77 @@ func _update_hud(inside: bool) -> void:
 	elif _marker_shown:
 		hud.set_world_marker(false)
 		_marker_shown = false
+
+
+# --- The tower clock and the end of the session ----------------------------------------
+
+## Share of the snow that lay in the SnowArea at the start of the session which is gone now, 0..1. It can fall
+## again: dug ground fills back up. Measured twice a second (Finale.measure); the goal is Catalog.CLEAR_GOAL of it.
+## The HUD shows cleared_fraction() / CLEAR_GOAL as "82%".
+func cleared_fraction() -> float:
+	return finale.cleared if finale != null else 0.0
+
+
+## T works on foot, offline (online the clock does not run yet).
+func can_look_at_clock() -> bool:
+	return mode == Mode.WALK and not Net.online and _clock_view != Transform3D.IDENTITY
+
+
+## A spot in front of the town-facing dial, a little below its centre, looking up at it.
+func _make_clock_view() -> Transform3D:
+	var f := finale.town_face()
+	if f.is_empty():
+		return Transform3D.IDENTITY
+	var n: Vector3 = f["normal"]
+	var p: Vector3 = f["pos"]
+	var eye := p + Vector3(n.x, 0.0, n.z).normalized() * CLOCK_VIEW_DIST + Vector3.DOWN * 3.0
+	return Transform3D(Basis.looking_at(p - eye, Vector3.UP), eye)
+
+
+func _update_clock_look(delta: float) -> void:
+	var want := _clock_forced or (can_look_at_clock() and Input.is_action_pressed("look_clock") and not finale.done and not snow_map.is_open())
+	if want != clock_looking:
+		clock_looking = want
+		if mode == Mode.WALK:
+			player.controls_enabled = not want and not finale.done
+		if want:
+			player.velocity.x = 0.0
+			player.velocity.z = 0.0
+	clock_blend = move_toward(clock_blend, 1.0 if clock_looking else 0.0, delta / CLOCK_BLEND)
+	if clock_blend >= 0.95:
+		tutorial.on_clock_looked()
+
+
+func _on_finale_ended(won: bool) -> void:
+	player.controls_enabled = false
+	if driving != null:
+		driving.driven = false
+	_clock_forced = _clock_view != Transform3D.IDENTITY
+	hud.show_notification("Christmas is saved!" if won else "Midnight. The clock strikes twelve.")
+	await get_tree().create_timer(RESULT_DELAY).timeout
+	if not is_inside_tree():
+		return
+	finale.measure()
+	result = ResultScreen.new()
+	result.name = "Result"
+	result.setup(won, {"hours": finale.end_hours, "melted": finale.melted, "earned": finale.earned,
+		"cleared": finale.cleared})
+	result.play_again.connect(_play_again)
+	result.main_menu.connect(_to_menu)
+	add_child(result)
+	_capture_mouse(false)
+	get_tree().paused = true
+
+
+## A new session from nothing: the game scene again, without the story.
+func _play_again() -> void:
+	Finale.replay = true
+	get_tree().paused = false
+	if get_tree().current_scene == self:
+		get_tree().reload_current_scene.call_deferred()
+		return
+	# test scripts add the game under the root themselves: swap this node for a fresh one
+	var parent := get_parent()
+	var fresh := (load(scene_file_path if scene_file_path != "" else "res://scenes/main.tscn") as PackedScene).instantiate()
+	queue_free()
+	parent.add_child.call_deferred(fresh)
