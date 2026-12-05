@@ -43,7 +43,9 @@ func _init() -> void:
 func show_step(index: int, total: int, title: String, keys: Array, hint: String, value := 0.0, max_value := 0.0) -> void:
 	var has_bar := max_value > 0.0
 	_bar_target = clampf(value / max_value, 0.0, 1.0) if has_bar else 0.0
-	_bar_row.visible = has_bar
+	if _bar_row.visible != has_bar:
+		_bar_row.visible = has_bar
+		_fit.call_deferred()
 	_value.text = "%s / %s" % [UiStyle.fmt_num(value), UiStyle.fmt_num(max_value)] if has_bar else ""
 	var key := "%d|%s|%s|%s" % [index, title, var_to_str(keys), hint]
 	if key == _key:
@@ -60,6 +62,7 @@ func show_step(index: int, total: int, title: String, keys: Array, hint: String,
 		_hint_keys.add_child(UiStyle.key_group(keys, 30))
 	_hint_keys.visible = not keys.is_empty()
 	_pips.queue_redraw()
+	_fit.call_deferred()
 	if new_card:
 		_bar_shown = _bar_target
 		_strike_t = 0.0
@@ -211,6 +214,12 @@ func _build() -> void:
 	_seal.visible = false
 	add_child(_seal)
 	_place_decor()
+
+
+## A container keeps its old height when rows hide: shrink the note to its content (same bottom margin always).
+func _fit() -> void:
+	_card.reset_size()
+	_card.size.x = WIDTH
 
 
 func _place_decor() -> void:
