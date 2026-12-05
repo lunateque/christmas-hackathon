@@ -85,7 +85,7 @@ func _avalanche() -> void:
 	ev().start("avalanche")
 	bot.check(ev().avalanche_active(), "the avalanche starts")
 	var r := ev().avalanche_rect()
-	bot.check(r.is_equal_approx(q), "it falls on the most cleared quarter (%s, cleared %s)" % [r, q])
+	bot.check(q.grow(0.01).encloses(r) and is_equal_approx(r.size.x, Events.AVALANCHE_WIDTH), "a tongue of snow in the most cleared quarter (%s, cleared %s)" % [r, q])
 	await bot.seconds(Events.AVALANCHE_WARN + 0.3)
 	bot.check(main.shake > 0.2, "the ground shakes (%.2f)" % main.shake)
 	bot.check(Audio.counts.get("avalanche", 0) > 0, "the mountain rumbles")

@@ -3,7 +3,7 @@ extends Node3D
 ## Falling snow around the camera and snow chunks thrown by shovels and blades.
 
 const FLAKE_AREA := Vector3(36.0, 14.0, 36.0)
-const BURST_POOL := 6
+const BURST_POOL := 14
 
 var _flakes: CPUParticles3D
 var _storm: CPUParticles3D           # the blizzard: thick snow driven sideways (game/events.gd)

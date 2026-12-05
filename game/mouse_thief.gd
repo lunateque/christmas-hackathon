@@ -8,9 +8,10 @@ extends CharacterBody3D
 const MODEL := "res://assets/models/mouse_thief.glb"
 const HEIGHT := 0.95                 # metres, about half the nutcracker
 const CHASE_SPEED := 3.6             # the player walks 4.8: you can always catch one
-const FLEE_SPEED := 4.0
-const GRAB_RANGE := 0.9
+const FLEE_SPEED := 3.0             # slowed by the bucket and the acorns: a chase you win
+const GRAB_RANGE := 1.4
 const GRAVITY := 15.0
+const FEET_X := 0.15                 # model units: the middle of the feet along the model's +X
 
 enum State { CHASE, FLEE, WAIT, GONE }
 
@@ -20,6 +21,7 @@ var home := Vector3.ZERO             # the edge of the town it came from and run
 var loot_acorns := 0
 var loot_snow := 0.0
 var age := 0.0
+var stuck := 0.0                     # seconds it has barely moved while running somewhere
 
 var _model: Node3D
 var _anim: AnimationPlayer
@@ -51,7 +53,10 @@ func _load_model() -> Node3D:
 		var s := HEIGHT / maxf(aabb.size.y, 0.01)
 		m.scale = Vector3.ONE * s
 		m.position.y = -aabb.position.y * s
-		m.rotation.y = PI          # the model faces +Z (glTF), the thief runs along -Z
+		# Tripo's mouse faces +X (its tail points to -X, the arms of the T pose lie along Z) and stands
+		# 0.15 m (model units) forward of its origin: turn it to face -Z and put its feet on the origin
+		m.rotation.y = PI * 0.5
+		m.position.z += FEET_X * s
 		return m
 	# a stand-in until the model is there: a grey block with a crimson cap
 	var root := Node3D.new()
@@ -147,9 +152,14 @@ func step(delta: float) -> void:
 	velocity.z = v.z
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
+	if global_position.y < -1.5:      # slipped through a gap in the floor: back on top
+		global_position.y = 0.6
+		velocity.y = 0.0
 	# jumps over what it bumps into, like a toy on a spring
 	if is_on_floor() and is_on_wall() and v.length() > 0.1:
 		velocity.y = 4.2
+	var moved := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	stuck = stuck + delta if v.length() > 0.1 and moved < 0.4 else 0.0
 	_play("run" if v.length() > 0.1 else "idle")
 	if _anim == null and _model != null:
 		_hop += delta * 14.0 * (1.0 if v.length() > 0.1 else 0.0)
