@@ -78,6 +78,9 @@ var tips_enabled := false      # the machine notes run in a real game, not in th
 var finale: Finale
 var events: Events
 var fireworks: Fireworks         # the firework pranks (G)
+var npcs: Npcs                   # the townsfolk (E to talk)
+var board: RecordBoard           # the records board on the workshop facade (E to read it)
+var board_looking := false       # the camera is at the board (E, Esc or a step leaves)
 const STORM_FOG := Color(0.42, 0.42, 0.55)
 const STORM_FOG_DENSITY := 0.97      # depth fog: its opacity at the far end
 const STORM_FOG_END := 26.0
@@ -180,6 +183,11 @@ func _ready() -> void:
 	fireworks.name = "Fireworks"
 	world.add_child(fireworks)
 	fireworks.setup(self)
+	npcs = Npcs.new()
+	npcs.name = "Npcs"
+	world.add_child(npcs)
+	npcs.setup(self)
+	_place_board()
 	if DisplayServer.get_name() != "headless":
 		var warm := Warmup.new()
 		warm.name = "Warmup"
@@ -369,6 +377,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _map_input(event):
 		get_viewport().set_input_as_handled()
 		return
+	if board_looking and (event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("move_forward")
+			or event.is_action_pressed("move_back") or event.is_action_pressed("move_left") or event.is_action_pressed("move_right")):
+		board_looking = false
+		_esc_block = 0.3
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel") and _esc_block <= 0.0:
 		if mouse_captured:
 			_capture_mouse(false)
@@ -402,6 +416,7 @@ func _process(delta: float) -> void:
 	finale.update(delta)
 	events.update(delta)
 	fireworks.update(delta)
+	npcs.update(delta)
 	_update_clock_look(delta)
 	_update_camera(delta)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length() if mode == Mode.WALK else 0.0
@@ -523,6 +538,8 @@ func _walk_actions() -> Array:
 	var out := []
 	if carried_load() > 0.0 and _near("ConveyorStart", BELT_RANGE):
 		out.append({"keys": ["E"], "text": "Place bucket", "do": _place_bucket})
+	if board != null and _board_near():
+		out.append({"keys": ["E"], "text": "Read the records", "do": _look_at_board})
 	if _near("ShopCounter", COUNTER_RANGE):
 		out.append({"keys": ["E"], "text": "Talk", "do": open_shop})
 	var nearest := _nearest_machine()
@@ -530,6 +547,9 @@ func _walk_actions() -> Array:
 		out.append({"keys": ["E"], "text": "Get in", "do": _enter_machine.bind(nearest)})
 	if sled != null and progress.sled > 0.0 and _sled_near() and _near("IntakeHatch", HATCH_RANGE):
 		out.append({"keys": ["E"], "text": "Unload sled", "do": _unload_sled})
+	var npc := npcs.nearest(player.global_position, -cam.global_basis.z) if npcs != null else {}
+	if not npc.is_empty():
+		out.append({"keys": ["E"], "text": "Talk to " + str(npc["name"]), "do": npcs.talk.bind(npc)})
 	# Only the first E action is offered; the rest would be confusing.
 	var e_seen := false
 	var filtered := []
@@ -943,7 +963,7 @@ func _update_camera(delta: float) -> void:
 		_cam_blend = minf(1.0, _cam_blend + delta / CAMERA_BLEND)
 		t = _cam_from.interpolate_with(target, ease(_cam_blend, -2.0))
 	if clock_blend > 0.0:
-		t = t.interpolate_with(_clock_view, smoothstep(0.0, 1.0, clock_blend))
+		t = t.interpolate_with(_look_view(), smoothstep(0.0, 1.0, clock_blend))
 	if shake > 0.0:
 		shake = maxf(0.0, shake - delta * 0.8)
 		var a := shake * shake * 0.18
@@ -989,7 +1009,7 @@ func _update_hud(inside: bool) -> void:
 	for a in ([] if finale.done else actions):     # nothing to do once the session ended
 		prompts.append({"keys": a["keys"], "text": a["text"]})
 	var clock_known := not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
-	if can_look_at_clock() and not finale.done and clock_known and not snow_map.is_open():
+	if can_look_at_clock() and not finale.done and clock_known and not snow_map.is_open() and not board_looking:
 		prompts.append({"keys": ["T"], "text": "Clock"})
 	if mode == Mode.WALK and mouse_captured and not snow_map.is_open() and not finale.done and clock_blend <= 0.0:
 		prompts.append({"keys": ["M"], "text": "Map"})
@@ -1051,6 +1071,42 @@ func can_look_at_clock() -> bool:
 	return mode == Mode.WALK and not Net.online and _clock_view != Transform3D.IDENTITY
 
 
+## Where the camera flies while clock_blend rises: the records board when reading it, the tower clock otherwise.
+func _look_view() -> Transform3D:
+	return board.view() if board_looking and board != null else _clock_view
+
+
+## Hangs the records board on the workshop facade, left of the door past the window: a ray finds the wall.
+func _place_board() -> void:
+	board = RecordBoard.new()
+	board.name = "RecordBoard"
+	world.add_child(board)
+	var door := world.marker("WorkshopDoor").origin
+	var at := door + Vector3(-6.42, 1.62, 0.0)
+	board.global_transform = Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, world.interior_box.end.z + 0.25))
+	Records.fetch()
+	# the wall's colliders are in the physics space after a physics step
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_instance_valid(board):
+		return
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0, 3.0), at + Vector3(0, 0, -6.0), 1)
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		board.global_position.z = hit.position.z + 0.02
+
+
+func _board_near() -> bool:
+	var d := board.global_position - player.global_position
+	if Vector2(d.x, d.z).length() > 2.6:
+		return false
+	return (-cam.global_basis.z).dot((board.global_position - cam.global_position).normalized()) > 0.6
+
+
+func _look_at_board() -> void:
+	board_looking = true
+
+
 ## A spot in front of the town-facing dial, a little below its centre, looking up at it.
 func _make_clock_view() -> Transform3D:
 	var f := finale.town_face()
@@ -1063,7 +1119,9 @@ func _make_clock_view() -> Transform3D:
 
 
 func _update_clock_look(delta: float) -> void:
-	var want := _clock_forced or (can_look_at_clock() and Input.is_action_pressed("look_clock") and not finale.done and not snow_map.is_open())
+	if board_looking and (mode != Mode.WALK or finale.done or snow_map.is_open()):
+		board_looking = false
+	var want := _clock_forced or board_looking or (can_look_at_clock() and Input.is_action_pressed("look_clock") and not finale.done and not snow_map.is_open())
 	if want != clock_looking:
 		clock_looking = want
 		if mode == Mode.WALK:
@@ -1072,7 +1130,7 @@ func _update_clock_look(delta: float) -> void:
 			player.velocity.x = 0.0
 			player.velocity.z = 0.0
 	clock_blend = move_toward(clock_blend, 1.0 if clock_looking else 0.0, delta / CLOCK_BLEND)
-	if clock_blend >= 0.95 and not finale.done:     # the forced fly to the clock at the end is not the tutorial step
+	if clock_blend >= 0.95 and not finale.done and not board_looking:     # the forced fly to the clock at the end is not the tutorial step
 		tutorial.on_clock_looked()
 
 
@@ -1083,14 +1141,25 @@ func _on_finale_ended(won: bool) -> void:
 		driving.driven = false
 	_clock_forced = _clock_view != Transform3D.IDENTITY
 	hud.show_notification("Christmas is saved!" if won else "Midnight. The clock strikes twelve.")
+	var machines_bought := 0
+	for id in progress.owned:
+		if Catalog.is_machine(id):
+			machines_bought += 1
+	var stats := {"hours": finale.end_hours, "melted": finale.melted, "earned": finale.earned,
+		"cleared": finale.goal_progress(), "mice": events.mice_caught, "machines": machines_bought}
+	# a solo session goes on the records board by the workshop door (online has no shared clock yet)
+	if not Net.online:
+		var e := stats.duplicate()
+		e["won"] = won
+		e["name"] = str(GameSettings.get_value("name"))
+		stats["record_id"] = Records.add(e)["id"]
 	await get_tree().create_timer(RESULT_DELAY).timeout
 	if not is_inside_tree():
 		return
 	# the share stays as it was at the verdict, and reads like the HUD: progress toward the goal, 100% = saved
 	result = ResultScreen.new()
 	result.name = "Result"
-	result.setup(won, {"hours": finale.end_hours, "melted": finale.melted, "earned": finale.earned,
-		"cleared": finale.goal_progress()})
+	result.setup(won, stats)
 	result.play_again.connect(_play_again)
 	result.main_menu.connect(_to_menu)
 	add_child(result)
