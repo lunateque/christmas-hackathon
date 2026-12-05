@@ -20,7 +20,7 @@ const MAP_HIDDEN := 1 << 18
 const CLEAR := 0.04
 const THIN := 0.18
 const DEEP := 0.42
-const GOAL := Catalog.CLEAR_GOAL   # the share to clear before midnight (drawn as a tick on the bar)
+const GOAL := Catalog.CLEAR_GOAL   # the share to clear before midnight: the bar and the percent count toward it
 
 # snow colours from tools/palette.hex
 const C_SNOW_DEEP := Color("eef1fb")
@@ -145,9 +145,9 @@ func _process(delta: float) -> void:
 
 func _refresh() -> void:
 	_paint_snow()
-	_fraction = cleared_fraction()
+	_fraction = clampf(cleared_fraction() / GOAL, 0.0, 1.0)     # progress toward the goal, like the HUD: 100% = saved
 	_percent.text = "%d%%" % int(floorf(_fraction * 100.0))
-	UiStyle.set_label_color(_percent, UiStyle.C_BRASS_HI if _fraction >= GOAL else UiStyle.C_TEXT)
+	UiStyle.set_label_color(_percent, UiStyle.C_BRASS_HI if _fraction >= 1.0 else UiStyle.C_TEXT)
 	_bar.queue_redraw()
 
 
@@ -336,7 +336,7 @@ func _build_ui() -> void:
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.draw.connect(_draw_bar)
 	iv.add_child(_bar)
-	var goal := UiStyle.label("Goal %d%% by midnight" % int(GOAL * 100.0), UiStyle.text("medium"), 18, UiStyle.C_DIM)
+	var goal := UiStyle.label("Reach 100% by midnight", UiStyle.text("medium"), 18, UiStyle.C_DIM)
 	iv.add_child(goal)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4
@@ -394,10 +394,6 @@ func _draw_bar() -> void:
 	if fw >= 2.0:
 		_bar.draw_rect(Rect2(2, y + 2, fw, 4), UiStyle.C_BRASS_HI)
 		_bar.draw_rect(Rect2(2, y + 6, fw, 6), UiStyle.C_BRASS)
-	# the goal: a cream tick standing out of the bar
-	var gx := floorf((w - 4) * GOAL / 2.0) * 2.0
-	_bar.draw_rect(Rect2(gx, y - 6, 6, 26), ink)
-	_bar.draw_rect(Rect2(gx + 2, y - 4, 2, 22), UiStyle.C_TEXT)
 
 
 func _draw_marks() -> void:

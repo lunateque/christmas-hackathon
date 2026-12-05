@@ -142,12 +142,14 @@ func _win() -> void:
 	f.enabled = true
 	main.receiver.feed(60.0)
 	await bot.seconds(2.0)
-	f.time = 330.0                    # 9.30 pm
+	# the last moment: the snow goes right before midnight, after the last regular count. The verdict must count again.
+	f.time = Catalog.MIDNIGHT_SECONDS - 0.05
 	var s: SnowField = main.snow
 	for k in s.heights.size():
 		s.heights[k] = 0.0
 	s._tex_dirty = true
 	s._shape_dirty = true
+	f._check = 100.0
 	var end: float = bot.game_time() + 5.0
 	while not f.done and bot.game_time() < end:
 		await bot.frames(1)
@@ -160,7 +162,15 @@ func _win() -> void:
 		return
 	var title: Label = main.result.find_child("Title", true, false) as Label
 	bot.check(title.text == "Christmas is saved", "it says Christmas is saved")
+	bot.check("100%" in str(_texts(main.result)), "the result counts like the HUD: 100%% of the goal")
 	await bot.tap(KEY_RIGHT)
 	bot.check(main.result._sel == 1, "Right picks Main menu")
 	await bot.tap(KEY_LEFT)
 	await bot.shot("finale_win")
+
+
+func _texts(result: Node) -> Array:
+	var out := []
+	for c in result.find_child("Stats", true, false).get_children():
+		out.append((c as Label).text)
+	return out
