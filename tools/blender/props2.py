@@ -870,14 +870,23 @@ def workshop_shell():
                   look("paint", CREAM, "8c5a33", wear=0.5), t=0.05)
     # ---- intake hatch (east wall): riveted iron frame, dark mouth, chute, gauge, lid (HatchLid)
     hx = OX + 0.3
-    for z in (0.5, 2.0):
-        rbox((0.6, 1.8, 0.18), (hx, 2.0, z), iron, chip=0.6)
-    for y in (1.15, 2.85):
-        rbox((0.6, 0.18, 1.5), (hx, y, 1.25), iron, chip=0.6)
-    for y in (1.15, 2.85):
+    # the frame overlaps the wall cut (y 1..3, z 0.35..2.1) on every side: no slit into the room
+    for z in (0.42, 2.03):
+        rbox((0.6, 2.2, 0.26), (hx, 2.0, z), iron, chip=0.6)
+    for y in (1.08, 2.92):
+        rbox((0.6, 0.3, 1.9), (hx, y, 1.22), iron, chip=0.6)
+    for y in (1.08, 2.92):
         for z in (0.6, 1.0, 1.4, 1.8):
             nail((hx + 0.31, y, z), (1, 0, 0), 0.025, gold)
-    rbox((0.1, 1.4, 1.2), (hx + 0.05, 2.0, 1.25), look("flat", "17131c"), bevel=0.0)
+    # open mouth: a dark shaft running through the wall, the furnace glow deep at its back
+    shaft = look("flat", "17131c")
+    sx0, sx1 = OX - WS_T + 0.03, hx + 0.3          # shaft from the inner wall face out to the frame face
+    for y in (1.27, 2.73):
+        rbox((sx1 - sx0, 0.06, 1.28), ((sx0 + sx1) / 2, y, 1.22), shaft, bevel=0.0)
+    for z in (0.57, 1.87):
+        rbox((sx1 - sx0, 1.5, 0.06), ((sx0 + sx1) / 2, 2.0, z), shaft, bevel=0.0)
+    rbox((0.04, 1.44, 1.24), (sx0, 2.0, 1.22), look("flat", "0d0a10"), bevel=0.0)
+    rbox((0.03, 1.3, 0.22), (sx0 + 0.03, 2.0, 0.72), glow, bevel=0.0)
     cm = Matrix.Translation((hx + 0.65, 2.0, 0.6)) @ Matrix.Rotation(math.radians(-20), 4, "Y")
     for o in (rbox((1.0, 1.6, 0.06), (0, 0, 0), STEEL(), chip=0.4),
               rbox((1.0, 0.08, 0.2), (0, -0.82, 0.08), iron), rbox((1.0, 0.08, 0.2), (0, 0.82, 0.08), iron)):
@@ -885,13 +894,13 @@ def workshop_shell():
     for y in (-0.5, 0.0, 0.5):
         o = rbox((0.08, 1.6, 0.03), (0, 0, 0), iron)
         o.data.transform(cm @ Matrix.Translation((0.3 * y * 2, 0, 0.04)))
-    gpos = Vector((hx + 0.32, 3.1, 2.2))
+    gpos = Vector((hx + 0.32, 3.4, 2.2))
     rcyl(0.25, 0.08, gpos, gold, rot=(0, math.pi / 2, 0), seg=10)
     rcyl(0.2, 0.1, gpos, look("paint", CREAM, "c4935e"), rot=(0, math.pi / 2, 0), seg=10, bevel=0.0)
     rbox((0.04, 0.03, 0.18), gpos + Vector((0.06, 0.04, 0.03)), look("flat", "17131c"), rot=(0.7, 0, 0))
     rod(gpos + Vector((0, 0, -0.25)), gpos + Vector((0, 0, -0.75)), 0.04, iron, seg=6)
-    lid_p = Vector((hx + 0.32, 2.0, 2.0))
-    lid_r = (0, math.radians(-60), 0)
+    lid_p = Vector((hx + 0.32, 2.0, 2.17))
+    lid_r = (0, math.radians(-115), 0)          # propped up over the mouth like an awning
     pivot("HatchLid", lid_p, lid_r)
     LM = Matrix.Translation(lid_p) @ Euler(lid_r).to_matrix().to_4x4()
     for i in range(4):
