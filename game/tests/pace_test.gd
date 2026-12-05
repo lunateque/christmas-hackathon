@@ -7,9 +7,8 @@ extends "res://game/tests/economy_test.gd"
 ## The game runs at its normal speed: headless with --fixed-fps every frame is 1/60 s of game time,
 ## the machine just computes frames faster than real time.
 
-## Kept here until the final lands its own Catalog.CLEAR_GOAL and Catalog.MIDNIGHT_SECONDS.
-const GOAL := 0.9                # share of the starting snow to clear
-const MIDNIGHT := 480.0          # seconds of game time until midnight
+const GOAL := Catalog.CLEAR_GOAL          # share of the starting snow to clear
+const MIDNIGHT := Catalog.MIDNIGHT_SECONDS  # seconds of game time until midnight
 const PATH := ["scraper", "bucket_1", "snowplow", "bulldozer"]
 ## Coarse cells the driving bot aims at, metres.
 const CELL_M := 2.5

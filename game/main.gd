@@ -33,6 +33,7 @@ var machines := {}
 var driving: Machine
 var hud: CanvasLayer
 var shop: CanvasLayer
+var snow_map: SnowMap
 var audio: Audio
 var cam: Camera3D
 var vm_cam: Camera3D
@@ -144,6 +145,10 @@ func _ready() -> void:
 	shop.purchase_requested.connect(_on_purchase_requested)
 	shop.equip_requested.connect(_on_equip_requested)
 	shop.closed.connect(_on_shop_closed)
+	snow_map = SnowMap.new()
+	snow_map.name = "SnowMap"
+	add_child(snow_map)
+	snow_map.setup(self)
 	progress.acorns_changed.connect(hud.set_currency)
 	# Every session starts from nothing: no acorns, only the shovel (the old save is not loaded any more).
 	hud.set_currency(progress.acorns)
@@ -320,6 +325,9 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not ready_done or mode == Mode.SHOP:
 		return
+	if _map_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel") and _esc_block <= 0.0:
 		if mouse_captured:
 			_capture_mouse(false)
@@ -337,6 +345,8 @@ func _process(delta: float) -> void:
 		return
 	_esc_block = maxf(0.0, _esc_block - delta)
 	_sync_web_mouse(delta)
+	if finale.done and snow_map.is_open():
+		snow_map.close()       # midnight or the win takes over the screen
 	if vm_view.size != world_view.size:
 		vm_view.size = world_view.size
 		vm_rect.size = Vector2(world_view.size)
@@ -368,10 +378,27 @@ func _process(delta: float) -> void:
 		_send_state(delta)
 
 
+# --- Map: M shows the town from above with the snow still left (ui/snow_map.gd) ---------
+
+## M opens and closes the map, Esc closes it too (the mouse stays captured; a browser drops its lock on Esc by itself,
+## _sync_web_mouse follows that). Time keeps running; the player stands still. Returns true if it took the event.
+func _map_input(event: InputEvent) -> bool:
+	if snow_map.is_open() and (event.is_action_pressed("map") or event.is_action_pressed("ui_cancel")):
+		snow_map.close()
+		player.controls_enabled = mode == Mode.WALK
+		_esc_block = 0.3
+		return true
+	if event.is_action_pressed("map") and mode == Mode.WALK:
+		snow_map.open()
+		player.controls_enabled = false
+		return true
+	return false
+
+
 # --- Walking: dig, drop, carry, interact -------------------------------------------------
 
 func _walk(delta: float) -> void:
-	if clock_looking or clock_blend > 0.0:
+	if snow_map.is_open() or clock_looking or clock_blend > 0.0:
 		aim = {"hit": false}
 		actions = []
 		return
@@ -878,15 +905,17 @@ func _update_hud(inside: bool) -> void:
 	for a in actions:
 		prompts.append({"keys": a["keys"], "text": a["text"]})
 	var clock_known := not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
-	if can_look_at_clock() and not finale.done and clock_known:
+	if can_look_at_clock() and not finale.done and clock_known and not snow_map.is_open():
 		prompts.append({"keys": ["T"], "text": "Clock"})
+	if mode == Mode.WALK and mouse_captured and not snow_map.is_open() and not finale.done and clock_blend <= 0.0:
+		prompts.append({"keys": ["M"], "text": "Map"})
 	if prompts != _last_prompts:
 		_last_prompts = prompts
 		hud.set_prompts(prompts)
 
 	hud.set_clock(finale.enabled and clock_known, finale.hours(), finale.goal_progress())
 	var highlight: bool = aim.get("snow", false) or actions.any(func(a): return "E" in a["keys"])
-	hud.set_crosshair(mode == Mode.WALK and clock_blend <= 0.0, mode == Mode.WALK and highlight)
+	hud.set_crosshair(mode == Mode.WALK and clock_blend <= 0.0 and not snow_map.is_open(), mode == Mode.WALK and highlight)
 
 	var marker_at = null
 	var icon := Catalog.icon_path("bucket_1")
@@ -904,6 +933,8 @@ func _update_hud(inside: bool) -> void:
 	elif mode == Mode.DRIVE and driving.is_full():
 		marker_at = world.marker("IntakeHatch").origin + Vector3.UP * 1.5
 		icon = Catalog.icon_path(driving.id)
+	if snow_map.is_open():
+		marker_at = null
 	if marker_at != null and not cam.is_position_behind(marker_at):
 		var scale := screen.size / Vector2(world_view.size)
 		hud.set_world_marker(true, screen.global_position + cam.unproject_position(marker_at) * scale, icon)
@@ -939,7 +970,7 @@ func _make_clock_view() -> Transform3D:
 
 
 func _update_clock_look(delta: float) -> void:
-	var want := _clock_forced or (can_look_at_clock() and Input.is_action_pressed("look_clock") and not finale.done)
+	var want := _clock_forced or (can_look_at_clock() and Input.is_action_pressed("look_clock") and not finale.done and not snow_map.is_open())
 	if want != clock_looking:
 		clock_looking = want
 		if mode == Mode.WALK:
