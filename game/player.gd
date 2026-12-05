@@ -17,6 +17,8 @@ const HEIGHT := 1.7
 var yaw := 0.0
 var pitch := 0.0
 var controls_enabled := true
+## Dazed by a firework (game/fireworks.gd): no walking or jumping, and a knock back slides out slowly.
+var stunned := false
 var bob_phase := 0.0
 var _jump_buffer := 0.0
 var _coyote := 0.0
@@ -65,7 +67,7 @@ func flat_forward() -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
-	if controls_enabled:
+	if controls_enabled and not stunned:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Input.is_action_just_pressed("jump"):
 			_jump_buffer = JUMP_BUFFER
@@ -76,6 +78,8 @@ func _physics_process(delta: float) -> void:
 	_coyote = COYOTE_TIME if on_floor else maxf(0.0, _coyote - delta)
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
 	var accel := ACCEL if on_floor else AIR_ACCEL
+	if stunned:
+		accel = AIR_ACCEL * 0.6
 	var target := wish * SPEED
 	velocity.x = move_toward(velocity.x, target.x, accel * SPEED * delta)
 	velocity.z = move_toward(velocity.z, target.z, accel * SPEED * delta)

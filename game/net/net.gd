@@ -16,6 +16,8 @@ signal snow_op(kind: String, p: Vector3, radius: float, volume: float)
 signal snow_rows(first: int, count: int, data: PackedByteArray)
 signal belt_bucket(owner: int, units: float, look: String)
 signal belt_feed(owner: int, units: float)
+signal firework(owner: int, origin: Vector3, vel: Vector3)
+signal dazed_report(victim: int, thrower: int, blocked: bool)
 
 const SERVER_SCENE := "res://scenes/server.tscn"
 
@@ -170,6 +172,18 @@ func send_state(data: Dictionary) -> void:
 		st.rpc(data)
 
 
+## A firework thrown: every other player flies it too (game/fireworks.gd).
+func send_firework(origin: Vector3, vel: Vector3) -> void:
+	if online and in_game:
+		fw.rpc(origin, vel)
+
+
+## This player was hit by `thrower`'s firework (blocked: the earmuffs took it).
+func send_dazed(thrower: int, blocked: bool) -> void:
+	if online and in_game:
+		dz.rpc(thrower, blocked)
+
+
 # ------------------------------------------------------------------ RPCs: client -> room
 @rpc("any_peer", "reliable")
 func hello(name: String) -> void:
@@ -219,6 +233,18 @@ func feed(units: float) -> void:
 func st(data: Dictionary) -> void:
 	if role == "client":
 		player_state.emit(multiplayer.get_remote_sender_id(), data)
+
+
+@rpc("any_peer", "reliable")
+func fw(origin: Vector3, vel: Vector3) -> void:
+	if role == "client":
+		firework.emit(multiplayer.get_remote_sender_id(), origin, vel)
+
+
+@rpc("any_peer", "reliable")
+func dz(thrower: int, blocked: bool) -> void:
+	if role == "client":
+		dazed_report.emit(multiplayer.get_remote_sender_id(), thrower, blocked)
 
 
 # ------------------------------------------------------------------ RPCs: room -> clients

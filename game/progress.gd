@@ -9,6 +9,8 @@ var owned := {Catalog.START_TOOL: true}
 var equipped := Catalog.START_TOOL
 var bucket := 0.0
 var sled := 0.0
+## Pranks in the pocket: id -> count (fireworks, earmuffs). Not saved.
+var stock := {}
 
 
 ## Which bucket model the player has: "" (the starting one), "_big" or "_huge". Scenes are
@@ -49,6 +51,15 @@ func can_afford(id: String) -> bool:
 func buy(id: String) -> String:
 	if Catalog.item(id).is_empty():
 		return "Unknown item"
+	if Catalog.is_consumable(id):
+		if count(id) >= int(Catalog.item(id).get("max", 1)):
+			return "Your pockets are full"
+		if not can_afford(id):
+			return "Not enough acorns"
+		acorns -= Catalog.price(id)
+		stock[id] = count(id) + 1
+		acorns_changed.emit(acorns)
+		return ""
 	if owned.has(id):
 		return "Already owned"
 	if not can_afford(id):
@@ -67,6 +78,18 @@ func equip(id: String) -> bool:
 	if not owned.has(id) or not Catalog.is_hand_tool(id):
 		return false
 	equipped = id
+	return true
+
+
+func count(id: String) -> int:
+	return int(stock.get(id, 0))
+
+
+## Takes one prank out of the pocket; false if there is none.
+func use(id: String) -> bool:
+	if count(id) <= 0:
+		return false
+	stock[id] = count(id) - 1
 	return true
 
 
