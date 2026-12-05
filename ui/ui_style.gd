@@ -101,6 +101,8 @@ static func _font(file: String) -> Font:
 	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	f.generate_mipmaps = false
+	if file == "YoungSerif-Regular.ttf":
+		f.fallbacks = [_font("PTSerif-Bold.ttf")]   # Young Serif has no Cyrillic
 	_font_cache[file] = f
 	return f
 
@@ -317,20 +319,31 @@ static func key_group(keys: Array, height: float = 30.0) -> HBoxContainer:
 static func fmt_int(n: int) -> String:
 	var neg := n < 0
 	var s := str(absi(n)) if n != -9223372036854775807 - 1 else "9223372036854775808"
+	var sep := "\u00a0" if _space_separated() else ","
 	var out := ""
 	var c := 0
 	for i in range(s.length() - 1, -1, -1):
 		out = s[i] + out
 		c += 1
 		if c % 3 == 0 and i > 0:
-			out = "," + out
+			out = sep + out
 	return ("-" if neg else "") + out
+
+
+static func fmt_decimal(v: float) -> String:
+	var s := "%.1f" % v
+	return s.replace(".", ",") if _space_separated() else s
+
+
+## Russian and Kazakh write "1 234" and "0,5".
+static func _space_separated() -> bool:
+	return TranslationServer.get_locale().left(2) in ["ru", "kk"]
 
 
 static func fmt_num(v: float) -> String:
 	if is_equal_approx(v, roundf(v)) and absf(v) < 1e15:
 		return fmt_int(int(roundf(v)))
-	return "%.1f" % v
+	return fmt_decimal(v)
 
 
 static func ignore_mouse(n: Node) -> void:
