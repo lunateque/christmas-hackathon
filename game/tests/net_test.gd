@@ -88,7 +88,8 @@ func _run() -> void:
 	check(main.remotes != null and main.remotes.count() == 1, "sees the other player's avatar")
 	var p := _snowy_point()
 	check(p != Vector3.INF, "found deep snow to dig")
-	var d0: float = main.snow.depth_at(p.x, p.z)
+	# Baseline: the untouched snow depth (the other player may already have dug here on a slow machine).
+	var d0: float = _rest_depth(p)
 	if role == "a":
 		main.snow.dig(p, 0.6, 0.15)
 		check(main.snow.depth_at(p.x, p.z) < d0 - 0.05, "own dig shows at once")
@@ -129,6 +130,13 @@ func _shoot_other() -> void:
 	print("[b] shot saved")
 
 
+func _rest_depth(p: Vector3) -> float:
+	var sf = main.snow
+	var i := clampi(roundi((p.x - sf.origin.x) / sf.cell), 0, sf.n - 1)
+	var j := clampi(roundi((p.z - sf.origin.y) / sf.cell), 0, sf.n - 1)
+	return sf.rest[j * sf.n + i]
+
+
 ## The same spot on both players: the first deep cell on a ring around the spawn.
 func _snowy_point() -> Vector3:
 	var c: Vector3 = main.world.marker("PlayerSpawn").origin
@@ -136,7 +144,7 @@ func _snowy_point() -> Vector3:
 		for k in 16:
 			var a := TAU * float(k) / 16.0
 			var q := c + Vector3(cos(a) * r, 0.0, sin(a) * r)
-			if main.snow.in_area(q.x, q.z) and main.snow.depth_at(q.x, q.z) > 0.35:
+			if main.snow.in_area(q.x, q.z) and _rest_depth(q) > 0.35:
 				return q
 	return Vector3.INF
 
