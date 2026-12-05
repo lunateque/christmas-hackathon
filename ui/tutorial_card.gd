@@ -36,6 +36,9 @@ var _strike_t := 0.0
 var _anim: Tween
 
 
+## The map is open: the card keeps working but stays out of sight (see Hud.set_map_open).
+var hidden_by_map := false
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
@@ -85,6 +88,7 @@ func set_header(txt: String) -> void:
 func complete() -> void:
 	if _anim:
 		_anim.kill()
+	_card.position.x = 0.0      # done right as it slid in: the seal lands on a card in view
 	_bar_target = 1.0 if _bar_row.visible else 0.0
 	_anim = create_tween()
 	_anim.tween_method(_set_strike, 0.0, 1.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -126,7 +130,7 @@ func _process(delta: float) -> void:
 
 func _slide_in() -> void:
 	visible = true
-	modulate.a = 1.0
+	modulate.a = 0.0 if hidden_by_map else 1.0
 	if _anim:
 		_anim.kill()
 	if not is_inside_tree():

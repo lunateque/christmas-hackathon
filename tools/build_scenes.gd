@@ -90,6 +90,15 @@ func fit(parent: Node, owner: Node, model: String, nm: String, size: float, axis
 	return w
 
 
+## Small decor (presents, the tree fence, canes, sacks) stops the player but not the machines: its collider goes on
+## layer 32, which only the player's mask has. The machines plough past them as before.
+func walk_only(w: Node3D) -> Node3D:
+	var body := w.get_node_or_null("Collision") as StaticBody3D
+	if body != null:
+		body.collision_layer = 32
+	return w
+
+
 # Copy a glb's node tree into the scene as owned nodes (meshes embedded), so named parts are real children.
 func flatten(src: Node, dst: Node, owner: Node, rename := {}) -> void:
 	for c in src.get_children():
@@ -670,6 +679,12 @@ func town_workshop_building(root: Node3D, o: Node) -> void:
 	static_box(wb, o, "WallFrontTop", Vector3(DOOR_W, 1.6, WS_T), Vector3(0, 4.2, hd + WS_T / 2))
 	static_box(wb, o, "Ceiling", Vector3(2 * hw + 1, 0.3, 2 * hd + 1), Vector3(0, 5.15, 0))
 	static_box(wb, o, "Hatch", Vector3(1.2, 1.6, 1.9), Vector3(hw + WS_T + 0.5, 0.8, -2.0))
+	# the doorway is wide enough for a machine: an invisible gate on the machines' own layer (16) keeps them out,
+	# the player (mask 1|2|8) walks through it
+	static_box(wb, o, "MachineGate", Vector3(DOOR_W + 0.6, 3.0, 0.6), Vector3(0, 1.5, hd + WS_T + 0.3))
+	var gate := wb.get_node("MachineGate") as StaticBody3D
+	gate.collision_layer = 16
+	gate.collision_mask = 0
 	omni(root, o, "DoorLight", WS_ORIGIN + Vector3(0, 4.6, hd + 1.4), Color("ffb84d"), 1.6, 9.0)
 
 	# Drosselmeyer's shop front: name plaque over the door, hanging sign, wreath on the gable, door lanterns,
@@ -717,7 +732,7 @@ func town_workshop_building(root: Node3D, o: Node) -> void:
 		br.mesh = bb
 		br.position = Vector3(lx, 3.05, oz + 0.25)
 		fit(ext, o, "table_lantern", "DoorLantern%d" % (s + 1), 0.6, 1, Vector3(lx, 2.45, oz + 0.45), 0.0)
-		fit(ext, o, "candy_cane_big", "DoorCane%d" % (s + 1), 2.3, 1, Vector3(s * 3.0, 0, oz + 0.9), 90.0 - 90.0 * s, 0.0)
+		walk_only(fit(ext, o, "candy_cane_big", "DoorCane%d" % (s + 1), 2.3, 1, Vector3(s * 3.0, 0, oz + 0.9), 90.0 - 90.0 * s, 0.85))
 	# lights along the front roof edge (gable) and the eave beam
 	var ox := hw + WS_T
 	var zf := oz + 0.65
@@ -726,9 +741,9 @@ func town_workshop_building(root: Node3D, o: Node) -> void:
 	lights_span(g + Vector3(-ox, 4.78, oz + 0.25), g + Vector3(-DOOR_W / 2 - 0.4, 4.78, oz + 0.25), 0.25, 0.5)
 	lights_span(g + Vector3(DOOR_W / 2 + 0.4, 4.78, oz + 0.25), g + Vector3(ox, 4.78, oz + 0.25), 0.25, 0.5)
 	# sacks and a sled of presents by the door
-	fit(ext, o, "env_sack", "Sack0", 0.95, 1, Vector3(-4.0, 0, oz + 0.55), 20.0)
-	fit(ext, o, "env_sack", "Sack1", 0.8, 1, Vector3(-4.7, 0, oz + 0.9), -30.0)
-	fit(ext, o, "env_sack", "Sack2", 0.85, 1, Vector3(4.3, 0, oz + 0.6), 60.0)
+	walk_only(fit(ext, o, "env_sack", "Sack0", 0.95, 1, Vector3(-4.0, 0, oz + 0.55), 20.0, 0.85))
+	walk_only(fit(ext, o, "env_sack", "Sack1", 0.8, 1, Vector3(-4.7, 0, oz + 0.9), -30.0, 0.85))
+	walk_only(fit(ext, o, "env_sack", "Sack2", 0.85, 1, Vector3(4.3, 0, oz + 0.6), 60.0, 0.85))
 	# chimney smoke (the chimney sits at Blender (-3.2, 2.5) in props.py: Godot (-3.2, top, -2.5))
 	smoke(ext, o, "ChimneySmoke", Vector3(-3.2, 9.45, -2.5), 1.0)
 
@@ -816,11 +831,11 @@ func town_square(root: Node3D, props: Node3D, o: Node) -> void:
 	for i in 14:
 		var a := TAU * i / 14.0 + lrng.randf_range(-0.15, 0.15)
 		var r := lrng.randf_range(2.1, 3.4)
-		fit(props, o, names[i % 3], "TreePresent%d" % i, lrng.randf_range(0.42, 0.85), 0,
-			Vector3(-9 + cos(a) * r, 0, -6 + sin(a) * r), lrng.randf_range(0, 360))
+		walk_only(fit(props, o, names[i % 3], "TreePresent%d" % i, lrng.randf_range(0.42, 0.85), 0,
+			Vector3(-9 + cos(a) * r, 0, -6 + sin(a) * r), lrng.randf_range(0, 360), 0.8))
 	for i in 8:
 		var a := TAU * i / 8.0
-		fit(props, o, "fence", "TreeFence%d" % i, 2.0, 0, Vector3(-9 + cos(a) * 4.6, 0, -6 + sin(a) * 4.6), -rad_to_deg(a) + 90.0, 0.0)
+		walk_only(fit(props, o, "fence", "TreeFence%d" % i, 2.0, 0, Vector3(-9 + cos(a) * 4.6, 0, -6 + sin(a) * 4.6), -rad_to_deg(a) + 90.0, 0.9))
 
 	# houses around the square, facing the centre (Tripo fronts face +X: yaw -90 turns them to +Z)
 	var houses := [
@@ -1237,7 +1252,7 @@ func build_workshop() -> void:
 	var g := fit(root, o, "gear", "Gear", 1.8, 0, Vector3(5.0, 2.4, -hd + 0.15), 0.0)
 	fit(root, o, "gear", "GearSmall", 1.0, 0, Vector3(3.95, 3.6, -hd + 0.2), 0.0)
 	fit(root, o, "workbench", "Workbench", 2.4, 0, Vector3(hw - 0.55, 0, 3.8), -90.0, 0.9)
-	fit(root, o, "pipe_set", "Pipe", 0.45, 0, Vector3(cx - 2.2, 0, -5.4), 0.0)
+	fit(root, o, "pipe_set", "Pipe", 0.45, 0, Vector3(cx - 2.2, 0, -5.4), 0.0, 0.85)
 	var stuff := [
 		["crate", Vector3(5.4, 0, -3.6), 1.0, 10.0], ["crate", Vector3(5.6, 1.0, -3.7), 0.9, -15.0],
 		["crate", Vector3(6.1, 0, -2.3), 0.9, 30.0], ["barrel", Vector3(4.3, 0, -4.9), 0.95, 0.0],

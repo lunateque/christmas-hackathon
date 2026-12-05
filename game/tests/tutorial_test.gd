@@ -36,7 +36,7 @@ func wait_step(step: int, timeout := 4.0) -> bool:
 func _steps() -> void:
 	var tut: Tutorial = main.tutorial
 	bot.check(not tut.active, "tests start without the tutorial")
-	main.finale.enabled = true     # a real session: the clock must stand still under the notes
+	main.finale.enabled = true     # a real session: the clock stands still under the first three notes
 	tut.start(0.3)
 	await bot.seconds(1.2)
 	bot.check(card().visible and tut.step == Tutorial.Step.DIG, "note 1 is up: fill the bucket")
@@ -74,7 +74,7 @@ func _steps() -> void:
 	await bot.shot("tutorial_4_clock_view")
 	bot.key(KEY_T, false)
 	bot.check(await wait_step(Tutorial.Step.BUY), "holding T on the clock closes note 4")
-	bot.check(main.finale.time == t_before, "the clock does not run while the notes are up")
+	bot.check(main.finale.time > t_before, "the clock runs from the clock note on (%.1f s)" % (main.finale.time - t_before))
 	await bot.seconds(4.0)    # the furnace pays
 	bot.check(progress().acorns > 0, "paid for the first bucket (%d)" % progress().acorns)
 	bot.check(card()._bar_row.visible, "note 5 counts acorns toward the tool")

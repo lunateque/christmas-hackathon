@@ -3,8 +3,7 @@ extends Node
 ## The race to midnight. The session starts at 4 pm on the tower clock and ends at midnight
 ## (Catalog.MIDNIGHT_SECONDS of play, one clock hour a minute). Clearing Catalog.CLEAR_GOAL of the snow that lay in the
 ## SnowArea at the start wins; the snow grows back, so the share can fall again.
-## Time runs only while playing: not during the story (the tree is paused), not while the first-steps notes are up,
-## not in Drosselmeyer's shop. main.gd calls update() every frame and shows the result screen on `ended`.
+## Time runs only while playing (see counting()). main.gd calls update() every frame and shows the result screen on `ended`.
 
 signal ended(won: bool)
 
@@ -55,15 +54,18 @@ func town_face() -> Dictionary:
 	return best
 
 
+## The clock stands still in the story, during the first three notes (the clock note starts it), in the shop and
+## while the game waits for a click (Esc, another browser tab, the pointer lock lost).
 func counting() -> bool:
-	return enabled and not done and not main.tutorial.active and main.mode != main.Mode.SHOP
+	var learning: bool = main.tutorial.active and main.tutorial.step < Tutorial.Step.CLOCK
+	return enabled and not done and not learning and main.mode != main.Mode.SHOP and main.mouse_captured
 
 
 func update(delta: float) -> void:
 	if done:
 		return
 	if counting():
-		time = minf(time + delta, Catalog.MIDNIGHT_SECONDS)
+		time = minf(time + minf(delta, 0.1 * Engine.time_scale), Catalog.MIDNIGHT_SECONDS)   # a long frame (tab back) is no jump
 	_set_hands()
 	_check -= delta
 	if _check <= 0.0:
@@ -129,6 +131,18 @@ func _end(win: bool) -> void:
 	if win:
 		Audio.play("bells_win")
 	else:
-		for i in 12:
-			get_tree().create_timer(i * TOLL_GAP, true, false, true).timeout.connect(func(): Audio.play("clock_strike"))
+		# the strokes belong to this node: they stop with the session (Play again, Main menu)
+		var t := Timer.new()
+		t.wait_time = TOLL_GAP
+		t.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(t)
+		var left := [12]
+		var strike := func():
+			Audio.play("clock_strike")
+			left[0] -= 1
+			if left[0] <= 0:
+				t.stop()
+		t.timeout.connect(strike)
+		strike.call()
+		t.start()
 	ended.emit(win)

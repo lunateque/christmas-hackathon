@@ -452,6 +452,8 @@ func _bulldozer_run() -> void:
 	main._on_purchase_requested("bulldozer")
 	var m: Machine = main.machines.get("bulldozer")
 	bot.check(m != null, "bulldozer parked after buying")
+	# the snowplow stays where it was left by the hatch, along the wall: walk round it on the open side
+	await bot.walk_path([Vector3(14.0, 0, -31.0), Vector3(14.0, 0, -20.0)])
 	var walked := await bot.walk_to(m.global_position, main.MACHINE_RANGE - 0.8, 25.0)
 	await bot.frames(2)
 	bot.check("Get in" in bot.prompt_texts(), "walked up to the bulldozer (walk ok %s), 'Get in' offered (%s, %.1f m, player at %s)" % [walked, bot.prompt_texts(), m.global_position.distance_to(bot.player().global_position), bot.player().global_position.snapped(Vector3.ONE * 0.1)])

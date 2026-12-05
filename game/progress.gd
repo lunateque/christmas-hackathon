@@ -55,6 +55,8 @@ func buy(id: String) -> String:
 		return "Not enough acorns"
 	acorns -= Catalog.price(id)
 	owned[id] = true
+	if id == "bucket_2":
+		owned["bucket_1"] = true      # the huge bucket outgrows the bigger one: it is not for sale any more
 	if Catalog.is_hand_tool(id):
 		equipped = id
 	acorns_changed.emit(acorns)

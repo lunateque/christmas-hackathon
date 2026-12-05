@@ -267,6 +267,7 @@ func _build_ui() -> void:
 	frame.add_theme_stylebox_override("panel", UiStyle.box("panel", 26, Vector4(22, 22, 22, 22)))
 	frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER    # stays square: the pins are placed on a square
 	row.add_child(frame)
 	var area := Control.new()
 	area.custom_minimum_size = Vector2(MAP_UNITS, MAP_UNITS)

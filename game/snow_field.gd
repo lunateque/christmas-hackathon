@@ -42,6 +42,8 @@ const SNAP_RANGE := 1.5
 
 ## center/size: the SnowArea box. clear_spots: points to keep free of snow (spawn, doors).
 ## exclude: AABBs where snow never lies (the workshop interior).
+var _keep_low: Array = []              # doors and spawn: dropped snow stays low there (see _pile_cap)
+
 func setup(center: Vector3, size: Vector2, clear_spots: Array, exclude: Array, space: PhysicsDirectSpaceState3D) -> void:
 	area = Rect2(Vector2(center.x, center.z) - size * 0.5, size)
 	var span := maxf(size.x, size.y)
@@ -51,6 +53,7 @@ func setup(center: Vector3, size: Vector2, clear_spots: Array, exclude: Array, s
 	position = Vector3(center.x, 0.0, center.z)
 	heights.resize(n * n)
 	rest.resize(n * n)
+	_keep_low = clear_spots.duplicate()
 	_make_profile(clear_spots, exclude, space)
 	heights = rest.duplicate()
 	start_volume = total_volume()
@@ -256,7 +259,7 @@ func pile(p: Vector3, radius: float, volume: float) -> float:
 		if not (rest[c.x] > 0.0 or heights[c.x] > 0.0 or _open_cell(c.x)):
 			continue
 		var h := heights[c.x]
-		var add := minf(per * c.y, MAX_DEPTH + 0.4 - h)
+		var add := minf(per * c.y, _pile_cap(c.x) - h)
 		if add > 0.0:
 			heights[c.x] = h + add
 			placed += add * cell * cell
@@ -324,6 +327,16 @@ func _open_cell(idx: int) -> bool:
 
 
 ## Cells within `radius` of p as Vector2(cell index, falloff weight 0..1).
+## How high dropped snow may pile on a cell: low by the doors and the spawn (a jump gets over it, a door is never
+## walled off), MAX_DEPTH + 0.4 elsewhere.
+func _pile_cap(k: int) -> float:
+	var w := Vector2(origin.x + (k % n) * cell, origin.y + (k / n) * cell)
+	for sp in _keep_low:
+		if w.distance_to(Vector2(sp.x, sp.z)) < 3.0:
+			return 0.5
+	return MAX_DEPTH + 0.4
+
+
 func _cells_in(p: Vector3, radius: float) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var ci := (p.x - origin.x) / cell
