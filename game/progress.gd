@@ -79,6 +79,36 @@ func add_to_bucket(units: float) -> float:
 	return maxf(take, 0.0)
 
 
+## The wallet and what was bought are kept between launches, solo and online alike (user://progress.cfg;
+## in a browser that is the page's storage). The snow being carried is not.
+const SAVE_PATH := "user://progress.cfg"
+
+
+func save() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("progress", "acorns", acorns)
+	cfg.set_value("progress", "owned", owned.keys())
+	cfg.set_value("progress", "equipped", equipped)
+	var err := cfg.save(SAVE_PATH)
+	if err != OK:
+		push_warning("Progress: could not save (error %d)" % err)
+
+
+## Returns true if a save was found.
+func load_saved() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return false
+	acorns = maxi(0, int(cfg.get_value("progress", "acorns", 0)))
+	owned = {Catalog.START_TOOL: true}
+	for id in cfg.get_value("progress", "owned", []):
+		if not Catalog.item(str(id)).is_empty():
+			owned[str(id)] = true
+	var eq := str(cfg.get_value("progress", "equipped", Catalog.START_TOOL))
+	equipped = eq if owned.has(eq) and Catalog.is_hand_tool(eq) else Catalog.START_TOOL
+	return true
+
+
 func add_to_sled(units: float) -> float:
 	var take := minf(units, float(Catalog.SLED_CAPACITY) - sled)
 	sled += maxf(take, 0.0)

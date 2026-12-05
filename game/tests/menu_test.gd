@@ -56,6 +56,28 @@ func _run() -> void:
 	for i in 30:
 		await process_frame
 	check(current_scene != null and current_scene.scene_file_path == "res://scenes/main.tscn", "Play opens the game")
+	var game = current_scene
+	while not game.ready_done:
+		await process_frame
+	# A save with a sled and a snowplow comes back with both in the world.
+	var had := FileAccess.file_exists(Progress.SAVE_PATH)
+	var backup := FileAccess.get_file_as_string(Progress.SAVE_PATH) if had else ""
+	var pr := Progress.new()
+	pr.acorns = 1234
+	pr.owned["sled"] = true
+	pr.owned["snowplow"] = true
+	pr.owned["scraper"] = true
+	pr.equipped = "scraper"
+	pr.save()
+	game._restore_progress()
+	check(game.progress.acorns == 1234 and game.progress.equipped == "scraper", "saved wallet and tool restored")
+	check(game.sled != null and game.machines.has("snowplow"), "saved sled and snowplow are back in the town")
+	if had:
+		var f := FileAccess.open(Progress.SAVE_PATH, FileAccess.WRITE)
+		f.store_string(backup)
+		f.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.SAVE_PATH))
 	await Audio.shutdown()
 	print("\nchecks done, failures: %d" % fails)
 	quit(1 if fails > 0 else 0)

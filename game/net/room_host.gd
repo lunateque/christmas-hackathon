@@ -35,7 +35,7 @@ func _ready() -> void:
 	port = int(_arg("port", "9100"))
 	token = _arg("token", "")
 	public = _arg("public", "0") == "1"
-	var err := _peer.create_server(port)
+	var err := _peer.create_server(port, str(NetConfig.get_value("bind_address")))
 	if err != OK:
 		Log.event("room", "listen_failed", {"code": code, "port": port, "error": err})
 		get_tree().quit(1)

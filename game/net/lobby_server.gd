@@ -21,7 +21,8 @@ var rooms := {}
 
 func _ready() -> void:
 	var port := int(NetConfig.get_value("lobby_port"))
-	var err := _tcp.listen(port, "127.0.0.1" if NetConfig.has_flag("local-only") else "*")
+	var bind := "127.0.0.1" if NetConfig.has_flag("local-only") else str(NetConfig.get_value("bind_address"))
+	var err := _tcp.listen(port, bind)
 	if err != OK:
 		Log.event("lobby", "listen_failed", {"port": port, "error": err})
 		get_tree().quit(1)

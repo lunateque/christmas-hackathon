@@ -14,6 +14,8 @@ const DEFAULTS := {
 	"max_rooms": 8,
 	# Address clients use to reach room N: {port} is replaced. Behind the web server's /room/<port> proxy.
 	"room_url": "wss://hackathon.lunateque.com/room/{port}",
+	# Address the lobby and room servers listen on. 127.0.0.1 behind a web-server proxy; * for every interface.
+	"bind_address": "*",
 	# Players per room.
 	"max_players": 16,
 	# A room nobody joined within this many seconds closes itself.

@@ -135,6 +135,9 @@ func _ready() -> void:
 	shop.equip_requested.connect(_on_equip_requested)
 	shop.closed.connect(_on_shop_closed)
 	progress.acorns_changed.connect(hud.set_currency)
+	if Intro.wanted():   # a real run (the headless tests always start from nothing)
+		_restore_progress()
+		progress.acorns_changed.connect(func(_a): progress.save())
 	hud.set_currency(progress.acorns)
 	audio = Audio.new()
 	audio.name = "Audio"
@@ -296,7 +299,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not ready_done or mode == Mode.SHOP:
 		return
 	if event.is_action_pressed("ui_cancel") and _esc_block <= 0.0:
-		_capture_mouse(false)
+		if mouse_captured:
+			_capture_mouse(false)
+			_esc_block = 0.3
+		else:
+			_to_menu()   # a second Esc with the mouse already free
 	elif event is InputEventMouseButton and event.pressed and not mouse_captured:
 		_capture_mouse(true)
 		_click_consumed = true
@@ -555,6 +562,8 @@ func _on_purchase_requested(id: String) -> void:
 	else:
 		Audio.play("buy")
 		_apply_purchase(id)
+		if Intro.wanted():
+			progress.save()
 	if shop.is_open():
 		shop.refresh(progress.acorns, progress.owned, progress.equipped)
 
@@ -564,6 +573,8 @@ func _on_equip_requested(id: String) -> void:
 		hud.show_notification("The %s waits by the workshop." % Catalog.item(id)["name"])
 	if progress.equip(id):
 		Audio.play("equip")
+		if Intro.wanted():
+			progress.save()
 	if shop.is_open():
 		shop.refresh(progress.acorns, progress.owned, progress.equipped)
 
@@ -581,6 +592,21 @@ func _apply_purchase(id: String) -> void:
 		_spawn_machine(id)
 		item_name += " (parked outside)"
 	hud.show_notification("Bought: " + item_name, Catalog.icon_path(id))
+
+
+## Puts back what a save says the player owns: the sled, the machines at their parking spots, the bucket rate.
+func _restore_progress() -> void:
+	if not progress.load_saved():
+		return
+	receiver.show_rate(progress.bucket_capacity())
+	if progress.has("sled"):
+		sled = Sled.new()
+		sled.name = "Sled"
+		world.add_child(sled)
+		sled.start_at(player.global_position - player.flat_forward() * 1.5)
+	for id in Catalog.MACHINES:
+		if progress.has(id):
+			_spawn_machine(id)
 
 
 func _feed(units: float) -> void:
@@ -644,6 +670,15 @@ func _send_state(delta: float) -> void:
 	if _state_t <= 0.0:
 		_state_t = 1.0 / float(NetConfig.get_value("state_rate"))
 		Net.send_state(state_for_net())
+
+
+## Back to the main menu (leaves the party when online). Progress is already saved.
+func _to_menu() -> void:
+	if Net.online:
+		Net.leave()
+	_capture_mouse(false)
+	get_tree().paused = false
+	get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 
 
 func _on_session_ended(_why: String) -> void:
@@ -804,6 +839,7 @@ func _update_hud(inside: bool) -> void:
 	var prompts := []
 	if not mouse_captured and mode != Mode.SHOP:
 		prompts.append({"keys": ["LMB"], "text": "Click to play"})
+		prompts.append({"keys": ["ESC"], "text": "Main menu"})
 	for a in actions:
 		prompts.append({"keys": a["keys"], "text": a["text"]})
 	if prompts != _last_prompts:
