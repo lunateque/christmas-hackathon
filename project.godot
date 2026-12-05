@@ -1,11 +1,11 @@
 ; Engine configuration file.
-; Konfetenburg: Snow Avalanche — Team #98 (Christmas Hackathon 2026)
+; Christmas Shovel — Team #98 (Christmas Hackathon 2026)
 
 config_version=5
 
 [application]
 
-config/name="Konfetenburg: Snow Sweepers"
+config/name="Christmas Shovel"
 config/description="A wooden nutcracker digs snow for Drosselmeyer's workshop."
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
