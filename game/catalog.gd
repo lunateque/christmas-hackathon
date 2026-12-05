@@ -109,3 +109,12 @@ static func shop_items() -> Array:
 		d["stats"] = stats(it["id"])
 		out.append(d)
 	return out
+
+
+# --- Finale: the race to midnight (game/finale.gd). A separate block, apart from the balance numbers above.
+## Real seconds from the start of a session to midnight (the tower clock runs 4 pm -> 12 am, one hour a minute).
+const MIDNIGHT_SECONDS := 480.0
+## Share of the snow in the SnowArea (against the volume at the start of the session) to clear for a win.
+const CLEAR_GOAL := 0.9
+## The tower clock shows this hour when the session starts.
+const CLOCK_START_HOUR := 16.0

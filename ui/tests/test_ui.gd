@@ -57,6 +57,31 @@ func _run() -> void:
 	hud.set_hud_visible(false)
 	hud.set_hud_visible(true)
 
+	# the race to midnight, top centre
+	check(not hud._clock_box.visible, "clock hidden until the game turns it on")
+	for a in [[16.0, 0.0], [19.25, 0.42], [23.99, 1.7], [24.0, -1.0], [0.0, 0.5]]:
+		hud.set_clock(true, a[0], a[1])
+	hud.set_clock(true, 21.5, 0.826)
+	check(hud._clock_box.visible and hud._clock_time.text == "9.30 pm" and hud._clock_pct.text == "82%", "clock and goal text (%s, %s)" % [hud._clock_time.text, hud._clock_pct.text])
+	hud.set_clock(true, 24.0, 1.0)
+	check(hud._clock_time.text == "Midnight" and hud._clock_pct.text == "100%", "midnight and a reached goal")
+	hud.set_clock(false)
+	check(not hud._clock_box.visible, "clock hides")
+	check(Finale.clock_text(16.0) == "4.00 pm" and Finale.clock_text(23.0 + 59.0 / 60.0) == "11.59 pm", "clock text")
+
+	# the result screen, both endings
+	for won in [true, false]:
+		var rs := ResultScreen.new()
+		rs.setup(won, {"hours": 22.4, "melted": 1234.5, "earned": 6170, "cleared": 0.913})
+		root.add_child(rs)
+		await process_frame
+		var title := rs.find_child("Title", true, false) as Label
+		check(title != null and title.text == ("Christmas is saved" if won else "Christmas is ruined"), "result title (%s)" % [title.text if title else "none"])
+		var got := []
+		for c in rs.find_child("Stats", true, false).get_children():
+			got.append((c as Label).text)
+		check(got == ["Time", "10.24 pm", "Snow melted", "1,235", "Acorns earned", "6,170", "Square cleared", "91%"], "result stats %s" % [got])
+		rs.queue_free()
 	var shop: Shop = load("res://ui/shop.tscn").instantiate()
 	check(not shop.is_open(), "shop closed after instantiate")
 	shop.open([], 0, {}, "")    # empty catalog off-tree

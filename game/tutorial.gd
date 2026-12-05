@@ -1,16 +1,17 @@
 class_name Tutorial
 extends RefCounted
 ## First steps for a new player, one task at a time on the HUD note. Each task closes by doing it:
-##   1. fill the bucket   2. carry it to the workshop   3. put it on the belt   4. buy a better tool
-## main.gd calls update() every frame and reports the bucket on the belt and purchases.
+##   1. fill the bucket   2. carry it to the workshop   3. put it on the belt   4. look at the tower clock (T)
+##   5. buy a better tool
+## main.gd calls update() every frame and reports the bucket on the belt, the look at the clock and purchases.
 ## It runs once per computer: when it is done (or the player already has progress) it never shows again.
 
 static var save_path := "user://tutorial.cfg"    # tests point it elsewhere
-const TOTAL := 4
+const TOTAL := 5
 const START_DELAY := 1.2      # seconds of looking at the town before the first note slides in
 const NEXT_DELAY := 0.9       # the done note stays this long with its seal before the next one
 
-enum Step { DIG, CARRY, BELT, BUY, DONE }
+enum Step { DIG, CARRY, BELT, CLOCK, BUY, DONE }
 
 var active := false
 var step := Step.DIG
@@ -54,6 +55,12 @@ func on_bucket_placed() -> void:
 		_complete()
 
 
+## The camera reached the tower clock (T held).
+func on_clock_looked() -> void:
+	if active and step == Step.CLOCK and showing() and not _completing:
+		_complete()
+
+
 ## The player bought something (the step closes when the shop is closed, so the seal is seen).
 func on_purchase() -> void:
 	if active and step == Step.BUY:
@@ -91,6 +98,8 @@ func update(delta: float) -> void:
 			_card.show_step(2, TOTAL, "Put it on the belt", ["E"], "Place the bucket")
 			if carried <= 0.0:
 				step = Step.DIG
+		Step.CLOCK:
+			_card.show_step(3, TOTAL, "Look at the clock tower", ["T"], "Clear the snow before midnight")
 		Step.BUY:
 			var target := _cheapest()
 			var price := Catalog.price(target)
@@ -98,9 +107,9 @@ func update(delta: float) -> void:
 			if _bought:
 				_complete()
 			elif p.acorns < price:
-				_card.show_step(3, TOTAL, "Buy the " + item_name, [], "Earn acorns bucket by bucket", p.acorns, price)
+				_card.show_step(4, TOTAL, "Buy the " + item_name, [], "Earn acorns bucket by bucket", p.acorns, price)
 			else:
-				_card.show_step(3, TOTAL, "Buy the " + item_name, ["E"], "Talk to Drosselmeyer", price, price)
+				_card.show_step(4, TOTAL, "Buy the " + item_name, ["E"], "Talk to Drosselmeyer", price, price)
 
 
 ## Where the marker should point for this task, or null to leave it to the game.

@@ -63,3 +63,11 @@ Freesound sounds were taken from the high-quality preview of the page.
 | File | Source | Author | Extra edit |
 | --- | --- | --- | --- |
 | music_bed | [wintery loop](https://opengameart.org/content/wintery-loop) | Emma_MA | whole loop (44.3 s, piano, toy piano, woodwinds, sleigh bells), stereo, Ogg Vorbis q3; background music bed |
+
+## Made for this game (CC0)
+
+| File | Source | Author | Extra edit |
+| --- | --- | --- | --- |
+| clock_strike | made in code by `tools/audio/make_clock_strike.py` (additive synthesis of bell partials), released as CC0 | the team | one stroke of the tower bell, mono, 32 kHz, Ogg Vorbis q3; played twelve times at midnight |
+
+The win fanfare (`bells_win` in `game/audio.gd`) reuses `town_bells` above, played louder.

@@ -195,7 +195,7 @@ func _build() -> void:
 	_value = UiStyle.label("", UiStyle.text("bold"), 18, INK, false)
 	_bar_row.add_child(_value)
 
-	# which task of the four: a segmented strip along the bottom of the note
+	# which task of the set: a segmented strip along the bottom of the note
 	_pips = Control.new()
 	_pips.custom_minimum_size = Vector2(0, 18)
 	_pips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
