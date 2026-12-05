@@ -255,6 +255,11 @@ func _set_rows(entries: Array) -> void:
 
 func _make_edit(key: String) -> LineEdit:
 	var e := LineEdit.new()
+	# a text field eats Up/Down/Esc inside the pixel viewport: hand them to the menu, which moves the selection
+	e.gui_input.connect(func(ev: InputEvent):
+		if ev.is_action_pressed("ui_up") or ev.is_action_pressed("ui_down") or ev.is_action_pressed("ui_cancel"):
+			e.accept_event()
+			_unhandled_input(ev))
 	e.custom_minimum_size = Vector2(150 if key == "code" else 220, 40)
 	e.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	e.add_theme_font_override("font", UiStyle.display())
@@ -308,10 +313,12 @@ func _refresh() -> void:
 		_arrow.visible = true
 		_arrow.position = Vector2(0, _sel * ROW_H + (ROW_H - 8) * 0.5 - 10)
 		var r: Dictionary = _rows[_sel]
+		# the text fields live in the pixel viewport: ask that one, not the root
+		var vp := _list.get_viewport()
 		if r["kind"] == "input":
 			(r["value"] as LineEdit).grab_focus()
-		elif get_viewport().gui_get_focus_owner() is LineEdit:
-			get_viewport().gui_get_focus_owner().release_focus()
+		elif vp.gui_get_focus_owner() is LineEdit:
+			vp.gui_get_focus_owner().release_focus()
 	else:
 		_arrow.visible = false
 
@@ -372,7 +379,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			show_screen("coop" if _screen == "search" else "main")
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()
 
 
 func _change(dir: int) -> void:
@@ -407,7 +415,7 @@ func _choose() -> void:
 
 
 func _play() -> void:
-	get_tree().change_scene_to_file(GAME_SCENE)
+	get_tree().change_scene_to_file.call_deferred(GAME_SCENE)   # the menu still finishes handling this key
 
 
 func _toggle_value(r: Dictionary) -> bool:

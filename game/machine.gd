@@ -37,8 +37,8 @@ func setup(machine_id: String, snow_field: SnowField) -> void:
 	name = id.capitalize()
 	collision_layer = 8
 	# Machines ride on top of the snow (their height follows the snow surface), so they only
-	# collide with buildings, props and the player.
-	collision_mask = 1 | 4
+	# collide with buildings, props, the player, each other (8) and the workshop's machine gate (16).
+	collision_mask = 1 | 4 | 8 | 16
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	visual = Art.machine(id)
 	add_child(visual)

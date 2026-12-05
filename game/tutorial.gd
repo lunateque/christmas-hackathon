@@ -20,6 +20,7 @@ var main: Node
 var _wait := START_DELAY
 var _completing := false
 var _bought := false
+var _placed := false          # a bucket went on the belt (also while note 2 was still stamping)
 var _card: TutorialCard
 
 
@@ -45,6 +46,7 @@ func start(delay := START_DELAY) -> void:
 	_wait = delay
 	_completing = false
 	_bought = false
+	_placed = false
 	_card = main.hud.tutorial_card()
 	_card.set_header("FIRST STEPS")
 	if not _card.stamped.is_connected(_on_stamped):
@@ -53,13 +55,16 @@ func start(delay := START_DELAY) -> void:
 
 ## The player put a bucket on the belt.
 func on_bucket_placed() -> void:
-	if active and step == Step.BELT and not _completing:
+	if not active or step < Step.CARRY or step > Step.BELT:
+		return
+	_placed = true
+	if step == Step.BELT and not _completing:
 		_complete()
 
 
 ## The camera reached the tower clock (T held).
 func on_clock_looked() -> void:
-	if active and step == Step.CLOCK and showing() and not _completing:
+	if active and step == Step.CLOCK and showing() and not _completing and not main.finale.done:
 		_complete()
 
 
@@ -76,7 +81,7 @@ func showing() -> bool:
 
 
 func update(delta: float) -> void:
-	if not active:
+	if not active or main.finale.done:
 		return
 	if _wait > 0.0:
 		_wait -= delta
@@ -99,12 +104,19 @@ func update(delta: float) -> void:
 				_complete()
 		Step.BELT:
 			_card.show_step(2, TOTAL, "Put it on the belt", ["E"], "Place the bucket")
-			if carried <= 0.0:
+			if _placed:
+				_complete()
+			elif carried <= 0.0:
 				step = Step.DIG
 		Step.CLOCK:
 			_card.show_step(3, TOTAL, "Look at the clock tower", ["T"], "Clear the snow by midnight")
+			if main.is_online():    # online there is no T view (no shared clock yet): nothing to look at
+				_complete()
 		Step.BUY:
 			var target := _cheapest()
+			if target == "":        # everything is bought already
+				_complete()
+				return
 			var price := Catalog.price(target)
 			var item_name: String = Catalog.item(target).get("name", "tool")
 			if _bought:
@@ -125,13 +137,13 @@ func marker() -> Variant:
 		Step.BELT:
 			return main.world.marker("ConveyorStart").origin + Vector3.UP * 0.6
 		Step.BUY:
-			if main.progress.acorns >= Catalog.price(_cheapest()):
+			if _cheapest() != "" and main.progress.acorns >= Catalog.price(_cheapest()):
 				return main.world.marker("ShopCounter").origin + Vector3.UP * 1.4
 	return null
 
 
 func _cheapest() -> String:
-	var best := "scraper"
+	var best := ""
 	var best_price := 1 << 30
 	for it in Catalog.shop_items():
 		var id: String = it["id"]

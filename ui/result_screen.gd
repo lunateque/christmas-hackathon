@@ -18,6 +18,7 @@ var _ui: Control
 var _rows: Array = []     # [{node, label, do}]
 var _sel := 0
 var _chosen := false
+var _age := 0.0          # seconds on screen
 
 
 func _init() -> void:
@@ -201,8 +202,12 @@ func _choose() -> void:
 	(_rows[_sel]["do"] as Callable).call()
 
 
+func _process(delta: float) -> void:
+	_age += delta
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if _chosen:
+	if _chosen or _age < 0.7:   # a jump or E still held as it comes up picks nothing
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k := (event as InputEventKey).physical_keycode

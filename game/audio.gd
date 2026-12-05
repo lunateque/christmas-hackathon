@@ -288,7 +288,8 @@ func _process(delta: float) -> void:
 	if _music.playing and w > 0.5:
 		bed = lerpf(MUSIC_UNDER_BOX, 0.0, near)
 	_level(_loops["music"], LOOPS["music"]["db"], bed, delta, 1.2 if bed < 1.0 else 0.6)
-	_bells(delta, inside)
+	if not get_tree().paused and not (main.finale != null and main.finale.done):     # no idle town bells over the story or the result
+		_bells(delta, inside)
 	_player()
 	_machines(delta)
 	_sled(delta)

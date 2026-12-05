@@ -393,7 +393,7 @@ func _map_input(event: InputEvent) -> bool:
 		player.controls_enabled = mode == Mode.WALK
 		_esc_block = 0.3
 		return true
-	if event.is_action_pressed("map") and mode == Mode.WALK:
+	if event.is_action_pressed("map") and mode == Mode.WALK and not finale.done:
 		snow_map.open()
 		player.controls_enabled = false
 		return true
@@ -463,7 +463,9 @@ func _aim() -> Dictionary:
 		return {"hit": false}
 	var p: Vector3 = from + dir * snow_t if snow_t >= 0.0 else hit.position
 	var in_area := snow.in_area(p.x, p.z) and not world.is_inside(p)
-	return {"hit": true, "pos": p, "in_area": in_area, "snow": in_area and snow.depth_at(p.x, p.z) > 0.03}
+	# a wall or a prop hit high above the snow is not the snow at its foot
+	var on_snow := snow_t >= 0.0 or p.y - snow.depth_at(p.x, p.z) < 0.25
+	return {"hit": true, "pos": p, "in_area": in_area, "snow": in_area and on_snow and snow.depth_at(p.x, p.z) > 0.03}
 
 
 func _near(marker_name: String, range_m: float) -> bool:
@@ -588,6 +590,8 @@ func _on_receiver_paid(acorns: int, _units: float, owner: int) -> void:
 	progress.add_acorns(acorns)
 	Audio.pay_out(acorns)
 	hud.show_notification("+%d acorns" % acorns, Catalog.icon_path("acorn"))
+	if shop.is_open():      # a bucket still on the belt pays while the shop is open: the prices update at once
+		shop.refresh(progress.acorns, progress.owned, progress.equipped)
 
 
 # --- Shop --------------------------------------------------------------------------------
@@ -755,6 +759,15 @@ func _spawn_machine(id: String) -> void:
 	world.add_child(m)
 	m.setup(id, snow)
 	var t := _parking_spot(machines.size())
+	for i in 8:            # a machine may stand on its spot already: take the first free one
+		var c := _parking_spot(i)
+		var taken := false
+		for other in machines.values():
+			if (other as Node3D).global_position.distance_to(c.origin) < 3.5:
+				taken = true
+		if not taken:
+			t = c
+			break
 	t.origin.y += 0.3
 	m.global_transform = t
 	m.scooped.connect(func(p: Vector3, d: Vector3): fx.burst(p, d, 14))
@@ -780,6 +793,7 @@ func _enter_machine(m: Machine) -> void:
 func _exit_machine() -> void:
 	var m := driving
 	m.driven = false
+	m._speed = 0.0         # an empty machine does not roll on and scoop by itself
 	driving = null
 	mode = Mode.WALK
 	Audio.play("get_out")
@@ -828,7 +842,8 @@ func _drive() -> void:
 	elif not m.is_full():
 		_hopper_full_told = false
 	actions = []
-	if m.hopper > 0.0 and _near_point(world.marker("IntakeHatch").origin, m.global_position, HATCH_RANGE):
+	if m.hopper >= 0.5 and not world.is_inside(m.global_position) \
+			and _near_point(world.marker("IntakeHatch").origin, m.global_position, HATCH_RANGE):
 		actions.append({"keys": ["E"], "text": "Unload", "do": _unload_machine})
 	else:
 		actions.append({"keys": ["E"], "text": "Get out", "do": _exit_machine})
@@ -898,7 +913,7 @@ func _update_hud(inside: bool) -> void:
 	elif not can_collect():
 		title = "Deliver the snow"
 	var objective := [title, roundf(value), cap]
-	if (tutorial.showing() and mode == Mode.WALK) or machine_tips.showing():
+	if tutorial.showing() or machine_tips.showing():
 		objective = ["", 0.0, 0.0]     # the tutorial note stands in for the objective
 	if objective != _last_objective:
 		_last_objective = objective
@@ -907,10 +922,10 @@ func _update_hud(inside: bool) -> void:
 	var prompts := []
 	if finale.done:
 		pass
-	elif not mouse_captured and mode != Mode.SHOP:
+	elif not mouse_captured and mode != Mode.SHOP and not snow_map.is_open():
 		prompts.append({"keys": ["LMB"], "text": "Click to play"})
 		prompts.append({"keys": ["ESC"], "text": "Main menu"})
-	for a in actions:
+	for a in ([] if finale.done else actions):     # nothing to do once the session ended
 		prompts.append({"keys": a["keys"], "text": a["text"]})
 	var clock_known := not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
 	if can_look_at_clock() and not finale.done and clock_known and not snow_map.is_open():
@@ -966,6 +981,11 @@ func cleared_fraction() -> float:
 
 
 ## T works on foot, offline (online the clock does not run yet).
+## For the scripts that compile before the autoloads (Tutorial): Net through main.
+func is_online() -> bool:
+	return Net.online
+
+
 func can_look_at_clock() -> bool:
 	return mode == Mode.WALK and not Net.online and _clock_view != Transform3D.IDENTITY
 
@@ -986,16 +1006,17 @@ func _update_clock_look(delta: float) -> void:
 	if want != clock_looking:
 		clock_looking = want
 		if mode == Mode.WALK:
-			player.controls_enabled = not want and not finale.done
+			player.controls_enabled = not want and not finale.done and not snow_map.is_open()
 		if want:
 			player.velocity.x = 0.0
 			player.velocity.z = 0.0
 	clock_blend = move_toward(clock_blend, 1.0 if clock_looking else 0.0, delta / CLOCK_BLEND)
-	if clock_blend >= 0.95:
+	if clock_blend >= 0.95 and not finale.done:     # the forced fly to the clock at the end is not the tutorial step
 		tutorial.on_clock_looked()
 
 
 func _on_finale_ended(won: bool) -> void:
+	actions = []           # _walk/_drive stop: their last prompts would stay up doing nothing
 	player.controls_enabled = false
 	if driving != null:
 		driving.driven = false

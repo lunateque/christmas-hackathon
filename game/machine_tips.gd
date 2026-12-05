@@ -15,6 +15,7 @@ var main: Node
 var machine_id := ""
 
 var _completing := false
+var _pending := ""            # bought during the first steps: the notes wait for them to end
 var _unloaded := false
 var _card: TutorialCard
 
@@ -37,8 +38,12 @@ static func mark_seen() -> void:
 
 ## A machine was just bought. Starts the notes once (and not over the first steps).
 func on_machine_bought(id: String) -> void:
-	if active or seen() or main.tutorial.active:
+	if active or seen():
 		return
+	if main.tutorial.active:
+		_pending = id
+		return
+	_pending = ""
 	machine_id = id
 	active = true
 	step = Step.GET_IN
@@ -59,7 +64,9 @@ func showing() -> bool:
 
 
 func update(_delta: float) -> void:
-	if not active or _completing or main.shop.is_open():
+	if _pending != "" and not main.tutorial.active and not main.tutorial.showing() and not main.finale.done:
+		on_machine_bought(_pending)
+	if not active or _completing or main.shop.is_open() or main.finale.done:
 		return
 	var m: Machine = main.machines.get(machine_id)
 	if m == null:

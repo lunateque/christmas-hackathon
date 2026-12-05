@@ -25,7 +25,7 @@ var _coyote := 0.0
 func _ready() -> void:
 	collision_layer = 4
 	# Buildings and props, the snow, and the parked machines (layer 8) so the camera never ends up inside one.
-	collision_mask = 1 | SnowField.PHYSICS_LAYER | 8
+	collision_mask = 1 | SnowField.PHYSICS_LAYER | 8 | 32      # 32: small decor only the player bumps into (tools/build_scenes.gd walk_only)
 	floor_max_angle = deg_to_rad(52.0)
 	floor_snap_length = 0.45
 	safe_margin = 0.02

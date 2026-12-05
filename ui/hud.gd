@@ -18,6 +18,7 @@ var _plate_count: Label
 var _plate_delta: Label
 var _prompts: HBoxContainer
 var _toasts: VBoxContainer
+var _held: Array = []         # notifications raised while the HUD was hidden, shown when it comes back
 var _cross: Control
 var _marker: Control
 var _marker_icon: TextureRect
@@ -161,6 +162,9 @@ func show_notification(txt: String, icon_path: String = "") -> void:
 	_build()
 	if txt.strip_edges() == "":
 		return
+	if not _hud_visible:     # the shop hides the HUD: say it when the player is back ("Bought ... parked outside")
+		_held.append([txt, icon_path])
+		return
 	var toast := MarginContainer.new()
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
@@ -269,6 +273,7 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0) -> void:
 ## While the map is open the note and the notifications step aside (they would cover the map's corner).
 func set_map_open(open: bool) -> void:
 	_build()
+	_tutorial.hidden_by_map = open
 	_tutorial.modulate.a = 0.0 if open else 1.0
 	_toasts.visible = not open
 
@@ -284,6 +289,11 @@ func set_hud_visible(visible_: bool) -> void:
 	if visible_ == _hud_visible:
 		return
 	_hud_visible = visible_
+	if visible_:
+		var held := _held
+		_held = []
+		for h in held.slice(maxi(0, held.size() - 3)):
+			show_notification(h[0], h[1])
 	if is_inside_tree():
 		var t := create_tween()
 		t.tween_property(_root, "modulate:a", 1.0 if visible_ else 0.0, 0.25)

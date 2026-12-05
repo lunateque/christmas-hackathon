@@ -274,6 +274,8 @@ func _is_owned(id: String) -> bool:
 
 
 func _equippable(it: Dictionary) -> bool:
+	if Catalog.is_machine(str(it.get("id", ""))):
+		return false          # machines are driven, not held: "Owned"
 	if it.has("equippable"):
 		return _is_truthy(it["equippable"])
 	return str(it.get("tab", "tools")) == "tools"
