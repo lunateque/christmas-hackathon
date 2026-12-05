@@ -80,7 +80,7 @@ func _run() -> void:
 		var got := []
 		for c in rs.find_child("Stats", true, false).get_children():
 			got.append((c as Label).text)
-		check(got == ["Time", "10.24 pm", "Snow melted", "1,235", "Acorns earned", "6,170", "Square cleared", "91%"], "result stats %s" % [got])
+		check(got == ["Time", "10.24 pm", "Snow melted", "1,235", "Acorns earned", "6,170", "Mice caught", "0", "Machines bought", "0", "Square cleared", "91%"], "result stats %s" % [got])
 		rs.queue_free()
 	var shop: Shop = load("res://ui/shop.tscn").instantiate()
 	check(not shop.is_open(), "shop closed after instantiate")

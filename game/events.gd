@@ -47,6 +47,7 @@ var _aval_done := 0.0               # how far the wave front has come, 0..1
 var _aval_left := 0.0               # m3 the wave still carries
 var _aval_from_far := true
 var thieves: Array[MouseThief] = []
+var mice_caught := 0                # thieves knocked out this session (the result screen counts them)
 var _pool: Array[MouseThief] = []     # parked thieves, ready to run
 var _bucket_scene: PackedScene
 var _acorn_scene: PackedScene
@@ -394,6 +395,7 @@ func mouse_in_reach(from: Vector3, dir: Vector3, reach: float) -> MouseThief:
 
 
 func knock_out(m: MouseThief) -> void:
+	mice_caught += 1
 	var p: Progress = main.progress
 	var back := m.loot_acorns
 	var bonus := maxi(THIEF_BONUS_MIN, int(m.loot_acorns * THIEF_BONUS))

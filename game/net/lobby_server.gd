@@ -8,6 +8,8 @@ extends Node
 ## client -> lobby: {op: create, public: bool} | {op: resolve, code} | {op: list} | {op: quick}
 ## lobby -> client: {op: room, code, url} | {op: rooms, rooms: [{code, host, players, max}]} | {op: error, msg}
 ## room -> lobby:   {op: room_up, code, token} | {op: room_state, code, token, players, host, public, started}
+## records:         {op: scores} | {op: score, entry} | {op: rename, id, name}  ->  {op: scores, list}
+##                  (the top Records.KEEP of every player, kept in user://scores.json; see game/records.gd)
 
 const CODE_CHARS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no O/0, I/1
 const CODE_LEN := 4
@@ -17,6 +19,8 @@ var _tcp := TCPServer.new()
 var _conns: Array = []       # [{ws: WebSocketPeer, room_code: String}]
 ## code -> {port, token, pid, up, players, host, public, started, born, waiters: [ws]}
 var rooms := {}
+const SCORES_PATH := "user://scores.json"
+var _scores: Array = []
 
 
 func _ready() -> void:
@@ -27,6 +31,9 @@ func _ready() -> void:
 		Log.event("lobby", "listen_failed", {"port": port, "error": err})
 		get_tree().quit(1)
 		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SCORES_PATH)) if FileAccess.file_exists(SCORES_PATH) else null
+	if data is Array:
+		_scores = data
 	Log.event("lobby", "started", {"port": port, "max_rooms": NetConfig.get_value("max_rooms"),
 		"room_url": NetConfig.get_value("room_url")})
 
@@ -86,10 +93,48 @@ func _on_message(c: Dictionary, text: String) -> void:
 			else:
 				open.sort_custom(func(a, b): return a["players"] > b["players"])
 				_reply_room(c["ws"], open[0]["code"])
+		"scores":
+			_send(c["ws"], {"op": "scores", "list": _scores})
+		"score":
+			var e = _valid_entry(msg.get("entry"))
+			if e != null and not _scores.any(func(x): return x["id"] == e["id"]):
+				_scores.append(e)
+				_scores.sort_custom(Records.better)
+				_scores = _scores.slice(0, Records.KEEP)
+				_save_scores()
+			_send(c["ws"], {"op": "scores", "list": _scores})
+		"rename":
+			for x in _scores:
+				if x["id"] == str(msg.get("id", "")):
+					x["name"] = Records.clean_name(str(msg.get("name", "")))
+					_save_scores()
+			_send(c["ws"], {"op": "scores", "list": _scores})
 		"room_up", "room_state":
 			_room_report(c, msg)
 		_:
 			_send(c["ws"], {"op": "error", "msg": "Unknown request"})
+
+
+## A record from a client, with only the fields the board needs, in their ranges; null if it is not one.
+func _valid_entry(e) -> Variant:
+	if not e is Dictionary:
+		return null
+	var id := str(e.get("id", ""))
+	var hours := float(e.get("hours", 0.0))
+	var cleared := float(e.get("cleared", -1.0))
+	if id.length() < 4 or id.length() > 32 or hours < Catalog.CLOCK_START_HOUR or hours > 24.0 or cleared < 0.0 or cleared > 1.0:
+		return null
+	var out := {"id": id, "name": Records.clean_name(str(e.get("name", ""))), "won": bool(e.get("won", false)),
+		"hours": hours, "cleared": cleared, "date": str(e.get("date", "")).substr(0, 10)}
+	for k in ["melted", "earned", "mice", "machines"]:
+		out[k] = maxf(0.0, float(e.get(k, 0.0)))
+	return out
+
+
+func _save_scores() -> void:
+	var f := FileAccess.open(SCORES_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(_scores))
 
 
 func _open_rooms() -> Array:

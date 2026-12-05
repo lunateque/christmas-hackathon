@@ -12,13 +12,16 @@ const C_PLATE := Color("8f1f29")
 const C_PLATE_LO := Color("4a1018")
 
 var won := false
-var stats := {}       # hours, melted, earned, cleared (0..1)
+var stats := {}       # hours, melted, earned, cleared (0..1), mice, machines, record_id
 
 var _ui: Control
 var _rows: Array = []     # [{node, label, do}]
 var _sel := 0
 var _chosen := false
 var _age := 0.0          # seconds on screen
+var _reveal: Array = []    # [{label, value, target, fmt}] shown one after another
+var _name_edit: LineEdit
+var _place_label: Label
 
 
 func _init() -> void:
@@ -81,18 +84,25 @@ func _build() -> void:
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(grid)
 	var cleared := int(floorf(float(stats.get("cleared", 0.0)) * 100.0))
-	for r in [["Time", Finale.clock_text(float(stats.get("hours", 24.0)))],
-			["Snow melted", UiStyle.fmt_int(int(roundf(float(stats.get("melted", 0.0)))))],
-			["Acorns earned", UiStyle.fmt_int(int(stats.get("earned", 0)))],
-			["Square cleared", "%d%%" % cleared]]:
+	# [name, final text, number to count up to (-1 none), format]
+	for r in [["Time", Finale.clock_text(float(stats.get("hours", 24.0))), -1.0, ""],
+			["Snow melted", "", roundf(float(stats.get("melted", 0.0))), "int"],
+			["Acorns earned", "", float(stats.get("earned", 0)), "int"],
+			["Mice caught", "", float(stats.get("mice", 0)), "int"],
+			["Machines bought", "", float(stats.get("machines", 0)), "int"],
+			["Square cleared", "", float(cleared), "pct"]]:
 		var l := UiStyle.label(r[0], UiStyle.text("bold"), 22, UiStyle.C_DIM)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(l)
-		var v := UiStyle.label(r[1], UiStyle.display(), 28)
+		var v := UiStyle.label(r[1] if r[2] < 0.0 else _fmt(r[2], r[3]), UiStyle.display(), 28)
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		v.name = r[0].replace(" ", "")
 		grid.add_child(v)
+		l.modulate.a = 0.0
+		v.modulate.a = 0.0
+		_reveal.append({"label": l, "value": v, "target": r[2], "fmt": r[3]})
 	col.add_child(_centered(panel))
+	_build_record(col)
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 24)
@@ -125,6 +135,78 @@ func _build() -> void:
 			var w := UiStyle.display().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
 			seal.position = Vector2(roundf((title.size.x + w) / 4.0) * 2.0 + 12.0, -14.0))
 
+
+
+## The place on the records board and the name burnt into it (typed here, Enter keeps it).
+func _build_record(col: VBoxContainer) -> void:
+	var id := str(stats.get("record_id", ""))
+	if id == "":
+		return
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place_label = UiStyle.label(_place_text(), UiStyle.text("bold"), 22, UiStyle.C_BRASS_HI)
+	row.add_child(_place_label)
+	var e := LineEdit.new()
+	e.name = "NameEdit"
+	e.custom_minimum_size = Vector2(230, 40)
+	e.max_length = Records.NAME_MAX
+	e.placeholder_text = "Your name"
+	e.text = str(GameSettings.get_value("name"))
+	e.add_theme_font_override("font", UiStyle.display())
+	e.add_theme_font_size_override("font_size", 24)
+	e.add_theme_color_override("font_color", UiStyle.C_TEXT)
+	e.add_theme_color_override("font_placeholder_color", UiStyle.C_FAINT)
+	e.add_theme_color_override("caret_color", UiStyle.C_BRASS_HI)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.07, 0.11, 0.85)
+	sb.border_color = UiStyle.C_BRASS_LO
+	sb.set_border_width_all(2)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	e.add_theme_stylebox_override("normal", sb)
+	var sf := sb.duplicate() as StyleBoxFlat
+	sf.border_color = UiStyle.C_BRASS_HI
+	e.add_theme_stylebox_override("focus", sf)
+	e.text_submitted.connect(func(_t: String):
+		_keep_name()
+		e.release_focus())
+	e.gui_input.connect(func(ev: InputEvent):
+		if ev.is_action_pressed("ui_cancel"):
+			e.accept_event()
+			e.release_focus())
+	_name_edit = e
+	row.add_child(e)
+	col.add_child(row)
+	var hint := UiStyle.label("Your name goes on the board by the workshop door", UiStyle.text("medium"), 18, UiStyle.C_DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(hint)
+
+
+func _place_text() -> String:
+	var p := Records.place(str(stats.get("record_id", "")))
+	if p == 1:
+		return "First place on the board!"
+	if p > 0:
+		return "Place %d of %d" % [p, Records.board().size()]
+	return "Kept on the board"
+
+
+## Stores the typed name for the record and as the player's name (the co-op menu uses the same one).
+func _keep_name() -> void:
+	if _name_edit == null:
+		return
+	var n := _name_edit.text.strip_edges()
+	if n != str(GameSettings.get_value("name")):
+		GameSettings.set_value("name", n)
+	Records.rename(str(stats.get("record_id", "")), n)
+
+
+func _fmt(v: float, kind: String) -> String:
+	if kind == "pct":
+		return "%d%%" % int(v)
+	return UiStyle.fmt_int(int(roundf(v)))
 
 
 func _centered(c: Control) -> CenterContainer:
@@ -204,6 +286,20 @@ func _choose() -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
+	# the numbers come in one after another, counting up, with a tick each
+	for i in _reveal.size():
+		var r: Dictionary = _reveal[i]
+		var k := clampf((_age - 0.5 - i * 0.35) / 0.5, 0.0, 1.0)
+		if k <= 0.0:
+			continue
+		if r["label"].modulate.a == 0.0:
+			Audio.play("move")
+		r["label"].modulate.a = minf(1.0, k * 2.0)
+		r["value"].modulate.a = minf(1.0, k * 2.0)
+		if r["target"] >= 0.0:
+			(r["value"] as Label).text = _fmt(r["target"] * (ease(k, 0.4) if k < 1.0 else 1.0), r["fmt"])
+	if _place_label != null:
+		_place_label.text = _place_text()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -223,8 +319,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _do_play_again() -> void:
+	_keep_name()
 	play_again.emit()
 
 
 func _do_main_menu() -> void:
+	_keep_name()
 	main_menu.emit()
