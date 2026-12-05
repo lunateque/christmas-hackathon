@@ -154,15 +154,6 @@ func _build() -> void:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(head)
 	head.add_child(UiStyle.label("FIRST STEPS", UiStyle.text("bold"), 16, INK_SOFT, false))
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(spacer)
-	_pips = Control.new()
-	_pips.custom_minimum_size = Vector2(4 * 16, 20)
-	_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pips.draw.connect(_draw_pips)
-	head.add_child(_pips)
 
 	var title_box := Control.new()
 	title_box.custom_minimum_size = Vector2(0, 36)
@@ -201,6 +192,14 @@ func _build() -> void:
 	_value = UiStyle.label("", UiStyle.text("bold"), 18, INK, false)
 	_bar_row.add_child(_value)
 
+	# which task of the four: a segmented strip along the bottom of the note
+	_pips = Control.new()
+	_pips.custom_minimum_size = Vector2(0, 18)
+	_pips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pips.draw.connect(_draw_pips)
+	vb.add_child(_pips)
+
 	_pin = UiStyle.tex_rect(UiStyle.tex("pin"), Vector2(18, 18))
 	_pin.size = Vector2(18, 18)
 	# the pin and the seal ride with the card but stay out of its layout
@@ -216,7 +215,7 @@ func _build() -> void:
 
 func _place_decor() -> void:
 	_pin.position = _card.position + Vector2(WIDTH * 0.5 - 9, -8)
-	_seal.position = _card.position + Vector2(WIDTH - 86, 40)
+	_seal.position = _card.position + Vector2(WIDTH - 92, 10)
 
 
 func _draw() -> void:
@@ -229,14 +228,22 @@ func _draw_shadow_at(p: Vector2) -> void:
 
 
 func _draw_pips() -> void:
-	# one small diamond per task: done = red ink, current = brass, ahead = faint
+	# one segment per task: done = red ink, current = brass, ahead = an empty slot in the paper
+	var gap := 8.0
+	var w := floorf((_pips.size.x - gap * (_total - 1)) / _total / 2.0) * 2.0
+	var y := 6.0
 	for i in _total:
-		var c := Vector2(8 + i * 16, 10)
-		var col := RED if i < _index else (UiStyle.C_BRASS if i == _index else Color(INK_SOFT, 0.35))
-		for d in [Rect2(c + Vector2(-2, -6), Vector2(4, 12)), Rect2(c + Vector2(-6, -2), Vector2(12, 4)), Rect2(c + Vector2(-4, -4), Vector2(8, 8))]:
-			_pips.draw_rect(d, INK)
-		_pips.draw_rect(Rect2(c + Vector2(-2, -4), Vector2(4, 8)), col)
-		_pips.draw_rect(Rect2(c + Vector2(-4, -2), Vector2(8, 4)), col)
+		var r := Rect2(i * (w + gap), y, w, 10)
+		_pips.draw_rect(r, INK)
+		var inner := r.grow(-2)
+		if i < _index:
+			_pips.draw_rect(inner, RED)
+			_pips.draw_rect(Rect2(inner.position, Vector2(inner.size.x, 2)), Color("cf4a44"))
+		elif i == _index:
+			_pips.draw_rect(inner, UiStyle.C_BRASS)
+			_pips.draw_rect(Rect2(inner.position, Vector2(inner.size.x, 2)), UiStyle.C_BRASS_HI)
+		else:
+			_pips.draw_rect(inner, Color("d9ae8e"))
 
 
 func _draw_strike() -> void:
