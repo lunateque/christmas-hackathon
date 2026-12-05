@@ -26,6 +26,11 @@ var _tex_dirty := false
 var _shape_dirty := false
 var _shape_timer := 0.0
 var _refill_row := 0
+var _refill_dirty := false         # the slow refill changed heights since its last upload
+var _refill_tex_t := 0.0
+var _refill_shape_t := 0.0
+const REFILL_TEX_EVERY := 0.25      # the refill is a few mm a minute: its picture and collider need no 60 Hz
+const REFILL_SHAPE_EVERY := 1.5
 var _rng_seed := 7
 ## Online: refill runs faster with more players (NetConfig.refill_scale).
 var refill_scale := 1.0
@@ -386,6 +391,16 @@ func _cells_in(p: Vector3, radius: float) -> Array[Vector2]:
 func _physics_process(delta: float) -> void:
 	_refill(delta)
 	_shape_timer += delta
+	if _refill_dirty:
+		_refill_tex_t += delta
+		_refill_shape_t += delta
+		if _refill_tex_t >= REFILL_TEX_EVERY:
+			_refill_tex_t = 0.0
+			_tex_dirty = true
+		if _refill_shape_t >= REFILL_SHAPE_EVERY:
+			_refill_shape_t = 0.0
+			_refill_dirty = false
+			_shape_dirty = true
 	_flush(false)
 
 
@@ -402,8 +417,7 @@ func _refill(delta: float) -> void:
 			var h := heights[k]
 			if h < rest[k]:
 				heights[k] = minf(rest[k], h + step)
-				_tex_dirty = true
-				_shape_dirty = true
+				_refill_dirty = true
 		_refill_row = (_refill_row + 1) % n
 
 

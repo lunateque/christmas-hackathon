@@ -3,40 +3,26 @@ extends Node3D
 ## Falling snow around the camera and snow chunks thrown by shovels and blades.
 
 const FLAKE_AREA := Vector3(36.0, 14.0, 36.0)
+const STORM_AREA := Vector3(22.0, 10.0, 22.0)
 const BURST_POOL := 14
 
-var _flakes: CPUParticles3D
-var _storm: CPUParticles3D           # the blizzard: thick snow driven sideways (game/events.gd)
+var _flakes: MultiMeshInstance3D      # the snowfall, moved on the GPU (shaders/snowfall.gdshader)
+var _storm: MultiMeshInstance3D       # the blizzard: thick snow driven sideways (game/events.gd)
 var _flake_mat: ShaderMaterial
+var _storm_mat: ShaderMaterial
+var _storm_k := 0.0
 var _bursts: Array[CPUParticles3D] = []       # firm lumps that arc and drop
 var _powder: Array[CPUParticles3D] = []       # the fine powder that hangs and drifts
 var _next := 0
 
 
 func _ready() -> void:
-	_flakes = CPUParticles3D.new()
-	_flakes.name = "Snowfall"
-	_flakes.amount = 1400
-	_flakes.lifetime = 9.0
-	_flakes.preprocess = 9.0
-	_flakes.local_coords = false
-	_flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_flakes.emission_box_extents = FLAKE_AREA * 0.5
-	_flakes.direction = Vector3(0.25, -1.0, 0.1)
-	_flakes.spread = 12.0
-	_flakes.gravity = Vector3(0.0, -0.4, 0.0)
-	_flakes.initial_velocity_min = 0.9
-	_flakes.initial_velocity_max = 1.6
-	_flakes.scale_amount_min = 0.6
-	_flakes.scale_amount_max = 1.3
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.08, 0.08)
-	_flake_mat = ShaderMaterial.new()
-	_flake_mat.shader = load("res://shaders/snowflake.gdshader")
-	quad.material = _flake_mat
-	_flakes.mesh = quad
-	_flakes.visibility_aabb = AABB(-FLAKE_AREA, FLAKE_AREA * 2.0)
-	add_child(_flakes)
+	_flake_mat = _snow_material(FLAKE_AREA, Vector3(0.35, -1.25, 0.12), 1.0, 4.0)
+	_flakes = _snow_layer("Snowfall", 1400, 0.08, FLAKE_AREA, _flake_mat)
+	_storm_mat = _snow_material(STORM_AREA, Vector3(9.0, -2.0, 1.2), 0.2, 2.0)
+	_storm_mat.set_shader_parameter("strength", 0.0)
+	_storm = _snow_layer("Blizzard", 2600, 0.09, STORM_AREA, _storm_mat)
+	_storm.visible = false
 
 	for i in BURST_POOL:
 		var clumps := _burst_particles(_puff_material(0.12, 0.22, 1.0), 0.13)
@@ -106,11 +92,43 @@ func _fade(from: float) -> Gradient:
 
 ## Keeps the snowfall around the camera. Flakes never fall inside `no_snow` (the workshop).
 func follow(cam_pos: Vector3, no_snow: AABB) -> void:
-	_flakes.global_position = cam_pos + Vector3(0.0, 4.0, 0.0)
-	if _storm != null:
-		_storm.global_position = cam_pos + Vector3(-6.0, 2.0, 0.0)
-	_flake_mat.set_shader_parameter("box_min", no_snow.position)
-	_flake_mat.set_shader_parameter("box_max", no_snow.end)
+	for m in [_flake_mat, _storm_mat]:
+		m.set_shader_parameter("cam_pos", cam_pos)
+		m.set_shader_parameter("box_min", no_snow.position)
+		m.set_shader_parameter("box_max", no_snow.end)
+
+
+func _snow_material(area: Vector3, wind: Vector3, flutter: float, rise: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/snowfall.gdshader")
+	m.set_shader_parameter("box", area)
+	m.set_shader_parameter("wind", wind)
+	m.set_shader_parameter("flutter", flutter)
+	m.set_shader_parameter("rise", rise)
+	return m
+
+
+## `count` quads at fixed random points of a box; the shader does all the moving.
+func _snow_layer(layer_name: String, count: int, size: float, area: Vector3, mat: ShaderMaterial) -> MultiMeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	quad.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = count
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(layer_name)
+	for i in count:
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(rng.randf() * area.x, rng.randf() * area.y, rng.randf() * area.z)))
+	var mi := MultiMeshInstance3D.new()
+	mi.name = layer_name
+	mi.multimesh = mm
+	mi.top_level = true
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(-1e5, -1e3, -1e5), Vector3(2e5, 2e3, 2e5))   # never culled: the shader puts it round the camera
+	add_child(mi)
+	return mi
 
 
 ## Throws chunks of snow from `pos` towards `dir` (mostly up).
@@ -132,28 +150,21 @@ func burst(pos: Vector3, dir: Vector3, amount := 18) -> void:
 
 ## The blizzard's strength, 0..1: a second, much thicker snowfall blown sideways past the camera.
 func set_storm(k: float) -> void:
-	if _storm == null:
-		if k <= 0.0:
-			return
-		_storm = CPUParticles3D.new()
-		_storm.name = "Blizzard"
-		_storm.amount = 2600
-		_storm.lifetime = 2.4
-		_storm.local_coords = false
-		_storm.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		_storm.emission_box_extents = Vector3(10.0, 5.0, 16.0)
-		_storm.direction = Vector3(1.0, -0.25, 0.15)
-		_storm.spread = 10.0
-		_storm.gravity = Vector3(0.0, -0.6, 0.0)
-		_storm.initial_velocity_min = 7.0
-		_storm.initial_velocity_max = 11.0
-		_storm.scale_amount_min = 0.8
-		_storm.scale_amount_max = 1.8
-		var quad := QuadMesh.new()
-		quad.size = Vector2(0.09, 0.09)
-		quad.material = _flake_mat
-		_storm.mesh = quad
-		_storm.visibility_aabb = AABB(Vector3(-30, -20, -30), Vector3(60, 40, 60))
-		add_child(_storm)
-	_storm.emitting = k > 0.05
-	_storm.speed_scale = lerpf(0.6, 1.0, k)
+	_storm_k = k
+	_storm.visible = k > 0.02
+	_storm_mat.set_shader_parameter("strength", k)
+
+
+## Warm-up (game/warmup.gd): fires one burst of each kind at `pos` and draws the blizzard layer for a few
+## frames, so their shaders are compiled before the game needs them.
+func warm(pos: Vector3) -> void:
+	burst(pos, Vector3.UP, 12)
+	_storm.visible = true
+
+
+func warm_done() -> void:
+	_storm.visible = _storm_k > 0.02
+
+
+func storm_on() -> bool:
+	return _storm.visible

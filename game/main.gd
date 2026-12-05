@@ -175,6 +175,11 @@ func _ready() -> void:
 	events.name = "Events"
 	add_child(events)
 	events.setup(self)
+	if DisplayServer.get_name() != "headless":
+		var warm := Warmup.new()
+		warm.name = "Warmup"
+		add_child(warm)
+		warm.setup(self)
 	# the test scripts play longer than a session and turn it on themselves; online has no shared timer yet
 	finale.enabled = Intro.wanted() and not Net.online
 	finale.ended.connect(_on_finale_ended)
@@ -258,6 +263,10 @@ func _setup_lighting() -> void:
 	for d in world.town.find_children("*", "DirectionalLight3D", true, false):
 		_moon = d as DirectionalLight3D
 		_moon_energy = _moon.light_energy
+		# Two cascades, not four: the shadow pass drew the town four times (~640 of ~860 draw calls a frame).
+		# At 640x360 the long moon shadows look the same.
+		_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		_moon.directional_shadow_max_distance = 30.0
 		break
 	_hands_env = Environment.new()
 	_hands_env.background_mode = Environment.BG_COLOR

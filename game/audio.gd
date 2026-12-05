@@ -139,6 +139,17 @@ static func shutdown() -> void:
 func _enter_tree() -> void:
 	_inst = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_preload_all()
+
+
+## Loads every sound up front: loaded on its first play, a sound stalls that frame (the first dig, the
+## avalanche, the thieves).
+func _preload_all() -> void:
+	for id in SOUNDS:
+		for f in SOUNDS[id]["files"]:
+			_stream(f)
+	for id in LOOPS:
+		_stream(LOOPS[id]["file"])
 
 
 func _exit_tree() -> void:
