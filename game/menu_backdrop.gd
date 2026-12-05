@@ -22,18 +22,21 @@ const STILL_LIFE := [
 	{"model": "present_red", "at": Vector3(1.05, 0.42, 3.6), "yaw": 15.0, "scale": 0.5, "clean": true},
 	{"model": "present_green", "at": Vector3(1.65, 0.42, 3.9), "yaw": -20.0, "scale": 0.45, "clean": true},
 	{"model": "present_cream", "at": Vector3(1.3, 0.75, 3.7), "yaw": 40.0, "scale": 0.36, "clean": true},
-	{"model": "shovel", "at": Vector3(-0.25, 0.3, 3.3), "yaw": -15.0, "scale": 1.0, "tilt": 12.0, "clean": true},
-	{"model": "table_lantern", "at": Vector3(0.35, 0.0, 2.9), "yaw": 30.0, "scale": 1.2, "clean": true},
+	{"model": "shovel", "at": Vector3(0.55, 0.3, 3.0), "yaw": -15.0, "scale": 1.0, "tilt": 12.0, "clean": true},
+	{"model": "table_lantern", "at": Vector3(0.85, 0.0, 2.55), "yaw": 30.0, "scale": 1.2, "clean": true},
 	{"model": "lamp_post", "at": Vector3(2.9, 0.0, 3.3), "yaw": -60.0, "scale": 0.95},
 	{"model": "present_red", "at": Vector3(-1.75, 0.0, 2.0), "yaw": -25.0, "scale": 0.5, "clean": true},
 	{"model": "present_green", "at": Vector3(-1.35, 0.0, 1.6), "yaw": 30.0, "scale": 0.38, "clean": true},
-	{"model": "env_snowman", "at": Vector3(-1.2, 0.62, 12.0), "yaw": 160.0, "scale": 1.0},
+	{"model": "env_snowman", "at": Vector3(-2.3, -0.05, 11.0), "yaw": 160.0, "scale": 1.0},
+	# The hero, sitting in the drift and leaning back, like in the concept (a block toy, see NutcrackerToy).
+	{"toy": "nutcracker", "at": Vector3(-0.15, -0.05, 2.85), "yaw": 200.0, "scale": 1.0},
 ]
 ## Soft snowdrifts in the foreground: camera-space centre (y above the snow) and radii (x, height, z).
 const DRIFTS := [
 	{"at": Vector3(2.0, -0.15, 3.4), "size": Vector3(3.0, 0.5, 1.6)},
 	{"at": Vector3(-2.6, -0.15, 3.0), "size": Vector3(2.4, 0.45, 1.5)},
 	{"at": Vector3(0.2, -0.25, 2.2), "size": Vector3(2.6, 0.4, 1.0)},
+	{"at": Vector3(-0.1, -0.2, 3.35), "size": Vector3(1.1, 0.55, 0.7)},   # the drift the nutcracker leans on
 ]
 
 var world: World
@@ -150,11 +153,15 @@ func _build_still_life() -> void:
 	world.add_child(holder)
 	var yaw0 := _cam_base.basis.get_euler().y
 	for s in STILL_LIFE:
-		var path := "res://assets/models/%s.glb" % s["model"]
-		if not ResourceLoader.exists(path):
-			push_warning("MenuBackdrop: missing model " + path)
-			continue
-		var n := (load(path) as PackedScene).instantiate() as Node3D
+		var n: Node3D
+		if s.has("toy"):
+			n = NutcrackerToy.build(true)
+		else:
+			var path := "res://assets/models/%s.glb" % s["model"]
+			if not ResourceLoader.exists(path):
+				push_warning("MenuBackdrop: missing model " + path)
+				continue
+			n = (load(path) as PackedScene).instantiate() as Node3D
 		holder.add_child(n)
 		n.global_position = _ground_point(s["at"])
 		n.rotation = Vector3(deg_to_rad(s.get("tilt", 0.0)), yaw0 + deg_to_rad(s["yaw"]), 0.0)
@@ -181,4 +188,4 @@ func _build_still_life() -> void:
 	glow.light_energy = 1.6
 	glow.omni_range = 4.5
 	holder.add_child(glow)
-	glow.global_position = _ground_point(Vector3(0.35, 0.55, 2.9))
+	glow.global_position = _ground_point(Vector3(0.55, 0.55, 2.6))

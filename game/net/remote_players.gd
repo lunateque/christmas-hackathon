@@ -7,11 +7,6 @@ extends Node3D
 ## Positions are smoothed towards the latest state.
 
 const SMOOTH := 12.0
-const C_RED := Color("b02a31")
-const C_CREAM := Color("f6e6cf")
-const C_INK := Color("17131c")
-const C_SKIN := Color("d9ae8e")
-const C_BRASS := Color("dca93a")
 const C_WOOD := Color("6f4528")
 
 var names := {}       # id -> name
@@ -81,17 +76,7 @@ func _make(id: int) -> Dictionary:
 	add_child(root)
 	var body := Node3D.new()
 	root.add_child(body)
-	# Wooden nutcracker toy out of blocks: boots, white trousers, red jacket with brass belt, face, tall hat.
-	_box(body, Vector3(0.36, 0.16, 0.26), Vector3(0, 0.08, 0.03), C_INK)
-	_box(body, Vector3(0.34, 0.62, 0.22), Vector3(0, 0.47, 0), C_CREAM)
-	_box(body, Vector3(0.46, 0.52, 0.30), Vector3(0, 1.0, 0), C_RED)
-	_box(body, Vector3(0.48, 0.07, 0.32), Vector3(0, 0.8, 0), C_BRASS)
-	_box(body, Vector3(0.12, 0.46, 0.14), Vector3(-0.30, 1.0, 0), C_RED)
-	_box(body, Vector3(0.12, 0.46, 0.14), Vector3(0.30, 1.0, 0), C_RED)
-	_box(body, Vector3(0.30, 0.28, 0.28), Vector3(0, 1.41, 0), C_SKIN)
-	_box(body, Vector3(0.22, 0.06, 0.04), Vector3(0, 1.36, -0.15), C_CREAM)     # moustache
-	_box(body, Vector3(0.32, 0.36, 0.30), Vector3(0, 1.73, 0), C_INK)           # shako
-	_box(body, Vector3(0.34, 0.05, 0.32), Vector3(0, 1.57, 0), C_BRASS)
+	body.add_child(NutcrackerToy.build())
 	var hand := Node3D.new()
 	hand.position = Vector3(0.32, 0.82, -0.18)
 	body.add_child(hand)
@@ -111,19 +96,6 @@ func _make(id: int) -> Dictionary:
 	root.add_child(label)
 	return {"root": root, "body": body, "hand": hand, "item": "", "label": label, "target": Vector3.ZERO,
 		"yaw": 0.0, "sled": null, "sled_target": Vector3.ZERO, "machines": {}}
-
-
-func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.9
-	bm.material = mat
-	mi.mesh = bm
-	mi.position = pos
-	parent.add_child(mi)
 
 
 func _hold(a: Dictionary, item: String, look: String) -> void:
