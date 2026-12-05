@@ -1,7 +1,7 @@
 class_name Npcs
 extends Node3D
 ## The townsfolk: Nutcracker characters standing around the town, each busy with something (warming hands at a
-## lantern, throwing snowballs, arguing, selling candy, sweeping, checking the clock). Walk up and press E: a paper
+## lantern, arguing, selling candy). Walk up and press E: a paper
 ## note at the bottom of the screen shows what they say, one line per press, round and round.
 ## They stand on the snow (their feet follow its surface as it is dug) and only the player bumps into them.
 
@@ -10,16 +10,14 @@ const CARD_RANGE := 5.0             # walk further than this and the note goes a
 const TURN_SPEED := 5.0
 const SNOW_STEP := 0.25             # seconds between snow height checks
 const WALK_ONLY_LAYER := 32         # see player.gd: small decor only the player bumps into
+const FAIRY_HOVER := 0.35           # the Sugar Plum Fairy flies: her feet this far above the snow
 
 ## kind, display name, position (x, z), the point it faces (x, z)
 const PEOPLE := [
 	{"id": "clara", "name": "Clara", "pos": Vector2(-7.6, 26.0), "face": Vector2(-6.9, 27.0)},
-	{"id": "fritz", "name": "Fritz", "pos": Vector2(12.2, 11.8), "face": Vector2(14.0, 13.5)},
 	{"id": "soldier", "name": "Toy soldier", "pos": Vector2(3.2, -1.4), "face": Vector2(4.8, 0.2)},
 	{"id": "mouse_king", "name": "Mouse King", "pos": Vector2(4.8, 0.2), "face": Vector2(3.2, -1.4)},
 	{"id": "fairy", "name": "Sugar Plum Fairy", "pos": Vector2(-15.9, -0.5), "face": Vector2(-11.0, -0.5)},
-	{"id": "gingerbread", "name": "Gingerbread man", "pos": Vector2(-2.6, -13.2), "face": Vector2(-1.0, -12.0)},
-	{"id": "drosselmeyer", "name": "Drosselmeyer", "pos": Vector2(-7.4, -14.6), "face": Vector2(-2.0, -24.0)},
 ]
 
 const LINES := {
@@ -27,11 +25,6 @@ const LINES := {
 		"I asked for a pony. I got a man who cracks walnuts with his face.",
 		"This lantern is the only one in town who gets me.",
 		"You look tired. Have you tried not shoveling?",
-	],
-	"fritz": [
-		"About your jaw. That was the old you. Let's not dig it up.",
-		"I'm not throwing snowballs. I'm moving snow from here to your face.",
-		"Mom says if I'm good I can break something new next year.",
 	],
 	"mouse_king": [
 		"Those mice don't work for me. They work with me. It's a tax thing.",
@@ -42,21 +35,12 @@ const LINES := {
 		"They sent me here from Karaganda to toughen up. I'm in short sleeves.",
 		"You call this a blizzard? In Karaganda we call this Tuesday.",
 		"My mom in Karaganda thinks I'm a general. Don't tell her about the shovel.",
+		"The snow here is imported. Kazakhstan had too much and we said yes.",
 	],
 	"fairy": [
 		"Sugar plums, two acorns each. No, I don't know what a sugar plum is either.",
 		"Forty years of ballet and now I sell candy in the cold. Same shoes.",
 		"The card machine froze. Acorns only.",
-	],
-	"gingerbread": [
-		"I sweep so nobody sees the crumbs. Those are mine. That's my leg.",
-		"Everyone wants a bite. Nobody wants to talk.",
-		"Baked yesterday. Today I have a job and back pain.",
-	],
-	"drosselmeyer": [
-		"I made that clock. Midnight comes when I say so. Hurry anyway.",
-		"I built you, kid. The jaw is under warranty. The back isn't.",
-		"The snow is imported. Kazakhstan had too much and we said yes.",
 	],
 }
 
@@ -64,10 +48,6 @@ var main: Node
 var people: Array = []              # {id, name, fig, root, parts, yaw, home_yaw, line, t, ...}
 var talking: Dictionary = {}        # the one whose note is up
 var _snow_t := 0.0
-var _ball: MeshInstance3D           # Fritz's snowball in flight
-var _ball_t := -1.0
-var _ball_from := Vector3.ZERO
-var _ball_to := Vector3.ZERO
 var _card: NpcCard
 var _dressed := false
 
@@ -97,21 +77,10 @@ func setup(main_node: Node) -> void:
 		var anim: AnimationPlayer = fig["parts"].get("anim")
 		if anim != null and anim.has_animation("idle"):
 			anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
+			anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL   # advanced in _animate
 			anim.play("idle")
 		people.append({"id": p["id"], "name": p["name"], "root": root, "parts": fig["parts"], "fig": fig,
-				"yaw": yaw, "home_yaw": yaw, "line": -1, "t": randf() * 10.0, "snow_y": 0.0})
-	_ball = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.075
-	sm.height = 0.15
-	sm.radial_segments = 8
-	sm.rings = 4
-	_ball.mesh = sm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("e9eef8")
-	_ball.material_override = m
-	_ball.visible = false
-	add_child(_ball)
+				"yaw": yaw, "home_yaw": yaw, "line": -1, "t": float(people.size()) * 2.7, "snow_y": 0.0})
 	_card = NpcCard.new()
 	_card.name = "NpcCard"
 	main.add_child(_card)
@@ -172,8 +141,7 @@ func update(delta: float) -> void:
 			target = atan2(-d.x, -d.z)
 		p["yaw"] = lerp_angle(float(p["yaw"]), target, minf(1.0, delta * TURN_SPEED))
 		r.rotation.y = p["yaw"]
-		_animate(p, float(p["t"]), listening)
-	_fly_ball(delta)
+		_animate(p, float(p["t"]), listening, delta)
 	if not talking.is_empty():
 		var r: Node3D = talking["root"]
 		var far := Vector2(r.global_position.x - player_pos.x, r.global_position.z - player_pos.z).length() > CARD_RANGE
@@ -198,156 +166,107 @@ func _follow_snow(snap: bool) -> void:
 
 
 # ------------------------------------------------------------------ what each one does
-func _animate(p: Dictionary, t: float, listening: bool) -> void:
+## Bones are posed in skeleton space. A Tripo character faces +X there, its left is -Z and up is +Y.
+## So: arm down from the T-pose is a turn about X, a swing forward is a turn about Z, inward about Y.
+func _animate(p: Dictionary, t: float, listening: bool, delta: float) -> void:
 	var parts: Dictionary = p["parts"]
-	var calm := 0.35 if listening else 1.0      # listening: the busy motion settles down
+	var skel: Skeleton3D = p["fig"].get("skel")
+	# whose turn it is in the argument: 1 = the soldier talks, 0 = the Mouse King; eased, never a jump
+	var soldier_turn := 1.0 if fmod(t, 6.0) < 3.0 else 0.0
+	if listening:
+		soldier_turn = 1.0 if p["id"] == "mouse_king" else 0.0      # whoever listens to the player keeps still
+	p["w"] = move_toward(float(p.get("w", soldier_turn)), soldier_turn, delta * 2.0)
+	var w := smoothstep(0.0, 1.0, float(p["w"]))
+	if p["id"] == "mouse_king":     # the thief's idle animation; on his turn he leans in and waves his head about
+		var anim: AnimationPlayer = parts.get("anim")
+		if anim != null:
+			anim.advance(delta)
+		if skel != null:
+			var k := 1.0 - w
+			_bone(skel, "Spine", _fwd(9.0 * k) * _yaw(sin(t * 3.0) * 8.0 * k))
+			_bone(skel, "Head", _side(sin(t * 4.5) * 9.0 * k))
+		return
+	if skel == null:
+		return
+	skel.reset_bone_poses()
+	var calm := 0.3 if listening else 1.0
 	match p["id"]:
 		"clara":     # rubs her hands in front of the lantern, shifts from foot to foot
-			var rub := sin(t * 9.0) * 8.0 * calm
-			_rot(parts, "arm_l", Vector3(62.0, 0.0, -18.0 + rub))
-			_rot(parts, "arm_r", Vector3(62.0, 0.0, 18.0 + rub))
-			_rot(parts, "body", Vector3(0.0, 0.0, sin(t * 1.3) * 3.0))
-			_rot(parts, "head", Vector3(-6.0 + sin(t * 0.7) * 4.0, sin(t * 0.45) * 10.0, 0.0))
-		"fritz":
-			_fritz(p, parts, t, listening)
-		"soldier":   # shivers all the time; argues in turns with the Mouse King
-			var shiver := sin(t * 47.0) * 1.6
-			var mine := fmod(t, 6.0) < 3.0 and not listening
-			_rot(parts, "body", Vector3(0.0, 0.0, shiver))
-			if mine:
-				var jab := sin(t * 8.0) * 12.0
-				_rot(parts, "arm_r", Vector3(78.0 + jab, 0.0, 4.0))
-				_rot(parts, "arm_l", Vector3(20.0, 0.0, -10.0))
-				_rot(parts, "head", Vector3(0.0, 0.0, sin(t * 4.0) * 6.0))
-			else:     # hugs himself
-				_rot(parts, "arm_r", Vector3(70.0, 0.0, 48.0 + shiver))
-				_rot(parts, "arm_l", Vector3(70.0, 0.0, -48.0 - shiver))
-				_rot(parts, "head", Vector3(8.0, 0.0, shiver))
-		"mouse_king":
-			var turn := fmod(t, 6.0) >= 3.0 and not listening
-			var body: Node3D = parts.get("body")
-			if body != null:
-				body.rotation_degrees = Vector3(-8.0 if turn else 2.0, sin(t * 5.0) * 10.0 if turn else 0.0, sin(t * 2.0) * 3.0)
-			var cape: Node3D = parts.get("cape")
-			if cape != null:
-				cape.rotation_degrees.x = 8.0 + sin(t * 2.3) * 3.0
-		"fairy":     # up on her toes, offering a sugar plum to whoever passes
+			var rub := sin(t * 9.0) * 9.0 * calm
+			_bone(skel, "Spine", _fwd(4.0) * _side(sin(t * 1.3) * 3.0))
+			if listening:
+				_arms_down(skel, 0.0)
+			else:
+				_arm(skel, "Left", 70.0, 60.0, 28.0 + rub, 35.0)
+				_arm(skel, "Right", 70.0, 60.0, 28.0 - rub, 35.0)
+			_bone(skel, "Head", _yaw(sin(t * 0.45) * 12.0) * _nod(6.0 + sin(t * 0.7) * 4.0))
+		"fairy":     # hovers by her stall flapping her wings, offering a sugar plum to whoever passes
 			var cycle := fmod(t, 4.0)
 			var offer := smoothstep(0.0, 0.6, cycle) * (1.0 - smoothstep(2.6, 3.4, cycle))
 			if listening:
 				offer = 1.0
-			_rot(parts, "arm_r", Vector3(85.0 * offer, 0.0, 10.0 - 6.0 * offer))
-			_rot(parts, "arm_l", Vector3(10.0, 0.0, -30.0 - 50.0 * (1.0 - offer)))
-			var lift := (sin(t * 2.0) * 0.5 + 0.5) * 0.06
-			_pos_y(parts, "body", 0.64 + lift)
-			_pos_y(parts, "leg_l", 0.64 + lift)
-			_pos_y(parts, "leg_r", 0.64 + lift)
-			_rot(parts, "head", Vector3(0.0, sin(t * 0.8) * 14.0, sin(t * 1.6) * 5.0))
-		"gingerbread":   # sweeps side to side, every few strokes straightens his back
-			var stroke := sin(t * 3.2) * calm
-			var rest := fmod(t, 9.0) > 7.5
-			if rest or listening:
-				_rot(parts, "broom", Vector3(10.0, 0.0, 0.0))
-				_rot(parts, "body", Vector3(14.0, 0.0, 0.0))     # leans back, hand on the back
-				_rot(parts, "arm_l", Vector3(-30.0, 0.0, -20.0))
-				_rot(parts, "arm_r", Vector3(50.0, 0.0, 30.0))
-				_rot(parts, "head", Vector3(10.0, 0.0, 0.0))
-			else:
-				_rot(parts, "broom", Vector3(25.0, 0.0, stroke * 30.0))
-				_rot(parts, "body", Vector3(-12.0, stroke * 12.0, 0.0))
-				_rot(parts, "arm_l", Vector3(55.0, 0.0, 30.0 + stroke * 12.0))
-				_rot(parts, "arm_r", Vector3(55.0, 0.0, -30.0 + stroke * 12.0))
-				_rot(parts, "head", Vector3(-6.0, -stroke * 8.0, 0.0))
-		"drosselmeyer":   # checks his pocket watch against the town clock, taps a foot
-			var c := fmod(t, 7.0)
-			var watch := smoothstep(0.0, 0.5, c) * (1.0 - smoothstep(3.5, 4.0, c))
-			if listening:
-				watch = 0.0
-			_rot(parts, "arm_l", Vector3(80.0 * watch, 0.0, -25.0 * watch))
-			_rot(parts, "arm_r", Vector3(0.0, 0.0, 6.0))
-			var look_up := smoothstep(2.0, 2.4, c) * (1.0 - smoothstep(3.4, 3.8, c))
-			_rot(parts, "head", Vector3(-20.0 * watch * (1.0 - look_up) + 25.0 * look_up, 18.0 * watch * (1.0 - look_up), 0.0))
-			var tap := maxf(0.0, sin(t * 7.0)) * 12.0 if c > 4.2 and c < 6.2 else 0.0
-			_rot(parts, "leg_r", Vector3(-tap, 0.0, 0.0))
+			# resting, the arm is held out clear of the puffy skirt; offering, it reaches forward
+			_arm(skel, "Right", lerpf(58.0, 80.0, offer), lerpf(8.0, 75.0, offer), lerpf(-10.0, 10.0, offer), lerpf(15.0, 20.0, offer))
+			_arm(skel, "Left", 45.0 + 8.0 * sin(t * 1.1), 10.0, -8.0, 25.0)       # held out, like on stage
+			(parts["body"] as Node3D).position.y = FAIRY_HOVER + sin(t * 2.2) * 0.06
+			_bone(skel, "Spine", _side(sin(t * 1.6) * 3.0))
+			_bone(skel, "Head", _yaw(sin(t * 0.8) * 16.0) * _side(sin(t * 1.6) * 5.0))
+			var flap := sin(t * 16.0) * 28.0
+			_bone(skel, "WingL", Basis(Vector3.UP, deg_to_rad(12.0 + flap)))
+			_bone(skel, "WingR", Basis(Vector3.UP, deg_to_rad(-12.0 - flap)))
+			for leg in ["LeftUpLeg", "RightUpLeg"]:      # toes pointed down, legs a little apart in the air
+				_bone(skel, leg, _fwd(-8.0))
+		"soldier":   # cold: shoulders up, every few seconds a shudder; argues with the Mouse King in turns
+			var c := fmod(t + 1.3, 4.2)
+			var burst := smoothstep(0.0, 0.15, c) * (1.0 - smoothstep(0.7, 1.0, c))
+			var shiver := sin(t * 21.0) * 2.2 * burst
+			_bone(skel, "Spine", _side(shiver))
+			_bone(skel, "LeftShoulder", Basis(Vector3.RIGHT, deg_to_rad(7.0 + 4.0 * burst)))     # hunched up
+			_bone(skel, "RightShoulder", Basis(Vector3.RIGHT, deg_to_rad(-7.0 - 4.0 * burst)))
+			# blends between jabbing a finger at the Mouse King (w = 1) and arms crossed tight on the chest (w = 0)
+			var jab := sin(t * 5.0) * 10.0 * w
+			var rub := sin(t * 3.0) * 5.0 * (1.0 - w)
+			_arm(skel, "Right", 80.0 + 5.0 * w, lerpf(18.0, 80.0, w) + jab, lerpf(8.0, 0.0, w), lerpf(95.0, 10.0, w), lerpf(78.0 + rub, 0.0, w))
+			_arm(skel, "Left", 80.0, lerpf(22.0, 15.0, w), lerpf(8.0, 0.0, w), lerpf(95.0, 30.0, w), lerpf(70.0 - rub, 0.0, w))
+			_bone(skel, "Head", _nod(10.0 * (1.0 - w)) * _side(sin(t * 3.0) * 6.0 * w + shiver))
 
 
-## Bends down, packs a snowball, winds up and throws it at the snowman. Round and round.
-func _fritz(p: Dictionary, parts: Dictionary, t: float, listening: bool) -> void:
-	var ball: Node3D = parts.get("ball")
-	if listening:
-		_rot(parts, "body", Vector3.ZERO)
-		_rot(parts, "arm_r", Vector3(20.0, 0.0, 0.0))
-		_rot(parts, "arm_l", Vector3(0.0, 0.0, -6.0))
-		_rot(parts, "leg_l", Vector3.ZERO)
-		_rot(parts, "leg_r", Vector3.ZERO)
-		_pos_y(parts, "body", 0.45)
-		if ball != null:
-			ball.visible = true       # keeps it behind his back, sort of
-		p["thrown"] = false
+## One arm: lowered from the T-pose by `down` degrees, swung forward, turned inward across the body; the forearm
+## bent forward and up by `bend`, then turned inward across the body by `fore_in`.
+func _arm(skel: Skeleton3D, side: String, down: float, forward: float, inward: float, bend: float, fore_in := 0.0) -> void:
+	var s := -1.0 if side == "Left" else 1.0       # the left arm lies along -Z
+	_bone(skel, side + "Arm", Basis(Vector3.UP, deg_to_rad(inward) * s) * Basis(Vector3.BACK, deg_to_rad(forward)) * Basis(Vector3.RIGHT, deg_to_rad(down) * s))
+	_bone(skel, side + "ForeArm", Basis(Vector3.UP, deg_to_rad(fore_in) * s) * Basis(Vector3.BACK, deg_to_rad(bend)))
+
+
+func _arms_down(skel: Skeleton3D, forward: float) -> void:
+	_arm(skel, "Left", 82.0, forward, 0.0, 8.0)
+	_arm(skel, "Right", 82.0, forward, 0.0, 8.0)
+
+
+func _fwd(deg: float) -> Basis:      # lean forward (top towards +X)
+	return Basis(Vector3.BACK, deg_to_rad(-deg))
+
+
+func _nod(deg: float) -> Basis:      # head down
+	return Basis(Vector3.BACK, deg_to_rad(-deg))
+
+
+func _side(deg: float) -> Basis:     # lean to a side
+	return Basis(Vector3.RIGHT, deg_to_rad(deg))
+
+
+func _yaw(deg: float) -> Basis:      # turn left
+	return Basis(Vector3.UP, deg_to_rad(deg))
+
+
+## Turns a bone by `d` (in skeleton space) on top of its current pose (the rest pose after reset_bone_poses, or
+## the frame of an animation) and what it inherits from its parent.
+func _bone(skel: Skeleton3D, bone: String, d: Basis) -> void:
+	var i := skel.find_bone("mixamorig_" + bone)
+	if i < 0:
 		return
-	var c := fmod(t, 3.4)
-	var bend := smoothstep(0.0, 0.5, c) * (1.0 - smoothstep(0.9, 1.3, c))
-	_rot(parts, "body", Vector3(-55.0 * bend, 0.0, 0.0))
-	_rot(parts, "leg_l", Vector3(25.0 * bend, 0.0, 0.0))
-	_rot(parts, "leg_r", Vector3(25.0 * bend, 0.0, 0.0))
-	_pos_y(parts, "body", 0.45 - 0.08 * bend)
-	var arm_l := 40.0 * bend
-	var arm_r := 40.0 * bend
-	if c > 1.3 and c < 1.9:          # packs it with both hands
-		var pack := sin((c - 1.3) * 30.0) * 8.0
-		arm_l = 55.0 + pack
-		arm_r = 55.0 - pack
-	elif c >= 1.9 and c < 2.5:       # winds up
-		var k := smoothstep(1.9, 2.4, c)
-		arm_r = lerpf(55.0, -150.0, k)
-		arm_l = lerpf(55.0, 30.0, k)
-	elif c >= 2.5 and c < 2.8:       # throws
-		var k := smoothstep(2.5, 2.62, c)
-		arm_r = lerpf(-150.0, 70.0, k)
-		arm_l = 30.0
-	elif c >= 2.8:
-		arm_r = lerpf(70.0, 0.0, smoothstep(2.8, 3.4, c))
-		arm_l = lerpf(30.0, 0.0, smoothstep(2.8, 3.4, c))
-	_rot(parts, "arm_l", Vector3(arm_l, 0.0, -6.0))
-	_rot(parts, "arm_r", Vector3(arm_r, 0.0, 6.0))
-	if ball != null:
-		ball.visible = c > 0.9 and c < 2.56
-	if c >= 2.56 and not p.get("thrown", false):
-		p["thrown"] = true
-		if ball != null:
-			_throw_ball(ball.global_position, Vector3(14.0, (p["root"] as Node3D).position.y + 1.3, 13.5))
-	elif c < 2.5:
-		p["thrown"] = false
-
-
-func _throw_ball(from: Vector3, to: Vector3) -> void:
-	_ball_from = from
-	_ball_to = to
-	_ball_t = 0.0
-	_ball.global_position = from
-	_ball.visible = true
-
-
-func _fly_ball(delta: float) -> void:
-	if _ball_t < 0.0:
-		return
-	_ball_t += delta / 0.45
-	if _ball_t >= 1.0:
-		_ball_t = -1.0
-		_ball.visible = false
-		return
-	var p := _ball_from.lerp(_ball_to, _ball_t)
-	p.y += sin(_ball_t * PI) * 0.6
-	_ball.global_position = p
-
-
-func _rot(parts: Dictionary, part: String, deg: Vector3) -> void:
-	var n: Node3D = parts.get(part)
-	if n != null:
-		n.rotation_degrees = deg
-
-
-func _pos_y(parts: Dictionary, part: String, y: float) -> void:
-	var n: Node3D = parts.get(part)
-	if n != null:
-		n.position.y = y
+	var parent := skel.get_bone_parent(i)
+	var pg := skel.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis.IDENTITY
+	var g := d * pg * Basis(skel.get_bone_pose_rotation(i))
+	skel.set_bone_pose_rotation(i, (pg.inverse() * g).get_rotation_quaternion())

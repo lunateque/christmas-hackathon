@@ -23,10 +23,28 @@ func _run() -> void:
 		stand.y = main.snow.depth_at(stand.x, stand.z) + 0.1
 		bot.player().place(Transform3D(Basis.looking_at(r.global_position - stand, Vector3.UP), stand))
 		await bot.frames(4)
-		await bot.look_at_point(r.global_position + Vector3.UP * 0.9)
+		var aim_at := r.global_position + Vector3.UP * 0.9
+		var d: Vector3 = aim_at - main.cam.global_position
+		bot.player().yaw = atan2(-d.x, -d.z)
+		bot.player().pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		await bot.frames(2)
+		await bot.look_at_point(aim_at)
 		await bot.frames(20)
 		bot.check(("Talk to " + str(p["name"])) in bot.prompt_texts(), "%s: Talk prompt (%s)" % [p["name"], bot.prompt_texts()])
 		await bot.shot("npc_%s_0" % p["id"])
+		if p["id"] == "fairy" and bot.shots_dir != "":     # her wings, from behind and to the side
+			for k in 3:
+				var eye := r.global_position - fwd * 1.6 + side * 1.4
+				bot.player().place(Transform3D(Basis.looking_at(r.global_position - eye, Vector3.UP), eye))
+				var aim2: Vector3 = r.global_position + Vector3.UP * 1.2
+				var d2: Vector3 = aim2 - main.cam.global_position
+				bot.player().yaw = atan2(-d2.x, -d2.z)
+				bot.player().pitch = atan2(d2.y, Vector2(d2.x, d2.z).length())
+				await bot.frames(4 + k * 5)
+				await bot.shot("npc_fairy_back_%d" % k)
+			bot.player().place(Transform3D(Basis.looking_at(r.global_position - stand, Vector3.UP), stand))
+			await bot.frames(4)
+			await bot.look_at_point(aim_at)
 		await bot.tap(KEY_E)
 		await bot.frames(30)
 		var lines: Array = Npcs.LINES[p["id"]]
