@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Faces -Z, origin at the feet.
 
 const MODEL := "res://assets/models/mouse_thief.glb"
+const ACORN := "res://assets/models/acorn.glb"
 const HEIGHT := 0.95                 # metres, about half the nutcracker
 const CHASE_SPEED := 3.6             # the player walks 4.8: you can always catch one
 const FLEE_SPEED := 3.0             # slowed by the bucket and the acorns: a chase you win
@@ -32,6 +33,12 @@ var _skel: Skeleton3D
 var _hand_r := -1
 var _hand_l := -1
 var _anim_now := ""
+var _anim_acc := 0.0
+static var _fingers_cut := false
+const ANIM_STEP := 1.0 / 15.0         # the skeleton is posed 15 times a second (8 when far): a toy's jerky run,
+const ANIM_STEP_FAR := 1.0 / 8.0      # and a third of the cost (3 skinned mice took ~5 ms a frame at 60 Hz)
+const FAR := 18.0
+const FINGER_BONES := ["Thumb", "Index", "Middle", "Ring", "Pinky"]
 var _hop := 0.0
 
 
@@ -48,6 +55,9 @@ func _ready() -> void:
 	_model = _load_model()
 	add_child(_model)
 	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _anim != null:
+		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_cut_finger_tracks()
 	_skel = _find_skeleton(_model)
 	if _skel != null:
 		for b in _skel.get_bone_count():
@@ -57,6 +67,22 @@ func _ready() -> void:
 			elif bn.ends_with("LeftHand"):
 				_hand_l = b
 	_play("run")
+
+
+## The fingers are 30 of the 67 bones and never seen at this size: their tracks go (once, the animations are
+## shared by all the mice).
+func _cut_finger_tracks() -> void:
+	if _fingers_cut:
+		return
+	_fingers_cut = true
+	for a in _anim.get_animation_list():
+		var anim := _anim.get_animation(a)
+		for t in range(anim.get_track_count() - 1, -1, -1):
+			var path := str(anim.track_get_path(t))
+			for f in FINGER_BONES:
+				if f in path:
+					anim.remove_track(t)
+					break
 
 
 func _find_skeleton(n: Node) -> Skeleton3D:
@@ -168,6 +194,29 @@ func _hold_in_hands() -> void:
 		_acorn.global_transform = Transform3D(upright, h - Vector3(0, 0.13, 0))
 
 
+## Out of the game until sent: hidden, not moving, nothing carried.
+func park() -> void:
+	drop_carry()
+	visible = false
+	set_physics_process(false)
+	process_mode = Node.PROCESS_MODE_DISABLED
+	global_position = Vector3(0, -50, 0)
+	velocity = Vector3.ZERO
+
+
+## Back in the game at `pos`, ready to chase.
+func unpark(pos: Vector3) -> void:
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
+	state = State.CHASE
+	age = 0.0
+	stuck = 0.0
+	loot_acorns = 0
+	loot_snow = 0.0
+	global_position = pos
+	velocity = Vector3.ZERO
+
+
 func has_loot() -> bool:
 	return loot_acorns > 0 or loot_snow > 0.0
 
@@ -201,6 +250,13 @@ func step(delta: float) -> void:
 	var moved := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 	stuck = stuck + delta if v.length() > 0.1 and moved < 0.4 else 0.0
 	_play("run" if v.length() > 0.1 else "idle")
+	if _anim != null:
+		_anim_acc += delta
+		var cam := get_viewport().get_camera_3d()
+		var far := cam != null and cam.global_position.distance_to(global_position) > FAR
+		if _anim_acc >= (ANIM_STEP_FAR if far else ANIM_STEP):
+			_anim.advance(_anim_acc)
+			_anim_acc = 0.0
 	if _anim == null and _model != null:
 		_hop += delta * 14.0 * (1.0 if v.length() > 0.1 else 0.0)
 		_model.position.y = absf(sin(_hop)) * 0.08

@@ -44,7 +44,7 @@ func _blizzard() -> void:
 	await bot.seconds(Events.BLIZZARD_RAMP + 1.0)
 	bot.check(ev().storm > 0.95, "it blows at full strength (%.2f)" % ev().storm)
 	bot.check(main._env.fog_density > density0 and main._env.fog_depth_end < 40.0, "the fog closes in (opacity %.2f -> %.2f, thick by %.0f m)" % [density0, main._env.fog_density, main._env.fog_depth_end])
-	bot.check(main.fx._storm != null and main.fx._storm.emitting, "the storm snow is falling")
+	bot.check(main.fx.storm_on(), "the storm snow is falling")
 	bot.check(s.storm_refill > 0.02, "dug ground fills back fast (%.2f m/min)" % s.storm_refill)
 	var storm_db: float = Audio._inst._loops["storm"].volume_db
 	bot.check(storm_db > -20.0, "the storm howls (%.1f dB)" % storm_db)
@@ -59,7 +59,7 @@ func _blizzard() -> void:
 	await bot.seconds(1.0)
 	bot.check(not ev().blizzard_active() and ev().storm < 0.01, "the blizzard lifts (%.2f)" % ev().storm)
 	bot.check(absf(main._env.fog_density - density0) < 0.0005 and main._env.fog_depth_end > 300.0, "the fog is back to the night (%.2f, %.0f m)" % [main._env.fog_density, main._env.fog_depth_end])
-	bot.check(not main.fx._storm.emitting and s.storm_refill == 0.0, "the storm snow and the fast refill stop")
+	bot.check(not main.fx.storm_on() and s.storm_refill == 0.0, "the storm snow and the fast refill stop")
 
 
 func _avalanche() -> void:

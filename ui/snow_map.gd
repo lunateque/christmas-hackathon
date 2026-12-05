@@ -74,6 +74,7 @@ func setup(game: Node) -> void:
 	_hide_snow_from_map()
 	_build_view()
 	_town.texture = _view.get_texture()
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE   # drawn once at the start: its first draw compiles shaders (a freeze if done when M is pressed)
 
 
 func is_open() -> bool:

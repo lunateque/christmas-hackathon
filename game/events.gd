@@ -47,12 +47,24 @@ var _aval_done := 0.0               # how far the wave front has come, 0..1
 var _aval_left := 0.0               # m3 the wave still carries
 var _aval_from_far := true
 var thieves: Array[MouseThief] = []
+var _pool: Array[MouseThief] = []     # parked thieves, ready to run
 var _bucket_scene: PackedScene
 var _acorn_scene: PackedScene
 
 
 func setup(main_node: Node) -> void:
 	main = main_node
+	# the thieves are made now and kept out of sight: three skinned models made in one frame stalled the
+	# game for ~50 ms when they came
+	_bucket_scene = load(Art.BUCKET) if ResourceLoader.exists(Art.BUCKET) else null
+	_acorn_scene = load(MouseThief.ACORN) if ResourceLoader.exists(MouseThief.ACORN) else null
+	if main.world != null:
+		for i in THIEF_COUNT:
+			var m := MouseThief.new()
+			m.name = "MouseThief%d" % i
+			main.world.add_child(m)
+			m.park()
+			_pool.append(m)
 
 
 func update(delta: float) -> void:
@@ -142,28 +154,26 @@ func _set_storm(k: float) -> void:
 func _pick_avalanche_rect() -> Rect2:
 	var s: SnowField = main.snow
 	var a: Rect2 = s.area
-	var best := Rect2()
-	var best_gap := -1.0
 	var far_z := 1 if main.world.marker("IntakeHatch").origin.z < a.get_center().y else 0
-	for qx in 2:
-		for qz in [far_z]:
-			var r := Rect2(a.position + a.size * Vector2(qx, qz) * 0.5, a.size * 0.5)
-			var gap := 0.0
-			for j in range(0, s.n, 2):
-				for i in range(0, s.n, 2):
-					var w := s.sample_world(i, j)
-					if r.has_point(Vector2(w.x, w.z)):
-						var k := j * s.n + i
-						gap += maxf(0.0, s.rest[k] - s.heights[k])
-			if gap > best_gap:
-				best_gap = gap
-				best = r
+	# one coarse pass over the field (every 4th sample): the cleared ground in each of the two far quarters
+	var gaps := [0.0, 0.0]
+	var mid_x := a.get_center().x
+	var mid_z := a.get_center().y
+	for j in range(0, s.n, 4):
+		for i in range(0, s.n, 4):
+			var w := s.sample_world(i, j)
+			if not a.has_point(Vector2(w.x, w.z)) or (w.z > mid_z) != (far_z == 1):
+				continue
+			var k := j * s.n + i
+			gaps[1 if w.x > mid_x else 0] += maxf(0.0, s.rest[k] - s.heights[k])
+	var qx := 1 if gaps[1] > gaps[0] else 0
+	var best := Rect2(a.position + a.size * Vector2(qx, far_z) * 0.5, a.size * 0.5)
 	# the wave comes from the town's outer edge of that quarter, a tongue centred on the most dug ground in it
 	_aval_from_far = best.get_center().y > a.get_center().y
 	var wsum := 0.0
 	var xsum := 0.0
-	for j in range(0, s.n, 2):
-		for i in range(0, s.n, 2):
+	for j in range(0, s.n, 4):
+		for i in range(0, s.n, 4):
 			var w := s.sample_world(i, j)
 			if best.has_point(Vector2(w.x, w.z)):
 				var k := j * s.n + i
@@ -245,21 +255,21 @@ func thief_near(pos: Vector3, dist: float) -> bool:
 func _send_thieves() -> void:
 	if _bucket_scene == null:
 		_bucket_scene = load(Art.BUCKET) if ResourceLoader.exists(Art.BUCKET) else null
-		_acorn_scene = load("res://assets/models/acorn.glb") if ResourceLoader.exists("res://assets/models/acorn.glb") else null
+		_acorn_scene = load(MouseThief.ACORN) if ResourceLoader.exists(MouseThief.ACORN) else null
 	var a: Rect2 = main.snow.area
 	# they come over the far edge of the town, the side away from the workshop, spread out along it
 	var hatch_z: float = main.world.marker("IntakeHatch").origin.z
 	var edge_z := a.end.y - 1.5 if hatch_z < a.get_center().y else a.position.y + 1.5
 	var px: float = main.player.global_position.x
 	for i in THIEF_COUNT:
-		var m := MouseThief.new()
-		m.name = "MouseThief%d" % i
+		var m: MouseThief = _pool.pop_back() if not _pool.is_empty() else MouseThief.new()
 		var x := clampf(px + (i - (THIEF_COUNT - 1) * 0.5) * 7.0, a.position.x + 1.5, a.end.x - 1.5)
 		var p := Vector3(x, 0.0, edge_z)
 		p.y = main.snow.depth_at(p.x, p.z) + 0.2
 		m.home = p
-		main.world.add_child(m)
-		m.global_position = p
+		if m.get_parent() == null:
+			main.world.add_child(m)
+		m.unpark(p)
 		thieves.append(m)
 
 
@@ -354,7 +364,8 @@ func _escape(m: MouseThief) -> void:
 
 func _remove(m: MouseThief) -> void:
 	thieves.erase(m)
-	m.queue_free()
+	m.park()
+	_pool.append(m)
 
 
 ## The swing of the shovel: knocks out the first mouse along the aim line, if one is in reach. True if it hit.
