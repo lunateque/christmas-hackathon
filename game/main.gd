@@ -78,6 +78,7 @@ var tips_enabled := false      # the machine notes run in a real game, not in th
 var finale: Finale
 var events: Events
 var fireworks: Fireworks         # the firework pranks (G)
+var npcs: Npcs                   # the townsfolk (E to talk)
 var board: RecordBoard           # the records board on the workshop facade (E to read it)
 var board_looking := false       # the camera is at the board (E, Esc or a step leaves)
 const STORM_FOG := Color(0.42, 0.42, 0.55)
@@ -182,6 +183,10 @@ func _ready() -> void:
 	fireworks.name = "Fireworks"
 	world.add_child(fireworks)
 	fireworks.setup(self)
+	npcs = Npcs.new()
+	npcs.name = "Npcs"
+	world.add_child(npcs)
+	npcs.setup(self)
 	_place_board()
 	if DisplayServer.get_name() != "headless":
 		var warm := Warmup.new()
@@ -411,6 +416,7 @@ func _process(delta: float) -> void:
 	finale.update(delta)
 	events.update(delta)
 	fireworks.update(delta)
+	npcs.update(delta)
 	_update_clock_look(delta)
 	_update_camera(delta)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length() if mode == Mode.WALK else 0.0
@@ -541,6 +547,9 @@ func _walk_actions() -> Array:
 		out.append({"keys": ["E"], "text": "Get in", "do": _enter_machine.bind(nearest)})
 	if sled != null and progress.sled > 0.0 and _sled_near() and _near("IntakeHatch", HATCH_RANGE):
 		out.append({"keys": ["E"], "text": "Unload sled", "do": _unload_sled})
+	var npc := npcs.nearest(player.global_position, -cam.global_basis.z) if npcs != null else {}
+	if not npc.is_empty():
+		out.append({"keys": ["E"], "text": "Talk to " + str(npc["name"]), "do": npcs.talk.bind(npc)})
 	# Only the first E action is offered; the rest would be confusing.
 	var e_seen := false
 	var filtered := []
