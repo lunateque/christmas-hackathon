@@ -98,9 +98,9 @@ func _build_shade() -> void:
 	_ui.add_child(shade)
 
 
-## Two-line title from the project name ("Konfetenburg: Snow Sweepers"), framed by brass flourishes.
+## Two-line title from the project name ("Christmas Shovel", or "Title: Subtitle"), framed by brass flourishes.
 func _build_title() -> void:
-	var full := str(ProjectSettings.get_setting("application/config/name", "Konfetenburg"))
+	var full := str(ProjectSettings.get_setting("application/config/name", "Christmas Shovel"))
 	var parts := full.split(":", false, 1)
 	var top := parts[0].strip_edges()
 	var sub := parts[1].strip_edges() if parts.size() > 1 else ""
@@ -109,35 +109,37 @@ func _build_title() -> void:
 	box.add_theme_constant_override("separation", 0)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(box)
-	box.add_child(_flourish(true))
+	# the brass lines span the title: 440 for the old two-line name, wider for a long one-line name
+	var w := maxf(440.0, UiStyle.display().get_string_size(top, HORIZONTAL_ALIGNMENT_LEFT, -1, 76).x + 30.0)
+	box.add_child(_flourish(true, w))
 	box.add_child(UiStyle.label(top, UiStyle.display(), 76, UiStyle.C_TEXT))
 	if sub != "":
 		var s := UiStyle.label(sub, UiStyle.display(), 46, UiStyle.C_TEXT)
 		s.position.x = 24
 		box.add_child(s)
-	box.add_child(_flourish(false))
+	box.add_child(_flourish(false, w))
 
 
 ## A brass line with a diamond in the middle and dots at the ends; the top one carries a small star.
-func _flourish(top: bool) -> Control:
+func _flourish(top: bool, w := 440.0) -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(440, 28)
+	c.custom_minimum_size = Vector2(w, 28)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var y := 14.0
-	for seg in [[40.0, 196.0], [244.0, 400.0]]:
+	var cx := roundf(w * 0.5)
+	for seg in [[40.0, cx - 24.0], [cx + 24.0, w - 40.0]]:
 		var line := ColorRect.new()
 		line.color = UiStyle.C_BRASS
 		line.position = Vector2(seg[0], y)
 		line.size = Vector2(seg[1] - seg[0], 2)
 		c.add_child(line)
-	for x in [30.0, 406.0]:
+	for x in [30.0, w - 34.0]:
 		var dot := ColorRect.new()
 		dot.color = UiStyle.C_BRASS_HI
 		dot.position = Vector2(x, y - 2)
 		dot.size = Vector2(6, 6)
 		c.add_child(dot)
 	var d := Polygon2D.new()
-	var cx := 220.0
 	var r := 12.0 if top else 9.0
 	d.polygon = PackedVector2Array([Vector2(cx, y - r), Vector2(cx + r, y + 1), Vector2(cx, y + r + 2), Vector2(cx - r, y + 1)])
 	d.color = UiStyle.C_BRASS_HI
