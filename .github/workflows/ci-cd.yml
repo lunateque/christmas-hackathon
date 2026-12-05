@@ -84,7 +84,8 @@ jobs:
           unzip -q -j /tmp/godot/templates.tpz \
             "templates/version.txt" \
             "templates/web_nothreads_release.zip" \
-            "templates/windows_release_x86_64.exe"             "templates/linux_release.x86_64" \
+            "templates/windows_release_x86_64.exe" \
+            "templates/linux_release.x86_64" \
             -d ~/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}
           rm -rf /tmp/godot
 
@@ -99,8 +100,17 @@ jobs:
           (cd exports/win && zip -q -9 ../../stage/downloads/Konfetenburg_win64.zip *)
           cp exports/server/konfetenburg_server.x86_64 stage/server/
           chmod +x stage/server/konfetenburg_server.x86_64
-          tar -czf deploy.tar.gz -C stage web downloads server
+          # The VPS /_deploy handler accepts only web/ and downloads/ (a bundle with server/ got HTTP 400):
+          # the game server goes out as a workflow artifact until the handler installs it (docs/deploy/online-server.md).
+          tar -czf deploy.tar.gz -C stage web downloads
           ls -lh deploy.tar.gz stage/web/index.pck stage/downloads/Konfetenburg_win64.zip stage/server/konfetenburg_server.x86_64
+
+      - name: Keep the Linux game server as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: konfetenburg-server-linux-x86_64
+          path: stage/server/konfetenburg_server.x86_64
+          retention-days: 30
 
       - name: Deploy bundle over HTTPS to VPS
         env:

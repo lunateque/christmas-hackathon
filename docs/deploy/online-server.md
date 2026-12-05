@@ -20,19 +20,23 @@ Windows-версии открывают меню, но «Co-op» пишет «Th
 
 ## 1. Что приходит при деплое
 
-CI после мержа в `main` шлёт на `POST /_deploy` архив `deploy.tar.gz`. Теперь в нём три папки:
+CI после мержа в `main` шлёт на `POST /_deploy` архив `deploy.tar.gz` с папками `web/` и `downloads/`,
+как раньше. Серверный бинарник **в архив пока не входит**: нынешний обработчик `/_deploy` отвечает
+HTTP 400 на архив с незнакомой папкой `server/`.
 
-| Папка | Что | Куда |
-| --- | --- | --- |
-| `web/` | браузерная сборка | как раньше, `/godot/` |
-| `downloads/` | Windows-архив | как раньше, `/downloads/` |
-| `server/` | **новое:** `konfetenburg_server.x86_64` | например `/opt/konfetenburg/server/` |
+**Сейчас (вручную):** бинарник лежит в артефактах каждого прогона CI на `main`: GitHub → Actions →
+нужный прогон → Artifacts → `konfetenburg-server-linux-x86_64` (zip, внутри
+`konfetenburg_server.x86_64`). Скачать, положить в `/opt/konfetenburg/server/`, `chmod +x`,
+`systemctl restart konfetenburg-lobby`.
 
-Обработчик `/_deploy` должен дополнительно:
+**Потом (автоматически):** научить обработчик `/_deploy` принимать папку `server/`:
 
 1. распаковать `server/konfetenburg_server.x86_64` в `/opt/konfetenburg/server/` и сделать его
    исполняемым (`chmod +x`);
 2. перезапустить сервис: `systemctl restart konfetenburg-lobby`.
+
+После этого в `.github/workflows/ci-cd.yml` вернуть `server` в строку
+`tar -czf deploy.tar.gz -C stage web downloads`.
 
 При перезапуске идущие пати завершаются (игроки возвращаются в меню, прогресс у них сохранён). Для
 хакатона это нормально; деплоить лучше, когда никто не играет.
