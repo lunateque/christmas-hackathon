@@ -15,6 +15,7 @@ var origin := Vector2.ZERO   # world XZ of sample (0, 0)
 var area := Rect2()     # world XZ rect where snow may lie
 var heights := PackedFloat32Array()   # current depth, metres
 var rest := PackedFloat32Array()      # depth the snow refills to
+var start_volume := 0.0               # m3 of snow when the session began (see cleared_fraction)
 
 var _img: Image
 var _tex: ImageTexture
@@ -52,6 +53,7 @@ func setup(center: Vector3, size: Vector2, clear_spots: Array, exclude: Array, s
 	rest.resize(n * n)
 	_make_profile(clear_spots, exclude, space)
 	heights = rest.duplicate()
+	start_volume = total_volume()
 	_build_visual()
 	_build_collision()
 	_tex_dirty = true
@@ -187,6 +189,14 @@ func total_volume() -> float:
 	for h in heights:
 		s += h
 	return s * cell * cell
+
+
+## Share of the snow cleared since the session began: 0 = all still there, 1 = the town is clean.
+## The start is the volume right after setup (online the room may send other rows later; that counts as change).
+func cleared_fraction() -> float:
+	if start_volume <= 0.0:
+		return 0.0
+	return clampf(1.0 - total_volume() / start_volume, 0.0, 1.0)
 
 
 ## Removes up to `volume` m3 of snow in a soft crater. Returns the removed volume.
