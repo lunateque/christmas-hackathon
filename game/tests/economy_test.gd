@@ -40,7 +40,7 @@ func _run() -> void:
 		print(line)
 	bot.check(next == ORDER.size(), "bought everything up to the bulldozer")
 	if not OS.get_cmdline_user_args().has("--rich"):
-		bot.check(total > 8.0 and total < 16.0, "bulldozer after %.1f min for the bot (~20 min for a person)" % total)
+		bot.check(total > 2.5 and total < 6.0, "bulldozer after %.1f min for the bot (~4-5 min for a person)" % total)
 	print("\nchecks: %d, failures: %d" % [bot.checks, bot.failures.size()])
 	await Audio.shutdown()
 	quit(1 if bot.failures.size() > 0 else 0)
