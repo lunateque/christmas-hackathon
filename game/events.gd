@@ -18,7 +18,8 @@ const SCHEDULE := [
 const BLIZZARD_LEN := 40.0          # seconds, ramps included
 const BLIZZARD_RAMP := 5.0
 const BLIZZARD_REFILL := 0.03       # m per minute of extra refill on dug ground at the storm's height (6x the calm)
-const AVALANCHE_SHARE := 0.03       # of the start snow, dropped by the wave
+const AVALANCHE_SHARE := 0.04       # of the start snow, dropped by the wave
+const AVALANCHE_WIDTH := 12.0       # metres: the tongue of snow, narrow so it reaches well into the town
 const AVALANCHE_WARN := 2.2         # seconds of rumble before the wave comes over the edge
 const AVALANCHE_LEN := 3.2          # seconds for the wave to cross its part of the town
 const THIEF_COUNT := 3
@@ -27,6 +28,7 @@ const THIEF_BONUS := 0.25           # of the loot added when a mouse is knocked 
 const THIEF_BONUS_MIN := 40         # acorns a knocked out mouse drops at least
 const THIEF_GIVE_UP := 50.0         # seconds a mouse chases before it runs off empty handed
 const THIEF_ESCAPE := 30.0          # seconds a mouse with loot runs before it is gone
+const THIEF_RUN := 18.0             # metres a mouse with loot runs from the player before it is gone
 const THIEF_HIT_RADIUS := 0.75      # metres from the aim line a swing still hits
 const MACHINE_HIT := 2.4            # metres from a moving machine that knock a mouse out
 
@@ -156,9 +158,22 @@ func _pick_avalanche_rect() -> Rect2:
 			if gap > best_gap:
 				best_gap = gap
 				best = r
-	# the wave comes from the town's outer edge of that quarter
+	# the wave comes from the town's outer edge of that quarter, a tongue centred on the most dug ground in it
 	_aval_from_far = best.get_center().y > a.get_center().y
-	return best
+	var wsum := 0.0
+	var xsum := 0.0
+	for j in range(0, s.n, 2):
+		for i in range(0, s.n, 2):
+			var w := s.sample_world(i, j)
+			if best.has_point(Vector2(w.x, w.z)):
+				var k := j * s.n + i
+				var g := maxf(0.0, s.rest[k] - s.heights[k])
+				wsum += g
+				xsum += g * w.x
+	var cx := xsum / wsum if wsum > 0.0 else best.get_center().x
+	var half := AVALANCHE_WIDTH * 0.5
+	cx = clampf(cx, best.position.x + half, best.end.x - half)
+	return Rect2(cx - half, best.position.y, AVALANCHE_WIDTH, best.size.y)
 
 
 func _update_avalanche(delta: float) -> void:
@@ -206,11 +221,11 @@ func _lay_wave(p0: float, p1: float) -> void:
 		var put := s.fill(q, 1.7, minf(_aval_left, 12.0))
 		_aval_left -= put
 		any = any or put > 0.0
-	# the spray at the front, a few bursts at a time
-	for i in 3:
+	# the spray at the front: a rolling cloud of snow thrown up and forward
+	for i in 6:
 		var q: Vector3 = pts[randi() % pts.size()]
-		q.y = s.depth_at(q.x, q.z) + 0.3
-		main.fx.burst(q, Vector3(0, 1.0, -1.0 if _aval_from_far else 1.0), 22)
+		q.y = s.depth_at(q.x, q.z) + 0.2
+		main.fx.burst(q, Vector3(0, 1.6, -1.0 if _aval_from_far else 1.0), 30)
 
 
 # --- Thieves ----------------------------------------------------------------------------
@@ -281,8 +296,8 @@ func _update_thieves(delta: float) -> void:
 						if d.length() < MACHINE_HIT and main.driving.get_real_velocity().length() > 1.0:
 							knock_out(m)
 							continue
-					elif d.length() < MouseThief.GRAB_RANGE:
-						_steal(m)
+					elif d.length() < MouseThief.GRAB_RANGE or (d.length() < 2.5 and m.stuck > 0.6):
+						_steal(m)       # close enough, or pinned against something right next to the player
 			MouseThief.State.FLEE:
 				m.target = m.home
 				var dh: Vector3 = m.home - m.global_position
@@ -309,6 +324,14 @@ func _steal(m: MouseThief) -> void:
 	if m.loot_acorns > 0:
 		p.add_acorns(-m.loot_acorns)
 	m.carry(_bucket_scene, _acorn_scene)
+	# runs away from the player, about THIEF_RUN metres, whichever edge that is: always a chase you can win
+	var away: Vector3 = m.global_position - main.player.global_position
+	away.y = 0.0
+	if away.length() < 0.1:
+		away = m.home - m.global_position
+	var a: Rect2 = main.snow.area
+	var to := m.global_position + away.normalized() * THIEF_RUN
+	m.home = Vector3(clampf(to.x, a.position.x + 1.0, a.end.x - 1.0), m.global_position.y, clampf(to.z, a.position.y + 1.0, a.end.y - 1.0))
 	Audio.play_at("squeak", m.global_position)
 	if m.loot_acorns > 0:
 		main.hud.show_notification("A mouse stole %d acorns! Catch it!" % m.loot_acorns, Catalog.icon_path("acorn"))
