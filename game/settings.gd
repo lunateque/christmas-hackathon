@@ -1,0 +1,61 @@
+class_name GameSettings
+extends RefCounted
+## Player settings kept between launches (user://settings.cfg; in a browser that is the page's storage).
+
+const PATH := "user://settings.cfg"
+const SOUND_BUSES := ["SFX", "Ambience", "UI"]
+const DEFAULTS := {"music": 0.8, "sound": 0.9, "fullscreen": false, "name": ""}
+
+static var values := {}
+
+
+static func load_and_apply() -> void:
+	values = DEFAULTS.duplicate()
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) == OK:
+		for k in DEFAULTS:
+			values[k] = cfg.get_value("settings", k, DEFAULTS[k])
+	apply()
+
+
+static func get_value(key: String):
+	if values.is_empty():
+		load_and_apply()
+	return values.get(key, DEFAULTS.get(key))
+
+
+static func set_value(key: String, v) -> void:
+	if values.is_empty():
+		load_and_apply()
+	values[key] = v
+	apply()
+	var cfg := ConfigFile.new()
+	for k in values:
+		cfg.set_value("settings", k, values[k])
+	var err := cfg.save(PATH)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [PATH, err])
+
+
+static func apply() -> void:
+	_set_bus("Music", float(values["music"]))
+	for b in SOUND_BUSES:
+		_set_bus(b, float(values["sound"]))
+	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if values["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != want and (values["fullscreen"] or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):
+			DisplayServer.window_set_mode(want)
+
+
+## Linear 0..1 on top of the bus's own level from default_bus_layout.tres.
+static var _bus_base := {}
+
+
+static func _set_bus(bus_name: String, linear: float) -> void:
+	var i := AudioServer.get_bus_index(bus_name)
+	if i < 0:
+		return
+	if not _bus_base.has(bus_name):
+		_bus_base[bus_name] = AudioServer.get_bus_volume_db(i)
+	AudioServer.set_bus_mute(i, linear <= 0.001)
+	AudioServer.set_bus_volume_db(i, _bus_base[bus_name] + linear_to_db(maxf(linear, 0.001)))

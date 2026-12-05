@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Konfetenburg: Snow Sweepers"
 config/description="A wooden nutcracker digs snow for Drosselmeyer's workshop."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
