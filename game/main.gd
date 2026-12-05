@@ -73,6 +73,8 @@ var _hopper_full_told := false
 var _marker_shown := false
 var _click_consumed := false   # the click that re-captured the mouse must not dig or drop
 var tutorial: Tutorial
+var machine_tips: MachineTips
+var tips_enabled := false      # the machine notes run in a real game, not in the tests
 var finale: Finale
 var clock_blend := 0.0           # 0 = first-person view, 1 = looking at the tower clock
 var clock_looking := false
@@ -153,6 +155,8 @@ func _ready() -> void:
 	# Every session starts from nothing: no acorns, only the shovel (the old save is not loaded any more).
 	hud.set_currency(progress.acorns)
 	tutorial = Tutorial.new(self)
+	machine_tips = MachineTips.new(self)
+	tips_enabled = Intro.wanted()
 	# first steps for a new player: not in tests
 	if Intro.wanted() and not Tutorial.seen():
 		tutorial.start()
@@ -357,6 +361,7 @@ func _process(delta: float) -> void:
 			Mode.DRIVE:
 				_drive()
 	tutorial.update(delta)
+	machine_tips.update(delta)
 	finale.update(delta)
 	_update_clock_look(delta)
 	_update_camera(delta)
@@ -645,6 +650,8 @@ func _apply_purchase(id: String) -> void:
 		sled.start_at(player.global_position - player.flat_forward() * 1.5)
 	elif Catalog.is_machine(id):
 		_spawn_machine(id)
+		if tips_enabled:
+			machine_tips.on_machine_bought(id)
 		item_name += " (parked outside)"
 	hud.show_notification("Bought: " + item_name, Catalog.icon_path(id))
 
@@ -838,6 +845,7 @@ func _near_point(a: Vector3, b: Vector3, range_m: float) -> bool:
 func _unload_machine() -> void:
 	var units := driving.take_all()
 	_feed(units)
+	machine_tips.on_unload()
 	Audio.play("unload")
 
 
@@ -890,7 +898,7 @@ func _update_hud(inside: bool) -> void:
 	elif not can_collect():
 		title = "Deliver the snow"
 	var objective := [title, roundf(value), cap]
-	if tutorial.showing() and mode == Mode.WALK:
+	if (tutorial.showing() and mode == Mode.WALK) or machine_tips.showing():
 		objective = ["", 0.0, 0.0]     # the tutorial note stands in for the objective
 	if objective != _last_objective:
 		_last_objective = objective
@@ -920,7 +928,11 @@ func _update_hud(inside: bool) -> void:
 	var marker_at = null
 	var icon := Catalog.icon_path("bucket_1")
 	var tut_at = tutorial.marker() if mode == Mode.WALK and clock_blend <= 0.0 else null
-	if tut_at != null:
+	var tips_at = machine_tips.marker() if clock_blend <= 0.0 else null
+	if tips_at != null:
+		marker_at = tips_at
+		icon = Catalog.icon_path(machine_tips.machine_id)
+	elif tut_at != null:
 		marker_at = tut_at
 		if tutorial.step == Tutorial.Step.BUY:
 			icon = Catalog.icon_path("acorn")
@@ -930,7 +942,7 @@ func _update_hud(inside: bool) -> void:
 		marker_at = world.marker("ConveyorStart").origin + Vector3.UP * 0.6
 	elif mode == Mode.WALK and not can_collect():
 		marker_at = world.marker("WorkshopDoor").origin + Vector3.UP * 2.2
-	elif mode == Mode.DRIVE and driving.is_full():
+	elif mode == Mode.DRIVE and driving.hopper > 0.0:    # any snow aboard: show where it goes
 		marker_at = world.marker("IntakeHatch").origin + Vector3.UP * 1.5
 		icon = Catalog.icon_path(driving.id)
 	if snow_map.is_open():

@@ -34,6 +34,7 @@ static func seen() -> bool:
 
 static func mark_seen() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(save_path)      # keep the other notes' marks
 	cfg.set_value("tutorial", "done", true)
 	cfg.save(save_path)
 
@@ -45,6 +46,7 @@ func start(delay := START_DELAY) -> void:
 	_completing = false
 	_bought = false
 	_card = main.hud.tutorial_card()
+	_card.set_header("FIRST STEPS")
 	if not _card.stamped.is_connected(_on_stamped):
 		_card.stamped.connect(_on_stamped)
 

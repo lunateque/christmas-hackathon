@@ -14,6 +14,7 @@ signal stamped        # the seal landed (the step is shown as done)
 
 var _card: PanelContainer
 var _pips: Control
+var _head: Label
 var _title: Label
 var _hint_row: HBoxContainer
 var _hint_keys: HBoxContainer
@@ -72,6 +73,12 @@ func show_step(index: int, total: int, title: String, keys: Array, hint: String,
 		_strike.queue_redraw()
 		_seal.visible = false
 		_slide_in()
+
+
+## The small caps line on top ("FIRST STEPS", "NEW MACHINE").
+func set_header(txt: String) -> void:
+	if _head.text != txt:
+		_head.text = txt
 
 
 ## The task is done: strike the title, press the seal. `stamped` fires when the seal lands.
@@ -159,7 +166,8 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(head)
-	head.add_child(UiStyle.label("FIRST STEPS", UiStyle.text("bold"), 16, INK_SOFT, false))
+	_head = UiStyle.label("FIRST STEPS", UiStyle.text("bold"), 16, INK_SOFT, false)
+	head.add_child(_head)
 
 	var title_box := Control.new()
 	title_box.custom_minimum_size = Vector2(0, 36)

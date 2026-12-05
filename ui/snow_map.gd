@@ -84,6 +84,7 @@ func open() -> void:
 	if _open:
 		return
 	_open = true
+	main.hud.set_map_open(true)
 	visible = true
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE   # a fresh picture of the town (machines move)
 	_refresh()
@@ -98,6 +99,7 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
+	main.hud.set_map_open(false)
 	visible = false
 	Audio.play("tab")
 
@@ -340,7 +342,7 @@ func _build_ui() -> void:
 	gap.custom_minimum_size.y = 4
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	iv.add_child(gap)
-	for e in [[C_SNOW_DEEP, "Deep snow"], [C_SNOW_MID, "Snow"], [C_SNOW_THIN, "Thin layer"], [Color(0, 0, 0, 0), "Cleared"]]:
+	for e in [[C_SNOW_DEEP, "Deep snow"], [C_SNOW_MID, "Snow"], [C_SNOW_THIN, "Thin layer"], [Color(0, 0, 0, 0), "Cleared"], [UiStyle.C_BRASS, "Unload hatch"]]:
 		iv.add_child(_legend_row(e[0], e[1]))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -410,6 +412,11 @@ func _draw_marks() -> void:
 		var m: Node3D = main.machines[id]
 		if _icons.get(id) != null:
 			_draw_icon(_to_screen(m.global_position), _icons[id])
+	var hatch := main.world.node("IntakeHatch") as Node3D    # on top: a parked machine stands right by it
+	if hatch != null and not main.machines.is_empty():
+		# the hatch sits in the workshop wall, often just past the map's edge: keep it inside the frame
+		var hp := _to_screen(hatch.global_position)
+		_draw_hatch(hp.clamp(Vector2(16, 16), _marks.size - Vector2(16, 16)))
 	_draw_player()
 
 
@@ -423,11 +430,26 @@ func _draw_house(p: Vector2) -> void:
 	_marks.draw_rect(Rect2(p + Vector2(-4, 4), Vector2(8, 10)), Color("f0c85a"))
 
 
+## A machine or the sled: a round brass pin (like the world marker) with the item's icon, pointing at the spot.
 func _draw_icon(p: Vector2, t: Texture2D) -> void:
-	var r := Rect2(p - Vector2(18, 18), Vector2(36, 36))
-	_marks.draw_rect(r, UiStyle.C_INK)
-	_marks.draw_rect(r.grow(-2), Color("46384a"))
-	_marks.draw_texture_rect(t, Rect2(p - Vector2(14, 14), Vector2(28, 28)), false)
+	var c := p + Vector2(0, -26)
+	_marks.draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 14), c + Vector2(9, 14), p]), UiStyle.C_INK)
+	_marks.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, 14), c + Vector2(5, 14), p + Vector2(0, -4)]), UiStyle.C_BRASS)
+	_marks.draw_circle(c, 22.0, UiStyle.C_INK)
+	_marks.draw_circle(c, 20.0, UiStyle.C_BRASS_HI)
+	_marks.draw_circle(c, 17.0, UiStyle.C_BRASS_LO)
+	_marks.draw_circle(c, 15.0, Color("33283a"))
+	_marks.draw_texture_rect(t, Rect2(c - Vector2(14, 14), Vector2(28, 28)), false)
+
+
+## The intake hatch where machines unload: a brass plate with a chute arrow.
+func _draw_hatch(p: Vector2) -> void:
+	var r := Rect2(p - Vector2(12, 12), Vector2(24, 24))
+	_marks.draw_rect(r.grow(2), UiStyle.C_INK)
+	_marks.draw_rect(r, UiStyle.C_BRASS)
+	_marks.draw_rect(Rect2(r.position, Vector2(24, 2)), UiStyle.C_BRASS_HI)
+	_marks.draw_rect(Rect2(p + Vector2(-2, -8), Vector2(4, 8)), UiStyle.C_INK)
+	_marks.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 0), p + Vector2(7, 0), p + Vector2(0, 8)]), UiStyle.C_INK)
 
 
 func _draw_player() -> void:
