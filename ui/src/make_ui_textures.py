@@ -615,8 +615,93 @@ def slot():
     px.save("slot")
 
 
+# ---------------------------------------------------------------- tutorial note: pinned paper, wax seal
+def note():
+    # paper card, 40x30 art; nine-patch margin 8 art (16 texels); the top-right corner is dog-eared
+    W, H = 40, 30
+    px = Pix(W, H)
+    rnd = random.Random(21)
+    px.rect(0, 0, W - 1, H - 1, CR)
+    for y in range(1, H - 1):
+        for x in range(1, W - 1):
+            r = rnd.random()
+            if r < 0.05:
+                px.p(x, y, CR1)
+            elif r < 0.058:
+                px.p(x, y, SK1)
+    px.ring(1, CR, CR, CR1, CR1)
+    px.ring(2, CR, CR, CR1, CR1)
+    px.hline(2, W - 3, H - 3, SK1)        # paper thickness at the bottom
+    px.ring(0, INK, INK, INK, INK, cut=1)
+    px.hline(1, W - 2, H - 2, SK)
+    px.vline(W - 2, 1, H - 2, SK1)
+    px.clear_corners()
+    # dog-ear: the corner folds over, its back side shows a shade darker
+    f = 6
+    x0 = W - 1 - f
+    for y in range(0, f + 1):          # the corner above the diagonal is gone
+        for x in range(x0 + y, W):
+            px.p(x, y, T)
+    for y in range(1, f + 1):          # the flap folded down onto the paper
+        for x in range(x0, x0 + y):
+            px.p(x, y, SK1 if (x - x0) >= y - 2 else CR1)
+    for i in range(f + 1):             # ink along the fold and the flap's edges
+        px.p(x0 + i, i, INK)
+    px.vline(x0, 0, f, INK)
+    px.hline(x0, W - 1, f, INK)
+    px.save("note")
+
+
+def pin():
+    # brass thumbtack, 9x9 art
+    px = Pix(9, 9)
+    px.rows(0, 0, [
+        "..XXXX...",
+        ".X5443X..",
+        "X544332X.",
+        "X443321X.",
+        "X433211X.",
+        ".X3211Xs.",
+        "..XXXXss.",
+        "...sss...",
+        ".........",
+    ], {"X": INK, "5": B5, "4": B4, "3": B3, "2": B2, "1": B1, "s": PL2})
+    px.save("pin")
+
+
+def seal():
+    # red wax seal with a cream tick, 17x17 art
+    import math
+    S = 17
+    px = Pix(S, S)
+    c = (S - 1) / 2.0
+    for y in range(S):
+        for x in range(S):
+            a = math.atan2(y - c, x - c)
+            r = c - 0.3 + 0.7 * math.sin(a * 7.0)      # blobby wax edge
+            d = math.hypot(x - c, y - c)
+            if d > r + 0.4:
+                continue
+            if d > r - 0.6:
+                col = INK
+            elif d > r - 1.6:
+                col = R3 if y < c - 1 else (R2 if y < c + 2 else R1)
+            elif d > 4.6 and d < 5.6:
+                col = R1                                # pressed ring
+            else:
+                col = R2 if y > c - 2 else R3
+            px.p(x, y, col)
+    px.p(5, 4, R4); px.p(6, 3, R4); px.p(4, 5, R4)
+    for (x, y) in ((5, 8), (6, 9), (7, 10), (8, 9), (9, 8), (10, 7), (11, 6)):
+        px.p(x, y, CR); px.p(x, y + 1, CR1)
+    px.save("seal")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    note()
+    pin()
+    seal()
     panel()
     plaque()
     gear()

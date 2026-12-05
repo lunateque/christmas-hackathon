@@ -23,6 +23,7 @@ var _marker: Control
 var _marker_icon: TextureRect
 var _shade_tl: TextureRect
 var _shade_bl: TextureRect
+var _tutorial: TutorialCard
 
 var _bar_value := 0.0      # shown fraction (eases toward target)
 var _bar_target := 0.0
@@ -232,6 +233,12 @@ func set_world_marker(visible_: bool, screen_pos: Vector2 = Vector2.ZERO, icon_p
 	_marker.position = (p / 2.0).round() * 2.0
 
 
+## The "first steps" note (top-left, over the objective). The game drives it; see game/tutorial.gd.
+func tutorial_card() -> TutorialCard:
+	_build()
+	return _tutorial
+
+
 func set_hud_visible(visible_: bool) -> void:
 	_build()
 	if visible_ == _hud_visible:
@@ -254,6 +261,11 @@ func _process(delta: float) -> void:
 	if absf(_cross_hl - _cross_hl_target) > 0.001:
 		_cross_hl = move_toward(_cross_hl, _cross_hl_target, delta * 6.0)
 		_cross.queue_redraw()
+	# notifications sit under the tutorial note while it is up
+	var toast_y := MARGIN.y + 92.0
+	if _tutorial.visible:
+		toast_y = maxf(toast_y, _tutorial.card_rect().end.y + 14.0)
+	_toasts.position.y = toast_y
 	if _marker_on:
 		_marker_time += delta
 		_marker.get_child(0).position.y = roundf(sin(_marker_time * 2.6) * 2.0) * 2.0 - 72.0
@@ -281,6 +293,8 @@ func _marker_zones() -> Array[Rect2]:
 		zones.append(r)
 	elif _toasts.get_child_count() > 0:
 		zones.append(_toasts.get_rect())
+	if _tutorial.visible:
+		zones.append(_tutorial.card_rect())
 	zones.append(_plate.get_rect())
 	if _prompts.get_child_count() > 0:
 		zones.append(_prompts.get_rect())
@@ -415,6 +429,12 @@ func _build() -> void:
 	_toasts.add_theme_constant_override("separation", 6)
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_toasts)
+
+	# ---- tutorial note, top-left over the objective
+	_tutorial = TutorialCard.new()
+	_tutorial.name = "Tutorial"
+	_tutorial.position = MARGIN - Vector2(6, 4)
+	_root.add_child(_tutorial)
 
 	# ---- crosshair
 	_cross = Control.new()
