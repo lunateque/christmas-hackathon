@@ -15,6 +15,7 @@ var code := ""
 var port := 0
 var token := ""
 var public := false
+var blitz := false
 var started := false
 var players := {}          # id -> {name, slot}
 var host_id := -1
@@ -39,6 +40,7 @@ func _ready() -> void:
 	port = int(_arg("port", "9100"))
 	token = _arg("token", "")
 	public = _arg("public", "0") == "1"
+	blitz = _arg("blitz", "0") == "1"
 	var err := _peer.create_server(port, str(NetConfig.get_value("bind_address")))
 	if err != OK:
 		Log.event("room", "listen_failed", {"code": code, "port": port, "error": err})
@@ -49,7 +51,11 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	Net.host = self
 	_lobby.connect_to_url("ws://127.0.0.1:%d" % int(NetConfig.get_value("lobby_port")))
-	Log.event("room", "started", {"code": code, "port": port, "public": public})
+	Log.event("room", "started", {"code": code, "port": port, "public": public, "blitz": blitz})
+
+
+func session_seconds() -> float:
+	return Catalog.session_seconds(blitz)
 
 
 func _arg(key: String, def: String) -> String:
@@ -95,7 +101,7 @@ func _report() -> void:
 	if _lobby.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return
 	_lobby.send_text(JSON.stringify({"op": "room_state", "code": code, "token": token, "players": players.size(),
-		"host": players.get(host_id, {}).get("name", ""), "public": public, "started": started}))
+		"host": players.get(host_id, {}).get("name", ""), "public": public, "blitz": blitz, "started": started}))
 
 
 func _close(why: String) -> void:
@@ -161,25 +167,33 @@ func on_public(id: int, on: bool) -> void:
 		_report()
 
 
+func on_blitz(id: int, on: bool) -> void:
+	if id == host_id and not started:
+		blitz = on
+		_broadcast_party()
+		_report()
+
+
 func on_start(id: int) -> void:
 	if id != host_id or started:
 		return
 	started = true
-	Log.event("room", "game_started", {"code": code, "players": players.size()})
+	Log.event("room", "game_started", {"code": code, "players": players.size(), "blitz": blitz})
 	_report()
 	_broadcast_party()
 	await _build_world()
 	for pid in players:
 		score[pid] = {"snow": 0.0, "hits": 0, "taken": 0, "stolen": 0.0}
-	Net.game_start.rpc({"players": players, "refill_scale": snow.refill_scale})
+	Net.game_start.rpc({"players": players, "refill_scale": snow.refill_scale, "blitz": blitz,
+		"session_seconds": session_seconds()})
 
 
 func _broadcast_party() -> void:
 	var list := []
 	for id in players:
 		list.append({"id": id, "name": players[id]["name"]})
-	Net.party_state.rpc({"code": code, "players": list, "host": host_id, "public": public, "started": started,
-		"max": int(NetConfig.get_value("max_players"))})
+	Net.party_state.rpc({"code": code, "players": list, "host": host_id, "public": public, "blitz": blitz,
+		"session_seconds": session_seconds(), "started": started, "max": int(NetConfig.get_value("max_players"))})
 
 
 # ------------------------------------------------------------------ game
@@ -224,8 +238,10 @@ func on_bucket(id: int, units: float, look: String) -> void:
 
 func on_feed(id: int, units: float) -> void:
 	if started and players.has(id) and units > 0.0:
-		Net.hatch.rpc(id, minf(units, 2000.0))
-		_add(id, "snow", minf(units, 2000.0))
+		var cap := float(Catalog.machine_stats("bulldozer", blitz)["hopper"])
+		var amt := minf(units, cap)
+		Net.hatch.rpc(id, amt)
+		_add(id, "snow", amt)
 
 
 func on_dazed(victim: int, thrower: int, blocked: bool) -> void:
