@@ -537,6 +537,31 @@ func _build() -> void:
 	_buy_price_label = UiStyle.label("", UiStyle.display(), 26)
 	_buy_price.add_child(_buy_price_label)
 
+	# Drosselmeyer's note in the left third, above the bottom key hints
+	var dnote := PanelContainer.new()
+	dnote.name = "DrosselmeyerNote"
+	var dsb := StyleBoxFlat.new()
+	dsb.bg_color = Color(0.08, 0.05, 0.08, 0.78)
+	dsb.border_color = UiStyle.C_BRASS_LO
+	dsb.set_border_width_all(2)
+	dsb.content_margin_left = 14
+	dsb.content_margin_right = 14
+	dsb.content_margin_top = 8
+	dsb.content_margin_bottom = 8
+	dnote.add_theme_stylebox_override("panel", dsb)
+	dnote.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dnote.anchor_top = 1.0
+	dnote.anchor_bottom = 1.0
+	dnote.offset_left = 40
+	dnote.offset_right = 388
+	dnote.offset_top = -172
+	dnote.offset_bottom = -82
+	_root.add_child(dnote)
+	var dtxt := UiStyle.label(tr("Bring me the Mouse King's snow, Nutcracker. We will save the Great Tree before midnight."), UiStyle.text("medium"), 18, UiStyle.C_TEXT)
+	dtxt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dtxt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dnote.add_child(dtxt)
+
 	# key hints, bottom-left (under Drosselmeyer, like the concept's "ESC Back")
 	_hint_bar = HBoxContainer.new()
 	_hint_bar.add_theme_constant_override("separation", 18)
