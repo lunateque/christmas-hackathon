@@ -137,6 +137,8 @@ func _ready() -> void:
 	vm_view.add_child(vm_cam)
 	vm_cam.make_current()
 	_setup_lighting()
+	apply_quality()
+	add_child(PerfHud.new())
 	fx = SnowFx.new()
 	world.add_child(fx)
 
@@ -297,6 +299,15 @@ func _setup_lighting() -> void:
 	_hands_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_hands_env.tonemap_exposure = 1.1
 	vm_cam.environment = _hands_env
+
+
+## Low (Settings): one shadow cascade over a shorter distance, for laptops without a graphics card.
+func apply_quality() -> void:
+	if _moon == null:
+		return
+	var low := GameSettings.quality() == "low"
+	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if low else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_moon.directional_shadow_max_distance = 20.0 if low else 30.0
 
 
 ## 0 = outdoors at night, 1 = inside the warm workshop.

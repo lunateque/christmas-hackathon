@@ -4,9 +4,11 @@ extends RefCounted
 
 const PATH := "user://settings.cfg"
 const SOUND_BUSES := ["SFX", "Ambience", "UI"]
-const DEFAULTS := {"music": 0.8, "sound": 0.9, "fullscreen": false, "name": "", "language": ""}
+const DEFAULTS := {"music": 0.8, "sound": 0.9, "fullscreen": false, "name": "", "language": "", "quality": "high"}
 const LANGUAGES := ["en", "ru", "kk"]
 const LANGUAGE_NAMES := {"en": "English", "ru": "Русский", "kk": "Қазақша"}
+const QUALITIES := ["high", "low"]
+const QUALITY_NAMES := {"high": "High", "low": "Low"}
 
 static var values := {}
 static var _translations_loaded := false
@@ -64,6 +66,15 @@ static func _set_bus(bus_name: String, linear: float) -> void:
 		_bus_base[bus_name] = AudioServer.get_bus_volume_db(i)
 	AudioServer.set_bus_mute(i, linear <= 0.001)
 	AudioServer.set_bus_volume_db(i, _bus_base[bus_name] + linear_to_db(maxf(linear, 0.001)))
+
+
+static func quality() -> String:
+	var q := str(get_value("quality"))
+	return q if q in QUALITIES else "high"
+
+
+static func quality_name() -> String:
+	return QUALITY_NAMES[quality()]
 
 
 ## Tests compare English text, so headless runs stay in English.
