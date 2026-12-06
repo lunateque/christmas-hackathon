@@ -118,6 +118,8 @@ func _report() -> void:
 ## Drives the machine over the snow until the hopper is full, then unloads at the intake hatch.
 func sweep_trip(m: Machine) -> void:
 	if main.driving != m:
+		if bot.player().global_position.x < m.global_position.x - 4.0 and m.global_position.z < -12.0:
+			await bot.walk_to(Vector3(m.global_position.x, 0.0, -10.5), 1.0, 15.0)
 		await bot.walk_to(m.global_position, main.MACHINE_RANGE - 0.8, 40.0)
 		await bot.frames(2)
 		await bot.tap(KEY_E)
