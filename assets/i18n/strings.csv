@@ -13,13 +13,13 @@ Follow the marker,Follow the marker,Иди за меткой,Белгіге қа
 Carry it to the workshop,Carry it to the workshop,Неси в мастерскую,Шеберханаға апар,
 Place the bucket,Place the bucket,Поставь ведро,Шелекті қой,
 Put it on the belt,Put it on the belt,Поставь на ленту,Конвейерге қой,
-Clear the snow by midnight,Clear the snow by midnight,Убери снег до полуночи,Түн ортасына дейін тазала,
+Beat the Mouse King by midnight,Beat the Mouse King by midnight,Одолей короля до полуночи,Түн ортасына дейін жең,
 Look at the clock tower,Look at the clock tower,Глянь на башенные часы,Сағат мұнарасына қара,
 Buy the {item},Buy the {item},Купи: {item},Сатып ал: {item},
 Earn acorns bucket by bucket,Earn acorns bucket by bucket,Зарабатывай жёлуди вёдрами,Шелек сайын жаңғақ тап,
 Talk to Drosselmeyer,Talk to Drosselmeyer,Поговори с Дроссельмейером,Дроссельмейермен сөйлес,
 FIRST STEPS,FIRST STEPS,ПЕРВЫЕ ШАГИ,АЛҒАШҚЫ ҚАДАМ,
-Dig the snow,Dig the snow,Копай снег,Қарды күре,
+Dig the Mouse King's snow,Dig the Mouse King's snow,Копай снег Мышиного короля,Тышқан патшаның қарын күре,
 Fill your bucket,Fill your bucket,Наполни ведро,Шелекті толтыр,
 cleared,cleared,убрано,тазаланды,
 THE TOWN,THE TOWN,ГОРОДОК,ҚАЛА,
@@ -41,34 +41,42 @@ Full bucket = %d","ЦЕНА
 Ведро = %d","БАҒА
 Қар = %d
 Шелек = %d","small chalkboard, keep lines short"
-"On Christmas Eve the snow came
-to Konfetenburg, and it did not stop.","On Christmas Eve the snow came
-to Konfetenburg, and it did not stop.","В Сочельник в Конфетенбурге
-пошёл снег и всё не кончался.","Рождество қарсаңында Конфетенбургке
-қар жауа бастады да, тоқтамады.",
-"By morning it had buried the square,
-the market and the big tree.","By morning it had buried the square,
-the market and the big tree.","К утру он засыпал площадь,
-рынок и главную ёлку.","Таңға қарай қар алаңды да, базарды да,
-үлкен шыршаны да көміп тастады.",
-"The town of the Nutcracker
-could not celebrate.
-Christmas was ruined.","The town of the Nutcracker
-could not celebrate.
-Christmas was ruined.","Городку Щелкунчика
-стало не до праздника.
-Рождество было испорчено.","Щелкунчик қаласы
-мереке тойлай алмады.
-Рождество бүлінді.",
-"Old Drosselmeyer pays an acorn
+"On Christmas Eve the Mouse King
+buried Konfetenburg in snow
+and marched on the Great Christmas Tree.","On Christmas Eve the Mouse King
+buried Konfetenburg in snow
+and marched on the Great Christmas Tree.","В Сочельник Мышиный король
+засыпал Конфетенбург снегом
+и пошёл на главную ёлку.","Рождество қарсаңында Тышқан патша
+Конфетенбургті қарға көміп,
+үлкен шыршаға аттанды.",
+"By dusk his mice prowled the square,
+dimming the tree lights and piling drifts
+around the market and the tree.","By dusk his mice prowled the square,
+dimming the tree lights and piling drifts
+around the market and the tree.","К сумеркам его мыши рыскали по площади,
+гасили огни на ёлке и насыпали сугробы
+вокруг рынка и дерева.","Кеш түсе оның тышқандары алаңды кезіп,
+шырша шамын сөндіріп, базар мен шырша
+маңына қар үйе бастады.",
+"You are the town's Nutcracker.
+Clear the square and beat back
+the Mouse King's army before midnight.","You are the town's Nutcracker.
+Clear the square and beat back
+the Mouse King's army before midnight.","Ты Щелкунчик этого городка.
+Расчисти площадь и отбей
+войско Мышиного короля до полуночи.","Сен осы қаланың Щелкунчигісің.
+Түн ортасына дейін алаңды тазалап,
+Тышқан патшаның әскерін қуып шық.",
+"Old Drosselmeyer pays acorns
 for every scoop brought to his furnace.
-Take your shovel and clear the snow.","Old Drosselmeyer pays an acorn
+Take your shovel and defend the tree.","Old Drosselmeyer pays acorns
 for every scoop brought to his furnace.
-Take your shovel and clear the snow.","Старый Дроссельмейер платит жёлудь
+Take your shovel and defend the tree.","Старый Дроссельмейер платит жёлуди
 за каждую лопату снега для печи.
-Хватай лопату и за дело!","Қарт Дроссельмейер пешіне әкелген
-әр күрек қарға бір жаңғақ береді.
-Күрегіңді ал да, қарды тазала.",
+Хватай лопату и защити ёлку.","Қарт Дроссельмейер пешіне әкелген
+әр күрек қарға жаңғақ береді.
+Күрегіңді ал да, шыршаны қорға.",
 The game service is unreachable.,The game service is unreachable.,Игровой сервис недоступен.,Ойын қызметіне қосыла алмадық.,
 The game service did not answer.,The game service did not answer.,Игровой сервис не ответил.,Ойын қызметі жауап бермеді.,
 All game servers are busy. Try again in a minute.,All game servers are busy. Try again in a minute.,Все серверы заняты. Попробуй через минуту.,Серверлер қазір бос емес. Бір минуттан соң қайталап көр.,
@@ -229,20 +237,20 @@ Firework Rocket,Firework Rocket,Фейерверк,Фейерверк,"shop list
 Firework x%d,Firework x%d,Фейерверк x%d,Фейерверк x%d,
 First place on the board!,First place on the board!,Первое место на доске!,Тақтада бірінші орын!,
 Forty years of ballet and now I sell candy in the cold. Same shoes.,Forty years of ballet and now I sell candy in the cold. Same shoes.,"Сорок лет в балете, а теперь торгую конфетами на морозе. Пуанты те же.","Қырық жыл балетте биледім, енді аязда кәмпит сатып тұрмын. Пуантым сол баяғы.",
-I asked for a pony. I got a man who cracks walnuts with his face.,I asked for a pony. I got a man who cracks walnuts with his face.,"Я просила пони. А мне подарили дядьку, который колет орехи лицом.",Пони сұрап едім. Жаңғақты бетімен шағатын бір ағайды сыйлады.,
-I take your snow because you want it gone. I'm basically a contractor.,I take your snow because you want it gone. I'm basically a contractor.,"Забираю твой снег, тебе же он не нужен. Я, считай, подрядчик.","Қарыңды мен алып кетемін, саған ол керек емес қой. Негізі мен мердігермін.",
+I asked for a pony. I got a wooden Nutcracker who battles a mouse army with a shovel.,I asked for a pony. I got a wooden Nutcracker who battles a mouse army with a shovel.,"Я просила пони. А получила деревянного Щелкунчика, который воюет с мышиной армией лопатой.",Мен пони сұрап едім. Ал маған тышқан әскерімен күрекпен соғысатын ағаш Щелкунчик бұйырды.,
+"My snow, my square, and soon my Christmas Tree. Try shoveling faster, Nutcracker.","My snow, my square, and soon my Christmas Tree. Try shoveling faster, Nutcracker.","Мой снег, моя площадь, а скоро и моя ёлка. Копай быстрее, Щелкунчик.","Қар да менікі, алаң да менікі, жақында шырша да менікі болады. Тезірек күре, Щелкунчик.",
 In your pocket,In your pocket,В кармане,Қалтада,"shop stat, keep short"
 Kept on the board,Kept on the board,Результат записан,Тақтаға жазылды,
 Machines bought,Machines bought,Машин куплено,Сатып алған көлік,
 Mice caught,Mice caught,Мышей поймано,Ұсталған тышқан,
 Mouse King,Mouse King,Мышиный король,Тышқан патша,
-My mom in Karaganda thinks I'm a general. Don't tell her about the shovel.,My mom in Karaganda thinks I'm a general. Don't tell her about the shovel.,"Мама в Караганде думает, что я генерал. Только про лопату ей не говори.",Қарағандыдағы мамам мені генерал деп жүр. Күрек туралы оған айтып қойма.,
+Knock the golden crowns right off his head when he marches in. My mom thinks I am a general.,Knock the golden crowns right off his head when he marches in. My mom thinks I am a general.,"Сбивай золотые короны прямо с его головы, когда он выйдет на площадь. Мама думает, что я генерал.",Ол алаңға шыққанда басындағы алтын тәждерін қағып түсір. Мамам мені генерал деп ойлайды.,
 No fireworks left. The shop has more.,No fireworks left. The shop has more.,Фейерверки кончились. В лавке есть ещё.,Фейерверк таусылды. Дүкенде әлі бар.,
 Place %d of %d,Place %d of %d,%d место из %d,%d-орын (барлығы %d),"place, then board size"
 Pranks,Pranks,Шалости,Тентектік,"shop tab, keep short"
 RECORDS,RECORDS,РЕКОРДЫ,РЕКОРДТАР,"board title, keep short"
 Read the records,Read the records,Смотреть рекорды,Рекордтарды қарау,
-Seven heads and not one of them remembered a scarf.,Seven heads and not one of them remembered a scarf.,"Семь голов, и ни одна не вспомнила про шарф.","Жеті басым бар, бірде-біреуі шарфты ойламапты.",
+"Five golden crowns, seven heads, and not one of us remembered a scarf.","Five golden crowns, seven heads, and not one of us remembered a scarf.","Пять золотых корон, семь голов, и ни одна не вспомнила про шарф.","Бес алтын тәж, жеті бас, соның біреуі де шарфты ойламапты.",
 Shake it off!,Shake it off!,Очнись!,Есіңді жи!,
 Soak up one firework bang. They go on by themselves when a rocket bursts next to you.,Soak up one firework bang. They go on by themselves when a rocket bursts next to you.,"Спасают от одного хлопка. Надеваются сами, когда рядом взрывается ракета.","Фейерверктің бір гүрсілінен қорғайды. Қасыңда зымыран жарылса, өздігінен киіле қалады.",
 Someone,Someone,Кто-то,Біреу,
@@ -250,14 +258,14 @@ Sugar Plum Fairy,Sugar Plum Fairy,Фея Драже,Драже перісі,
 "Sugar plums, two acorns each. No, I don't know what a sugar plum is either.","Sugar plums, two acorns each. No, I don't know what a sugar plum is either.","Сахарные сливы, по два жёлудя. Нет, я сама не знаю, что это такое.","Қант алхоры, екі жаңғақтан. Жоқ, оның не екенін өзім де білмеймін.",
 Talk to {name},Talk to {name},Поговорить: {name},Сөйлесу: {name},{name} is an NPC name
 The card machine froze. Acorns only.,The card machine froze. Acorns only.,Терминал замёрз. Только жёлуди.,Терминал қатып қалды. Тек жаңғақпен.,
-The snow here is imported. Kazakhstan had too much and we said yes.,The snow here is imported. Kazakhstan had too much and we said yes.,"Снег тут импортный. У Казахстана был лишний, мы и взяли.","Мұндағы қар импорттық. Қазақстанда артық қалған екен, біз ала салдық.",
-They sent me here from Karaganda to toughen up. I'm in short sleeves.,They sent me here from Karaganda to toughen up. I'm in short sleeves.,Меня из Караганды сюда закаляться прислали. Хожу в коротком рукаве.,Мені Қарағандыдан осында шынық деп жіберді. Ал мен футболкамен жүрмін.,
-This lantern is the only one in town who gets me.,This lantern is the only one in town who gets me.,Во всём городе меня понимает только этот фонарь.,Бүкіл қалада мені түсінетін жалғыз осы шам.,
-Those mice don't work for me. They work with me. It's a tax thing.,Those mice don't work for me. They work with me. It's a tax thing.,Эти мыши не работают на меня. Они работают со мной. Так с налогами проще.,Бұл тышқандар менде жұмыс істемейді. Менімен бірге істейді. Салыққа солай ыңғайлы.,
+"The Mouse King's scouts are already eyeing the Great Tree. Hold the square, Nutcracker!","The Mouse King's scouts are already eyeing the Great Tree. Hold the square, Nutcracker!","Разведчики Мышиного короля уже косятся на главную ёлку. Держи площадь, Щелкунчик!","Тышқан патшаның барлаушылары үлкен шыршаны аңдып жүр. Алаңды берме, Щелкунчик!",
+"They sent me from Karaganda to fight the Mouse King, and they gave me short sleeves.","They sent me from Karaganda to fight the Mouse King, and they gave me short sleeves.","Меня из Караганды прислали воевать с Мышиным королём, а выдали форму с коротким рукавом.","Мені Қарағандыдан Тышқан патшамен шайқасуға жіберді, ал киімімнің жеңі қысқа.",
+The Mouse King buried our square and sent his mice after the Great Tree. Stop them before midnight!,The Mouse King buried our square and sent his mice after the Great Tree. Stop them before midnight!,Мышиный король засыпал нашу площадь и послал мышей на главную ёлку. Останови их до полуночи!,"Тышқан патша алаңымызды қарға көміп, үлкен шыршаға тышқандарын жіберді. Оларды түн ортасына дейін тоқтат!",
+My mice are just inspecting your buckets and your precious tree. Purely royal business.,My mice are just inspecting your buckets and your precious tree. Purely royal business.,Мои мыши просто проверяют твои вёдра и твою драгоценную ёлку. Чисто королевские дела.,Менің тышқандарым шелегің мен асыл шыршаңды тексеріп қана жүр. Нағыз патшалық шаруа.,
 Throw it with G. The bang dazes every nutcracker close by for a moment. Teammates too. You too.,Throw it with G. The bang dazes every nutcracker close by for a moment. Teammates too. You too.,Бросай на G. Хлопок ненадолго оглушает всех щелкунчиков рядом. И своих тоже. И тебя.,G пернесімен лақтыр. Гүрс еткенде маңайдағы щелкунчиктердің бәрі сәл есеңгіреп қалады. Командаластарың да. Өзің де.,
 Toy soldier,Toy soldier,Солдатик,Ойыншық сарбаз,
-You call this a blizzard? In Karaganda we call this Tuesday.,You call this a blizzard? In Karaganda we call this Tuesday.,"Это, по-твоему, метель? У нас в Караганде это просто вторник.",Мұны боран дейсің бе? Біздің Қарағандыда бұл жай ғана сейсенбі.,
-You look tired. Have you tried not shoveling?,You look tired. Have you tried not shoveling?,Ты какой-то уставший. Не пробовал не копать?,Шаршаған сияқтысың. Күремей көрдің бе?,
+You call this blizzard a siege? In Karaganda we call this Tuesday.,You call this blizzard a siege? In Karaganda we call this Tuesday.,"Это, по-твоему, осада? У нас в Караганде это обычный вторник.",Осыны қоршау дейсің бе? Біздің Қарағандыда бұл жай ғана сейсенбі.,
+Whack those raiders with your shovel or throw a snowball with F when they rush the tree.,Whack those raiders with your shovel or throw a snowball with F when they rush the tree.,"Бей этих налётчиков лопатой или бросай снежок на F, когда они бегут к ёлке.",Шыршаға жүгірген тышқандарды күрекпен ұр немесе F пернесімен қар кесегін лақтыр.,
 Your earmuffs took the bang! (%d left),Your earmuffs took the bang! (%d left),Наушники приняли хлопок на себя! (осталось %d),Құлаққап гүрсілді өзіне алды! (%d қалды),
 Your name,Your name,Твоё имя,Атың,
 Your name goes on the board by the workshop door,Your name goes on the board by the workshop door,Имя появится на доске у двери мастерской,Атың шеберхана есігінің қасындағы тақтаға жазылады,
@@ -283,6 +291,13 @@ Saved Christmas all alone,Saved Christmas all alone,Спас Рождество 
 %d snowballs thrown just for fun,%d snowballs thrown just for fun,"%d снежков просто так, для души",%d қар кесегі жай ермекке лақтырылды,
 Had a nice walk around town,Had a nice walk around town,Неплохо погулял по городу,Қаланы жақсылап аралады,
 Hard worker,Hard worker,Работяга,Еңбекқор,result screen title
+Mice are raiding the Tree!,Mice are raiding the Tree!,Мыши напали на ёлку!,Тышқандар шыршаға шабуылдады!,
+The Great Christmas Tree glows again!,The Great Christmas Tree glows again!,Главная ёлка снова сияет!,Үлкен шырша қайта жарқырады!,
+The Mouse King marches on the Great Christmas Tree!,The Mouse King marches on the Great Christmas Tree!,Мышиный король идёт на главную ёлку!,Тышқан патша үлкен шыршаға аттанды!,
+The Mouse King is burying the Tree! Knock off his crowns!,The Mouse King is burying the Tree! Knock off his crowns!,Мышиный король засыпает ёлку! Сбей его короны!,Тышқан патша шыршаны қарға көміп жатыр! Тәждерін қағып түсір!,
+Crown knocked off! %d left,Crown knocked off! %d left,Корона сбита! Осталось %d,Тәж түсті! %d қалды,
+The Mouse King is defeated! +%d acorns,The Mouse King is defeated! +%d acorns,Мышиный король побеждён! Жёлуди +%d,Тышқан патша жеңілді! Жаңғақ +%d,
+"Bring me the Mouse King's snow, Nutcracker. We will save the Great Tree before midnight.","Bring me the Mouse King's snow, Nutcracker. We will save the Great Tree before midnight.","Неси мне снег Мышиного короля, Щелкунчик. Мы спасём главную ёлку до полуночи.","Тышқан патшаның қарын маған әкел, Щелкунчик. Түн ортасына дейін үлкен шыршаны құтқарамыз.",
 See those dark hills past the trees? Back home we climb terrikony before breakfast.,See those dark hills past the trees? Back home we climb terrikony before breakfast.,Видишь тёмные холмы за лесом? Дома мы на терриконы до завтрака забираемся.,Орманның ар жағындағы қара төбелерді көрдің бе? Үйде таңғы асқа дейін терриконға шығамыз.,
 "One cup of hot tea with milk and a warm baursak, and I could clear this square alone.","One cup of hot tea with milk and a warm baursak, and I could clear this square alone.","Кружку горячего чая с молоком и тёплый баурсак, и я бы эту площадь один расчистил.","Бір кесе сүтті шай мен ыстық бауырсақ болса, мына алаңды жалғыз өзім тазалап тастар едім.",
 "Someone parked a coal cart by the east house. Smells like home, honestly.","Someone parked a coal cart by the east house. Smells like home, honestly.","Кто-то поставил угольную вагонетку у восточного дома. Честно говоря, прямо домом пахнуло.","Біреу шығыстағы үйдің жанына көмір вагонеткасын қойыпты. Шыны керек, үйді еске салады.",
@@ -294,3 +309,8 @@ That tin soldier from Karaganda hung a sign on the east house. Nobody had the he
 "My workshop clock runs fine here, though a Karaganda frost once froze the brass gears solid.","My workshop clock runs fine here, though a Karaganda frost once froze the brass gears solid.","Мои часы тут ходят исправно, хотя в карагандинский мороз однажды даже латунные шестерни встали.","Мұндағы сағатым дұрыс жүріп тұр, бірақ Қарағандының аязында бірде жез тетіктер де қатып қалған.",
 "I tuned the steam bulldozer with a miner from Karaganda. He said it was cute, for a toy.","I tuned the steam bulldozer with a miner from Karaganda. He said it was cute, for a toy.","Паровой бульдозер я настраивал с шахтёром из Караганды. Он сказал, что для игрушки миленький.",Бу бульдозерін Қарағандының бір кеншісімен бірге баптадым. Ойыншық деуге сүйкімді екен деді.,
 "Good timber, honest brass, and snow from the steppe. That is how you build a proper winter.","Good timber, honest brass, and snow from the steppe. That is how you build a proper winter.","Доброе дерево, честная латунь и степной снег. Вот из чего собирается настоящая зима.","Мықты ағаш, таза жез, даланың қары. Нағыз қыс осылай жасалады.",
+Mode,Mode,Режим,Режим,menu mode selector
+Normal (8 min),Normal (8 min),Обычный (8 мин),Қалыпты (8 мин),
+Blitz (2 min),Blitz (2 min),Блиц (2 мин),Блиц (2 мин),
+Blitz,Blitz,Блиц,Блиц,short badge in open parties
+Midnight is almost here!,Midnight is almost here!,Полночь уже близко!,Түн ортасы таяп қалды!,

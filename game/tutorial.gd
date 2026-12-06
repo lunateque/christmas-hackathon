@@ -93,7 +93,7 @@ func update(delta: float) -> void:
 	match step:
 		Step.DIG:
 			var cap := float(p.bucket_capacity())
-			_card.show_step(0, TOTAL, tr("Fill your bucket"), ["LMB"], tr("Dig the snow"), roundf(p.bucket), cap)
+			_card.show_step(0, TOTAL, tr("Fill your bucket"), ["LMB"], tr("Dig the Mouse King's snow"), roundf(p.bucket), cap)
 			if p.bucket_full():
 				_complete()
 		Step.CARRY:
@@ -109,7 +109,7 @@ func update(delta: float) -> void:
 			elif carried <= 0.0:
 				step = Step.DIG
 		Step.CLOCK:
-			_card.show_step(3, TOTAL, tr("Look at the clock tower"), ["T"], tr("Clear the snow by midnight"))
+			_card.show_step(3, TOTAL, tr("Look at the clock tower"), ["T"], tr("Beat the Mouse King by midnight"))
 			if main.is_online():    # online there is no T view (no shared clock yet): nothing to look at
 				_complete()
 		Step.BUY:

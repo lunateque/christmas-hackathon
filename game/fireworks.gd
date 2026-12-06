@@ -184,6 +184,11 @@ func _fly(r: Dictionary, delta: float) -> void:
 			if is_instance_valid(m) and _seg_dist(from, to, m.global_position + Vector3.UP * MouseThief.HEIGHT * 0.5) < HIT_THIEF:
 				_burst(r, to)
 				return
+	if ev != null and ev.boss_active():
+		var bc: Vector3 = ev.mouse_king.global_position + Vector3.UP * (MouseKing.HEIGHT * 0.5)
+		if _seg_dist(from, to, bc) < MouseKing.HIT_RADIUS + 0.25:
+			_burst(r, to)
+			return
 	n.global_position = to
 	_aim(n, vel)
 	if t >= float(Catalog.FIREWORK["fuse"]):
@@ -230,12 +235,14 @@ func _burst(r: Dictionary, pos: Vector3) -> void:
 		_flash_glow.modulate = Color(1.0, 0.94, 0.72, maxf(_flash_glow.modulate.a, 0.24 * near_k))
 		var near_tw := create_tween()
 		near_tw.tween_property(_flash_glow, "modulate:a", 0.0, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	# Solo: the Mouse King's thieves run from the bang.
+	# Solo: the Mouse King's thieves and the Mouse King himself take the bang.
 	var ev: Events = main.events
 	if ev != null and owner == _me():
 		for m in ev.thieves.duplicate():
 			if is_instance_valid(m) and m.global_position.distance_to(pos) < radius:
 				ev.knock_out(m)
+		if ev.boss_active() and ev.mouse_king.global_position.distance_to(pos) < radius + 1.4:
+			ev.hit_boss("firework", pos)
 
 
 func _hit_me(owner: int, pos: Vector3) -> void:

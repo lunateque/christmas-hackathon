@@ -12,6 +12,7 @@ extends SceneTree
 
 var role := "a"
 var file := ""
+var blitz := false
 var fails := 0
 var net: Node
 var main: Node
@@ -32,6 +33,8 @@ func _initialize() -> void:
 			file = a.substr(5)
 		elif a.begins_with("shot="):
 			shot = a.substr(5)
+		elif a.begins_with("blitz="):
+			blitz = a.substr(6) == "1"
 	_run()
 
 
@@ -61,7 +64,7 @@ func _run() -> void:
 	var got := func(r): reply.merge(r)
 	net.lobby_reply.connect(got)
 	if role == "a":
-		net.request({"op": "create", "public": true})
+		net.request({"op": "create", "public": true, "blitz": blitz})
 	else:
 		var ok_file := await wait_for(func(): return FileAccess.file_exists(file), 40.0)
 		check(ok_file, "party code file appeared")
@@ -74,6 +77,7 @@ func _run() -> void:
 		return
 	net.join(str(reply["url"]))
 	check(await wait_for(func(): return net.party.has("code"), 20.0), "joined the party")
+	check(bool(net.party.get("blitz", false)) == blitz, "party blitz mode synced (%s)" % str(net.party.get("blitz")))
 	if role == "a":
 		check(net.is_host(), "creator is the host")
 		var f := FileAccess.open(file, FileAccess.WRITE)
@@ -85,6 +89,10 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
 	check(await wait_for(func(): return current_scene != null and current_scene.get("ready_done") == true, 60.0), "game scene ready")
 	main = current_scene
+	check(net.blitz == blitz and is_equal_approx(net.session_seconds, Catalog.session_seconds(blitz)),
+		"room session mode received (blitz=%s, %.0f s)" % [net.blitz, net.session_seconds])
+	check(main.is_blitz() == blitz and is_equal_approx(main.finale.duration(), Catalog.session_seconds(blitz)),
+		"game runs in room session mode (blitz=%s, %.0f s)" % [main.is_blitz(), main.finale.duration()])
 	await sleep(3.0)   # full snow arrives, avatars appear
 	check(main.remotes != null and main.remotes.count() == 1, "sees the other player's avatar")
 	var p := _snowy_point()
@@ -96,7 +104,8 @@ func _run() -> void:
 		check(main.snow.depth_at(p.x, p.z) < d0 - 0.05, "own dig shows at once")
 		main.progress.bucket = 20.0
 		main._place_bucket()
-		check(await wait_for(func(): return main.progress.acorns == 20 * Catalog.ACORNS_PER_UNIT, 15.0),
+		var rate := Catalog.acorns_per_unit(blitz)
+		check(await wait_for(func(): return main.progress.acorns == 20 * rate, 15.0),
 			"own bucket paid: %d acorns" % main.progress.acorns)
 		main.progress.add_acorns(6000)
 		main._on_purchase_requested("sled")

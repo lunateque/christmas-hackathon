@@ -72,7 +72,7 @@ func _on_message(c: Dictionary, text: String) -> void:
 		return
 	match str(msg["op"]):
 		"create":
-			_create(c["ws"], bool(msg.get("public", false)))
+			_create(c["ws"], bool(msg.get("public", false)), bool(msg.get("blitz", false)))
 		"resolve":
 			var code := str(msg.get("code", "")).strip_edges().to_upper()
 			var r: Dictionary = rooms.get(code, {})
@@ -89,7 +89,7 @@ func _on_message(c: Dictionary, text: String) -> void:
 		"quick":
 			var open := _open_rooms()
 			if open.is_empty():
-				_create(c["ws"], true)
+				_create(c["ws"], true, bool(msg.get("blitz", false)))
 			else:
 				open.sort_custom(func(a, b): return a["players"] > b["players"])
 				_reply_room(c["ws"], open[0]["code"])
@@ -143,11 +143,11 @@ func _open_rooms() -> Array:
 	for code in rooms:
 		var r: Dictionary = rooms[code]
 		if r["up"] and r["public"] and not r["started"] and r["players"] < cap:
-			out.append({"code": code, "host": r["host"], "players": r["players"], "max": cap})
+			out.append({"code": code, "host": r["host"], "players": r["players"], "max": cap, "blitz": bool(r.get("blitz", false))})
 	return out
 
 
-func _create(ws: WebSocketPeer, public: bool) -> void:
+func _create(ws: WebSocketPeer, public: bool, blitz := false) -> void:
 	var port := _free_port()
 	if port < 0:
 		_send(ws, {"op": "error", "msg": "All game servers are busy. Try again in a minute."})
@@ -159,15 +159,16 @@ func _create(ws: WebSocketPeer, public: bool) -> void:
 	if not OS.has_feature("template"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	args.append_array(["--", "--room", "--port=%d" % port, "--code=%s" % code, "--token=%s" % token,
-		"--public=%s" % ("1" if public else "0"), "--lobby-port=%d" % int(NetConfig.get_value("lobby_port"))])
+		"--public=%s" % ("1" if public else "0"), "--blitz=%s" % ("1" if blitz else "0"),
+		"--lobby-port=%d" % int(NetConfig.get_value("lobby_port"))])
 	var pid := OS.create_process(OS.get_executable_path(), args)
 	if pid <= 0:
 		_send(ws, {"op": "error", "msg": "Could not start a game server."})
 		Log.event("lobby", "spawn_failed", {"code": code, "port": port})
 		return
 	rooms[code] = {"port": port, "token": token, "pid": pid, "up": false, "players": 0, "host": "",
-		"public": public, "started": false, "born": Time.get_ticks_msec() / 1000.0, "waiters": [ws]}
-	Log.event("lobby", "room_spawned", {"code": code, "port": port, "pid": pid, "public": public})
+		"public": public, "blitz": blitz, "started": false, "born": Time.get_ticks_msec() / 1000.0, "waiters": [ws]}
+	Log.event("lobby", "room_spawned", {"code": code, "port": port, "pid": pid, "public": public, "blitz": blitz})
 
 
 func _room_report(c: Dictionary, msg: Dictionary) -> void:
@@ -187,6 +188,7 @@ func _room_report(c: Dictionary, msg: Dictionary) -> void:
 	r["players"] = int(msg.get("players", 0))
 	r["host"] = str(msg.get("host", ""))
 	r["public"] = bool(msg.get("public", false))
+	r["blitz"] = bool(msg.get("blitz", r.get("blitz", false)))
 	r["started"] = bool(msg.get("started", false))
 
 

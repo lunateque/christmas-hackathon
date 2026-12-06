@@ -280,6 +280,24 @@ func _fly(b: Dictionary, delta: float) -> void:
 					for o in ev.thieves.duplicate():
 						if is_instance_valid(o) and o.global_position.distance_to(to) < 1.6 * c:
 							ev.knock_out(o)
+					if ev.boss_active() and ev.mouse_king.global_position.distance_to(to) < MouseKing.HIT_RADIUS + 1.2 * c:
+						ev.hit_boss("snowball", to)
+				return
+		if ev.boss_active():
+			var boss_pos: Vector3 = ev.mouse_king.global_position
+			var boss_r := MouseKing.HIT_RADIUS + 0.35 * c
+			var boss_y_tol := 0.45 + 0.35 * c
+			var best := _closest_on_seg(from, to, boss_pos + Vector3.UP * (MouseKing.HEIGHT * 0.52))
+			var clamped_y := clampf(best.y, boss_pos.y + 0.3, boss_pos.y + MouseKing.HEIGHT + 0.2)
+			var dxz := Vector2(best.x - boss_pos.x, best.z - boss_pos.z).length()
+			if dxz < boss_r and absf(best.y - clamped_y) < boss_y_tol:
+				_splat(b, best, true, vel.normalized())
+				if ev.hit_boss("snowball", best):
+					hits += 1
+					if c > 0.35:
+						for o in ev.thieves.duplicate():
+							if is_instance_valid(o) and o.global_position.distance_to(best) < 1.6 * c:
+								ev.knock_out(o)
 				return
 	var hit_p := lerpf(HIT_PLAYER, BIG_HIT_PLAYER, c)
 	if owner != _me() and main.mode == main.Mode.WALK:
@@ -300,13 +318,17 @@ func _fly(b: Dictionary, delta: float) -> void:
 		_splat(b, to)
 
 
-static func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> float:
+static func _closest_on_seg(a: Vector3, b: Vector3, p: Vector3) -> Vector3:
 	var ab := b - a
 	var len_sq := ab.length_squared()
 	if len_sq < 1e-6:
-		return a.distance_to(p)
+		return a
 	var u := clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
-	return (a + ab * u).distance_to(p)
+	return a + ab * u
+
+
+static func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> float:
+	return _closest_on_seg(a, b, p).distance_to(p)
 
 
 func _splat(b: Dictionary, pos: Vector3, on_body := false, impact_dir := Vector3.UP) -> void:

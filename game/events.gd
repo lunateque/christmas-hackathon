@@ -13,6 +13,8 @@ const SCHEDULE := [
 	{"id": "blizzard", "at": 150.0},     # about 6.30 pm
 	{"id": "avalanche", "at": 270.0},    # about 8.30 pm
 	{"id": "thieves", "at": 345.0},      # about 9.45 pm
+	{"id": "tree_raid", "at": 50.0},     # about 4.50 pm: early raid on the Great Christmas Tree
+	{"id": "mouse_king", "at": 180.0},   # about 7.00 pm: the Mouse King marches on the square
 ]
 
 const BLIZZARD_LEN := 40.0          # seconds, ramps included
@@ -23,14 +25,23 @@ const AVALANCHE_WIDTH := 12.0       # metres: the tongue of snow, narrow so it r
 const AVALANCHE_WARN := 2.2         # seconds of rumble before the wave comes over the edge
 const AVALANCHE_LEN := 3.2          # seconds for the wave to cross its part of the town
 const THIEF_COUNT := 3
+const RAID_COUNT := 3               # early wave: 2 rush the Great Christmas Tree, 1 goes for the player
 const THIEF_STEAL := 0.15           # of the acorns one mouse snatches
 const THIEF_BONUS := 0.25           # of the loot added when a mouse is knocked out
 const THIEF_BONUS_MIN := 40         # acorns a knocked out mouse drops at least
 const THIEF_GIVE_UP := 50.0         # seconds a mouse chases before it runs off empty handed
+const RAID_GIVE_UP := 40.0          # seconds a tree raider stays before running off
 const THIEF_ESCAPE := 30.0          # seconds a mouse with loot runs before it is gone
 const THIEF_RUN := 18.0             # metres a mouse with loot runs from the player before it is gone
 const THIEF_HIT_RADIUS := 0.75      # metres from the aim line a swing still hits
 const MACHINE_HIT := 2.4            # metres from a moving machine that knock a mouse out
+const TREE_STAND_RADIUS := 4.8      # metres from the tree trunk where raiders dance and pile snow
+const TREE_RAID_RADIUS := 6.0       # metres from the tree centre that counts as raiding it
+const RAID_MAX_SNOW := 1.6          # m3 of snow raiders can pile back around the tree in one wave
+const BOSS_HIT_ACORNS := 120        # acorns awarded for each golden crown knocked off
+const BOSS_DEFEAT_ACORNS := 500     # bonus acorns burst when the Mouse King is defeated
+const BOSS_MAX_SNOW := 2.0          # m3 of snow the Mouse King can pile around the tree
+const BOSS_GIVE_UP := 70.0          # seconds before an ignored Mouse King marches off
 
 var enabled := true
 ## Tests: run the schedule on our own timer, without the finale.
@@ -49,9 +60,29 @@ var _aval_from_far := true
 var thieves: Array[MouseThief] = []
 var mice_caught := 0                # thieves knocked out this session (the result screen counts them)
 var stolen := 0.0                   # snow units and acorns the thieves took from this player
+var mouse_king: MouseKing
+var boss_defeated := false
+var boss_defeats := 0
+var tree_dim := 0.0                 # 0..1, how dim/flickering the Great Christmas Tree lights are
 var _pool: Array[MouseThief] = []     # parked thieves, ready to run
 var _bucket_scene: PackedScene
 var _acorn_scene: PackedScene
+var _tree_pos := Vector3(-9.0, 0.0, -6.0)
+var _tree_light: OmniLight3D
+var _tree_light_energy := 1.5
+var _tree_light_color := Color("ffb84d")
+var _tree_star: Node3D
+var _tree_star_scale := Vector3.ONE
+var _tree_star_mats: Array[StandardMaterial3D] = []
+var _tree_star_base_col: Array[Color] = []
+var _bulb_mat: ShaderMaterial
+var _tree_time := 0.0
+var _tree_glow_surge := 0.0
+var _tree_was_dimmed := false
+var _tree_defended_hits := 0
+var _raid_snow_piled := 0.0
+var _raid_alert_cool := 0.0
+var _tree_dirty := false
 
 
 func setup(main_node: Node) -> void:
@@ -67,6 +98,56 @@ func setup(main_node: Node) -> void:
 			main.world.add_child(m)
 			m.park()
 			_pool.append(m)
+		mouse_king = MouseKing.new()
+		mouse_king.name = "MouseKingBoss"
+		main.world.add_child(mouse_king)
+		mouse_king.park()
+		_setup_tree()
+
+
+func _setup_tree() -> void:
+	var tree := main.world.node("ChristmasTree") as Node3D
+	if tree != null:
+		_tree_pos = tree.global_position
+	_tree_light = main.world.node("TreeLight") as OmniLight3D
+	if _tree_light != null:
+		_tree_light_energy = _tree_light.light_energy
+		_tree_light_color = _tree_light.light_color
+	_tree_star = main.world.node("TreeStar") as Node3D
+	if _tree_star != null:
+		_tree_star_scale = _tree_star.scale
+		for mi in _tree_star.find_children("*", "MeshInstance3D", true, false):
+			var mesh_inst := mi as MeshInstance3D
+			if mesh_inst.mesh == null:
+				continue
+			var src := mesh_inst.get_active_material(0)
+			if src is StandardMaterial3D:
+				var dup := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+				mesh_inst.material_override = dup
+				_tree_star_mats.append(dup)
+				_tree_star_base_col.append(dup.albedo_color)
+	var bulbs := main.world.town.find_child("Bulbs", true, false) as MultiMeshInstance3D
+	if bulbs != null and bulbs.multimesh != null and bulbs.multimesh.mesh != null:
+		var m := bulbs.multimesh.mesh.surface_get_material(0)
+		if m is ShaderMaterial:
+			_bulb_mat = (m as ShaderMaterial).duplicate() as ShaderMaterial
+			_bulb_mat.set_shader_parameter("tree_pos", _tree_pos + Vector3(0.0, 4.5, 0.0))
+			_bulb_mat.set_shader_parameter("tree_dim", 0.0)
+			bulbs.material_override = _bulb_mat
+
+
+func tree_pos() -> Vector3:
+	return _tree_pos
+
+
+func _time_ratio() -> float:
+	if main == null or main.finale == null:
+		return 1.0
+	return clampf(main.finale.duration() / Catalog.MIDNIGHT_SECONDS, 0.05, 1.0)
+
+
+func scheduled_at(e: Dictionary) -> float:
+	return float(e["at"]) * _time_ratio()
 
 
 func update(delta: float) -> void:
@@ -74,16 +155,24 @@ func update(delta: float) -> void:
 		_set_storm(move_toward(storm, 0.0, delta / BLIZZARD_RAMP))
 		for m in thieves.duplicate():
 			_remove(m)
+		if mouse_king != null and mouse_king.state != MouseKing.State.GONE:
+			mouse_king.park()
+		if tree_dim > 0.0 or _tree_glow_surge > 0.0:
+			tree_dim = 0.0
+			_tree_glow_surge = 0.0
+			_apply_tree_lights()
 		return
 	var running: bool = always or (main.finale.enabled and main.finale.counting())
 	if enabled and not main.is_online():
 		t = main.finale.time if not always else t + (delta if running else 0.0)
 		for e in SCHEDULE:
-			if t >= e["at"] and not fired.has(e["id"]):
+			if t >= scheduled_at(e) and not fired.has(e["id"]):
 				start(e["id"])
 	_update_blizzard(delta)
 	_update_avalanche(delta)
 	_update_thieves(delta)
+	_update_boss(delta)
+	_update_tree(delta)
 
 
 ## Starts an event now (the schedule calls this; tests call it directly).
@@ -107,6 +196,17 @@ func start(id: String) -> void:
 			_send_thieves()
 			Audio.play("squeak")
 			main.hud.show_notification(tr("The Mouse King sends his thieves! Hit them with your shovel."))
+		"tree_raid":
+			_send_tree_raid()
+			Audio.play("squeak")
+			_raid_alert_cool = 5.0
+			main.hud.show_notification(tr("Mice are raiding the Tree!"))
+		"mouse_king":
+			_spawn_mouse_king()
+			Audio.play("clock_strike")
+			Audio.play_pitched("squeak", 0.65)
+			main.shake = maxf(main.shake, 0.45)
+			main.hud.show_notification(tr("The Mouse King marches on the Great Christmas Tree!"))
 
 
 func blizzard_active() -> bool:
@@ -125,17 +225,20 @@ func avalanche_rect() -> Rect2:
 # --- Blizzard ---------------------------------------------------------------------------
 
 func _update_blizzard(delta: float) -> void:
+	var ratio := _time_ratio()
+	var blizz_len := maxf(16.0, BLIZZARD_LEN * ratio)
+	var ramp := clampf(BLIZZARD_RAMP * ratio, 2.0, BLIZZARD_RAMP)
 	if _blizzard_t < 0.0:
-		_set_storm(move_toward(storm, 0.0, delta / BLIZZARD_RAMP))
+		_set_storm(move_toward(storm, 0.0, delta / ramp))
 		return
 	_blizzard_t += delta
 	var k := 1.0
-	if _blizzard_t < BLIZZARD_RAMP:
-		k = _blizzard_t / BLIZZARD_RAMP
-	elif _blizzard_t > BLIZZARD_LEN - BLIZZARD_RAMP:
-		k = clampf((BLIZZARD_LEN - _blizzard_t) / BLIZZARD_RAMP, 0.0, 1.0)
+	if _blizzard_t < ramp:
+		k = _blizzard_t / ramp
+	elif _blizzard_t > blizz_len - ramp:
+		k = clampf((blizz_len - _blizzard_t) / ramp, 0.0, 1.0)
 	_set_storm(smoothstep(0.0, 1.0, k))
-	if _blizzard_t >= BLIZZARD_LEN:
+	if _blizzard_t >= blizz_len:
 		_blizzard_t = -1.0
 		main.hud.show_notification(tr("The blizzard is over."))
 
@@ -275,6 +378,44 @@ func _send_thieves() -> void:
 		thieves.append(m)
 
 
+## Early raid wave: mice rush straight to the Great Christmas Tree to dim its lights and bury it in snow;
+## the flanker breaks off to steal from the player once the player approaches to defend the Tree.
+func _send_tree_raid() -> void:
+	if _bucket_scene == null:
+		_bucket_scene = load(Art.BUCKET) if ResourceLoader.exists(Art.BUCKET) else null
+		_acorn_scene = load(MouseThief.ACORN) if ResourceLoader.exists(MouseThief.ACORN) else null
+	_raid_snow_piled = 0.0
+	_tree_defended_hits = 0
+	var a: Rect2 = main.snow.area
+	var tp := _tree_pos
+	var spawns := [
+		Vector3(tp.x - 8.5, 0.0, tp.z + 12.5),
+		Vector3(tp.x - 2.0, 0.0, tp.z + 13.5),
+		Vector3(tp.x + 5.0, 0.0, tp.z + 12.5),
+	]
+	for i in RAID_COUNT:
+		var m: MouseThief = _pool.pop_back() if not _pool.is_empty() else MouseThief.new()
+		var raw: Vector3 = spawns[i % spawns.size()]
+		var p := Vector3(clampf(raw.x, a.position.x + 1.5, a.end.x - 1.5), 0.0, clampf(raw.z, a.position.y + 1.5, a.end.y - 1.5))
+		p.y = main.snow.depth_at(p.x, p.z) + 0.2
+		m.home = p
+		if m.get_parent() == null:
+			main.world.add_child(m)
+		m.unpark(p)
+		m.raider = i < 2
+		m.raid_slot = i
+		m.state = MouseThief.State.RAID_TREE
+		m.target = _tree_spot(i, 0.0)
+		thieves.append(m)
+
+
+func _tree_spot(slot: int, orbit: float) -> Vector3:
+	var ang := 0.55 + float(slot) * 1.45 + orbit
+	var p := _tree_pos + Vector3(cos(ang) * TREE_STAND_RADIUS, 0.0, sin(ang) * TREE_STAND_RADIUS)
+	p.y = main.snow.depth_at(p.x, p.z) if main.snow != null else 0.0
+	return p
+
+
 ## Where a mouse chases: the player on foot, or the machine being driven. Nothing while the player is
 ## inside the workshop: they wait outside.
 func _prey() -> Variant:
@@ -294,6 +435,27 @@ func _update_thieves(delta: float) -> void:
 			thieves.erase(m)
 			continue
 		match m.state:
+			MouseThief.State.RAID_TREE:
+				var raid_limit := maxf(18.0, RAID_GIVE_UP * _time_ratio())
+				if m.age > raid_limit:
+					_flee(m)
+				elif main.driving != null and (main.driving.global_position - m.global_position).length() < MACHINE_HIT \
+						and main.driving.get_real_velocity().length() > 1.0:
+					knock_out(m)
+					continue
+				elif not m.raider and prey != null and (main.progress.bucket > 0.0 or main.progress.acorns > 0) \
+						and (prey as Vector3).distance_to(m.global_position) < 10.0:
+					m.state = MouseThief.State.CHASE
+					m.target = prey
+				else:
+					var dt_tree := Vector2(m.global_position.x - _tree_pos.x, m.global_position.z - _tree_pos.z).length()
+					var at_tree := dt_tree < TREE_RAID_RADIUS
+					m.target = _tree_spot(m.raid_slot, sin(m.age * 1.4) * 0.45 if at_tree else 0.0)
+					if at_tree:
+						m.raid_pile_t += delta
+						if m.raid_pile_t >= 0.9:
+							m.raid_pile_t = 0.0
+							_pile_snow_at_tree(m.global_position, 0.28, false)
 			MouseThief.State.CHASE, MouseThief.State.WAIT:
 				if m.age > THIEF_GIVE_UP:
 					_flee(m)
@@ -375,10 +537,12 @@ func _remove(m: MouseThief) -> void:
 ## The swing of the shovel: knocks out the first mouse along the aim line, if one is in reach. True if it hit.
 func hit_mouse(from: Vector3, dir: Vector3, reach: float) -> bool:
 	var m := mouse_in_reach(from, dir, reach)
-	if m == null:
-		return false
-	knock_out(m)
-	return true
+	if m != null:
+		knock_out(m)
+		return true
+	if boss_in_reach(from, dir, reach):
+		return hit_boss("tool", from)
+	return false
 
 
 func mouse_in_reach(from: Vector3, dir: Vector3, reach: float) -> MouseThief:
@@ -399,9 +563,12 @@ func mouse_in_reach(from: Vector3, dir: Vector3, reach: float) -> MouseThief:
 
 func knock_out(m: MouseThief) -> void:
 	mice_caught += 1
+	if m.raider:
+		_tree_defended_hits += 1
 	var p: Progress = main.progress
 	var back := m.loot_acorns
-	var bonus := maxi(THIEF_BONUS_MIN, int(m.loot_acorns * THIEF_BONUS))
+	var bonus_min := int(round(float(THIEF_BONUS_MIN) * (Catalog.BLITZ_ACORN_SCALE if main.is_blitz() else 1.0)))
+	var bonus := maxi(bonus_min, int(m.loot_acorns * THIEF_BONUS))
 	if main.get("juice") != null:
 		main.juice.mouse_hit(m.global_position, back + bonus)
 	p.add_acorns(back + bonus)
@@ -414,3 +581,214 @@ func knock_out(m: MouseThief) -> void:
 	main.fx.burst(m.global_position + Vector3.UP * 0.6, Vector3.UP, 26)
 	main.hud.show_notification(tr("Got it! +%d acorns") % (back + bonus), Catalog.icon_path("acorn"))
 	_remove(m)
+
+
+# --- Great Christmas Tree defense & Mouse King boss -------------------------------------
+
+func tree_raiders_at_tree() -> int:
+	var count := 0
+	for m in thieves:
+		if is_instance_valid(m) and m.state == MouseThief.State.RAID_TREE:
+			var d := Vector2(m.global_position.x - _tree_pos.x, m.global_position.z - _tree_pos.z).length()
+			if d < TREE_RAID_RADIUS:
+				count += 1
+	return count
+
+
+func tree_under_raid() -> bool:
+	return tree_raiders_at_tree() > 0 or (mouse_king != null and mouse_king.state == MouseKing.State.BESIEGE_TREE)
+
+
+func tree_raiders_active() -> bool:
+	for m in thieves:
+		if is_instance_valid(m) and m.raider and m.state == MouseThief.State.RAID_TREE:
+			return true
+	return false
+
+
+func boss_active() -> bool:
+	return mouse_king != null and mouse_king.is_active()
+
+
+func boss_crowns() -> int:
+	return mouse_king.crowns if mouse_king != null else 0
+
+
+func boss_near(pos: Vector3, dist: float) -> bool:
+	return boss_active() and mouse_king.global_position.distance_to(pos) < dist
+
+
+func boss_in_reach(from: Vector3, dir: Vector3, reach: float) -> bool:
+	if not boss_active():
+		return false
+	var c := mouse_king.global_position + Vector3.UP * (MouseKing.HEIGHT * 0.5)
+	var t := (c - from).dot(dir)
+	if t < 0.0 or t > reach + 1.1:
+		return false
+	return (from + dir * t).distance_to(c) < MouseKing.HIT_RADIUS
+
+
+func _spawn_mouse_king() -> void:
+	if mouse_king == null:
+		mouse_king = MouseKing.new()
+		mouse_king.name = "MouseKingBoss"
+		main.world.add_child(mouse_king)
+	var a: Rect2 = main.snow.area
+	var hatch_z: float = main.world.marker("IntakeHatch").origin.z
+	var edge_z := a.end.y - 2.0 if hatch_z < a.get_center().y else a.position.y + 2.0
+	var sx := clampf(_tree_pos.x + 5.0, a.position.x + 3.0, a.end.x - 3.0)
+	var spawn := Vector3(sx, main.snow.depth_at(sx, edge_z) + 0.2, edge_z)
+	var stop_at := _tree_pos + Vector3(2.8, 0.0, 3.6)
+	stop_at.y = main.snow.depth_at(stop_at.x, stop_at.z)
+	mouse_king.spawn_at(spawn, stop_at)
+
+
+func _update_boss(delta: float) -> void:
+	if mouse_king == null:
+		return
+	if mouse_king.state == MouseKing.State.GONE:
+		mouse_king.step(delta, main.fx)
+		return
+	if mouse_king.is_active():
+		var boss_limit := maxf(32.0, BOSS_GIVE_UP * _time_ratio())
+		if mouse_king.age > boss_limit:
+			mouse_king.state = MouseKing.State.RETREAT
+			mouse_king.age = 0.0
+			mouse_king.target = mouse_king.home
+		elif main.driving != null and main.driving.get_real_velocity().length() > 1.0:
+			var dm := Vector2(main.driving.global_position.x - mouse_king.global_position.x,
+				main.driving.global_position.z - mouse_king.global_position.z).length()
+			if dm < MACHINE_HIT + 0.9:
+				hit_boss("machine", main.driving.global_position)
+		if mouse_king.state == MouseKing.State.MARCH:
+			var dt := Vector2(mouse_king.global_position.x - mouse_king.target.x,
+				mouse_king.global_position.z - mouse_king.target.z).length()
+			var d_tree := Vector2(mouse_king.global_position.x - _tree_pos.x,
+				mouse_king.global_position.z - _tree_pos.z).length()
+			if dt < 1.5 or d_tree < TREE_RAID_RADIUS - 0.5:
+				mouse_king.reached_tree = true
+				mouse_king.state = MouseKing.State.BESIEGE_TREE
+				mouse_king.target = _tree_pos
+				main.hud.show_notification(tr("The Mouse King is burying the Tree! Knock off his crowns!"))
+		elif mouse_king.state == MouseKing.State.BESIEGE_TREE:
+			# Face the player menacingly when challenged, otherwise look out over the square from the Tree
+			var challenger: Vector3 = main.driving.global_position if main.driving != null else main.player.global_position
+			if challenger.distance_to(mouse_king.global_position) < 16.0 and not main.world.is_inside(challenger):
+				mouse_king.target = challenger
+			else:
+				mouse_king.target = _tree_pos + Vector3(8.0, 0.0, 12.0)
+			mouse_king.pile_timer += delta
+			if mouse_king.pile_timer >= 1.35:
+				mouse_king.pile_timer = 0.0
+				_pile_snow_at_tree(mouse_king.global_position, 0.42, true)
+	elif mouse_king.state == MouseKing.State.RETREAT:
+		var dh := Vector2(mouse_king.home.x - mouse_king.global_position.x,
+			mouse_king.home.z - mouse_king.global_position.z).length()
+		if dh < 1.8 or mouse_king.age > 6.5:
+			mouse_king.park()
+			return
+	mouse_king.step(delta, main.fx)
+
+
+## Strikes the Mouse King boss from `hit_pos` (shovel, scraper, snowball, machine, or firework).
+func hit_boss(source := "tool", hit_pos := Vector3.ZERO) -> bool:
+	if not boss_active():
+		return false
+	var boss_pos := mouse_king.global_position
+	var ref_pos: Vector3 = hit_pos if hit_pos != Vector3.ZERO else (main.player.global_position as Vector3)
+	var from_dir: Vector3 = boss_pos - ref_pos
+	if not mouse_king.take_hit(from_dir, source == "machine"):
+		return false
+	var p: Progress = main.progress
+	var blitz_scale := Catalog.BLITZ_ACORN_SCALE if main.is_blitz() else 1.0
+	if mouse_king.crowns > 0:
+		var hit_reward := int(round(float(BOSS_HIT_ACORNS) * blitz_scale))
+		if main.get("juice") != null:
+			main.juice.mouse_hit(boss_pos + Vector3.UP * 1.4, hit_reward)
+		p.add_acorns(hit_reward)
+		Audio.play_at("mouse_bonk", boss_pos)
+		Audio.play_pitched("squeak", 0.72)
+		Audio.pay_out(hit_reward)
+		main.fx.burst(boss_pos + Vector3.UP * 1.4, Vector3.UP, 28)
+		main.hud.show_notification(tr("Crown knocked off! %d left") % mouse_king.crowns, Catalog.icon_path("acorn"))
+	else:
+		var defeat_reward := int(round(float(BOSS_DEFEAT_ACORNS) * blitz_scale))
+		boss_defeated = true
+		boss_defeats += 1
+		mice_caught += 1
+		if main.get("juice") != null:
+			main.juice.mouse_hit(boss_pos + Vector3.UP * 1.5, defeat_reward)
+		p.add_acorns(defeat_reward)
+		Audio.play_at("mouse_bonk", boss_pos)
+		Audio.play("bells_win")
+		Audio.pay_out(defeat_reward)
+		main.fx.burst(boss_pos + Vector3.UP * 1.5, Vector3.UP * 1.4, 48)
+		_tree_glow_surge = 1.0
+		_tree_was_dimmed = false
+		main.hud.show_notification(tr("The Mouse King is defeated! +%d acorns") % defeat_reward, Catalog.icon_path("acorn"))
+	return true
+
+
+func _pile_snow_at_tree(near_pos: Vector3, vol: float, is_boss: bool) -> void:
+	if main.snow == null:
+		return
+	if is_boss:
+		if mouse_king.snow_piled >= BOSS_MAX_SNOW:
+			return
+	elif _raid_snow_piled >= RAID_MAX_SNOW:
+		return
+	var offset := Vector3(near_pos.x - _tree_pos.x, 0.0, near_pos.z - _tree_pos.z)
+	if offset.length() < 0.2:
+		offset = Vector3(1.0, 0.0, 1.0)
+	var spot := _tree_pos + offset.normalized() * randf_range(5.0, 6.0)
+	var placed: float = main.snow.pile(spot, 1.35 if is_boss else 1.15, vol)
+	if placed > 0.0:
+		if is_boss:
+			mouse_king.snow_piled += placed
+		else:
+			_raid_snow_piled += placed
+	var burst_at := Vector3(spot.x, main.snow.depth_at(spot.x, spot.z) + 0.25, spot.z)
+	main.fx.burst(burst_at, Vector3.UP * 1.4, 20 if is_boss else 14)
+
+
+func _update_tree(delta: float) -> void:
+	_tree_time += delta
+	_raid_alert_cool = maxf(0.0, _raid_alert_cool - delta)
+	var raided := tree_under_raid()
+	if raided:
+		if not _tree_was_dimmed and _raid_alert_cool <= 0.0 and not boss_active():
+			_raid_alert_cool = 6.0
+			main.hud.show_notification(tr("Mice are raiding the Tree!"))
+		_tree_was_dimmed = true
+		tree_dim = move_toward(tree_dim, 1.0, delta * 2.4)
+	else:
+		tree_dim = move_toward(tree_dim, 0.0, delta * 2.8)
+		if _tree_was_dimmed and not tree_raiders_active() and not boss_active():
+			_tree_was_dimmed = false
+			_tree_glow_surge = 1.0
+			if _tree_defended_hits > 0:
+				_tree_defended_hits = 0
+				Audio.play("town_bells")
+				main.fx.burst(_tree_pos + Vector3(0.0, 3.0, 2.2), Vector3.UP * 1.5, 24)
+				main.hud.show_notification(tr("The Great Christmas Tree glows again!"))
+	if _tree_glow_surge > 0.0:
+		_tree_glow_surge = maxf(0.0, _tree_glow_surge - delta * 0.9)
+	if tree_dim > 0.001 or _tree_glow_surge > 0.001 or _tree_dirty:
+		_apply_tree_lights()
+		_tree_dirty = tree_dim > 0.001 or _tree_glow_surge > 0.001
+
+
+func _apply_tree_lights() -> void:
+	if _bulb_mat != null:
+		_bulb_mat.set_shader_parameter("tree_dim", tree_dim)
+	var flick := 0.25 + 0.75 * (1.0 if fposmod(sin(floorf(_tree_time * 13.0) * 19.7) * 43758.5, 1.0) > 0.4 else 0.0)
+	if _tree_light != null:
+		var dim_e := _tree_light_energy * lerpf(1.0, 0.14 + 0.30 * flick, tree_dim)
+		_tree_light.light_energy = dim_e + _tree_light_energy * 0.95 * _tree_glow_surge
+		_tree_light.light_color = _tree_light_color.lerp(Color("7f89bd"), tree_dim * 0.55)
+	if _tree_star != null:
+		_tree_star.scale = _tree_star_scale * (1.0 + 0.18 * _tree_glow_surge)
+		for i in _tree_star_mats.size():
+			var mat := _tree_star_mats[i]
+			var base_c := _tree_star_base_col[i]
+			mat.albedo_color = base_c.lerp(base_c.darkened(0.68), tree_dim * (1.0 - 0.35 * flick))

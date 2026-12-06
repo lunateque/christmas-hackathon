@@ -18,6 +18,7 @@ const NOTE_W := 364.0
 const NOTE_INK := Color("3b2418")
 const NOTE_INK_SOFT := Color("6f4528")
 const DROSSELMEYER_LINES := [
+	"Bring me the Mouse King's snow, Nutcracker. We will save the Great Tree before midnight.",
 	"Snow melts faster when you mix in a shovel of Karaganda coal. Best heat I ever bought.",
 	"That tin soldier from Karaganda hung a sign on the east house. Nobody had the heart to take it down.",
 	"Warm your hands by the furnace. If I had a kettle of Kazakh tea, I would pour you a bowl.",

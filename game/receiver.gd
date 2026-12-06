@@ -18,6 +18,7 @@ var end: Node3D
 var belt: MeshInstance3D
 var furnace: OmniLight3D
 var rate_label: Label3D
+var acorn_rate := Catalog.ACORNS_PER_UNIT
 var _furnace_base := 1.0
 var _flare := 0.0
 var _riding := 0
@@ -53,7 +54,7 @@ func place_point() -> Vector3:
 
 func show_rate(bucket_capacity: int) -> void:
 	if rate_label != null:
-		rate_label.text = tr("RATE\n1 snow = %d acorns\nFull bucket = %d") % [Catalog.ACORNS_PER_UNIT, bucket_capacity * Catalog.ACORNS_PER_UNIT]
+		rate_label.text = tr("RATE\n1 snow = %d acorns\nFull bucket = %d") % [acorn_rate, bucket_capacity * acorn_rate]
 
 
 ## Puts a bucket with `units` of snow on the belt. Acorns are paid when it reaches the furnace.
@@ -195,7 +196,7 @@ func _puff_texture() -> ImageTexture:
 
 func _pay(units: float, owner := 0) -> void:
 	Audio.play_at("furnace", end.global_position if end != null else global_position)
-	var acorns := int(round(units * Catalog.ACORNS_PER_UNIT))
+	var acorns := int(round(units * acorn_rate))
 	paid.emit(acorns, units, owner)
 
 

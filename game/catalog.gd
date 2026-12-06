@@ -11,7 +11,7 @@ const ACORNS_PER_UNIT := 10
 const REFILL_M_PER_MIN := 0.005
 
 const START_TOOL := "shovel"
-const BASE_BUCKET := 40
+const BASE_BUCKET := 55
 
 ## Hand tools. scoop: units per swing; swing: seconds per swing; radius: crater radius in metres.
 const TOOLS := {
@@ -37,13 +37,13 @@ const ITEMS := [
 		"description": "A plain old snow shovel."},
 	{"id": "scraper", "tab": "tools", "name": "Scraper", "price": 600,
 		"description": "A wide blade that pushes a big load of snow at once."},
-	{"id": "snowplow", "tab": "tools", "name": "Wind-up Snowplow", "price": 2000,
+	{"id": "snowplow", "tab": "tools", "name": "Wind-up Snowplow", "price": 1000,
 		"description": "A clockwork machine that scoops snow as it drives."},
 	{"id": "bulldozer", "tab": "tools", "name": "Steam Bulldozer", "price": 50000,
 		"description": "Clears huge areas in a single pass."},
 	{"id": "sled", "tab": "transport", "name": "Sled", "price": 1800,
 		"description": "Follows you around and holds extra snow."},
-	{"id": "bucket_1", "tab": "upgrades", "name": "Bigger Bucket", "price": 1000,
+	{"id": "bucket_1", "tab": "upgrades", "name": "Bigger Bucket", "price": 500,
 		"description": "A larger bucket: more snow per trip."},
 	{"id": "bucket_2", "tab": "upgrades", "name": "Huge Bucket", "price": 3000,
 		"description": "Twice as big again. Fewer trips to the workshop."},
@@ -109,16 +109,16 @@ static func _fmt(v: float) -> String:
 	return str(int(v)) if is_equal_approx(v, roundf(v)) else UiStyle.fmt_decimal(v)
 
 
-static func stats(id: String) -> Array:
+static func stats(id: String, blitz := false) -> Array:
 	if TOOLS.has(id):
-		var t: Dictionary = TOOLS[id]
+		var t: Dictionary = tool_stats(id, blitz)
 		return [
 			{"icon": "volume", "label": _t("Snow per swing"), "value": _fmt(t["scoop"])},
 			{"icon": "speed", "label": _t("Swing time"), "value": _t("%s s") % _fmt(t["swing"])},
 			{"icon": "capacity", "label": _t("Snow per second"), "value": _fmt(t["scoop"] / t["swing"])},
 		]
 	if MACHINES.has(id):
-		var m: Dictionary = MACHINES[id]
+		var m: Dictionary = machine_stats(id, blitz)
 		return [
 			{"icon": "volume", "label": _t("Snow per second"), "value": _fmt(m["rate"])},
 			{"icon": "speed", "label": _t("Speed"), "value": _t("%s m/s") % _fmt(m["speed"])},
@@ -138,12 +138,12 @@ static func stats(id: String) -> Array:
 
 
 ## The array the UI shop expects. stock: how many of each prank the player has.
-static func shop_items(stock: Dictionary = {}) -> Array:
+static func shop_items(stock: Dictionary = {}, blitz := false) -> Array:
 	var out := []
 	for it in ITEMS:
 		var d := _localized(it)
 		d["icon"] = icon_path(it["id"])
-		d["stats"] = stats(it["id"])
+		d["stats"] = stats(it["id"], blitz)
 		if d.get("consumable", false):
 			d["stats"].append({"icon": "capacity", "label": _t("In your pocket"),
 				"value": "%d / %d" % [int(stock.get(it["id"], 0)), int(it.get("max", 1))]})
@@ -158,3 +158,52 @@ const MIDNIGHT_SECONDS := 480.0
 const CLEAR_GOAL := 0.9
 ## The tower clock shows this hour when the session starts.
 const CLOCK_START_HOUR := 16.0
+
+# --- Blitz mode (2-minute race): 4x clock speed, boosted payout and clearing so a full run fits in under two minutes.
+const BLITZ_SECONDS := 120.0
+const BLITZ_CLEAR_GOAL := 0.9
+const BLITZ_ACORN_SCALE := 4.0
+const BLITZ_TOOL_SCOOP_SCALE := 1.6
+const BLITZ_TOOL_RADIUS_SCALE := 1.3
+const BLITZ_MACHINE_SPEED_SCALE := 1.4
+const BLITZ_MACHINE_TURN_SCALE := 1.85
+const BLITZ_MACHINE_BLADE_SCALE := 2.35
+const BLITZ_MACHINE_RATE_SCALE := 5.2
+const BLITZ_MACHINE_DIG_RADIUS := 2.0
+const BLITZ_HOPPER_SCALE := {"snowplow": 1.0, "bulldozer": 3.5}
+const BLITZ_DRAMA_SECONDS := 36.0
+const BLITZ_CLOSE_CALL := 20.0
+
+
+static func session_seconds(blitz := false) -> float:
+	return BLITZ_SECONDS if blitz else MIDNIGHT_SECONDS
+
+
+static func clear_goal(blitz := false) -> float:
+	return BLITZ_CLEAR_GOAL if blitz else CLEAR_GOAL
+
+
+static func acorns_per_unit(blitz := false) -> int:
+	return int(round(float(ACORNS_PER_UNIT) * BLITZ_ACORN_SCALE)) if blitz else ACORNS_PER_UNIT
+
+
+static func tool_stats(id: String, blitz := false) -> Dictionary:
+	var base: Dictionary = TOOLS[id]
+	if not blitz:
+		return base
+	var d := base.duplicate()
+	d["scoop"] = float(base["scoop"]) * BLITZ_TOOL_SCOOP_SCALE
+	d["radius"] = float(base["radius"]) * BLITZ_TOOL_RADIUS_SCALE
+	return d
+
+
+static func machine_stats(id: String, blitz := false) -> Dictionary:
+	var base: Dictionary = MACHINES[id]
+	if not blitz:
+		return base
+	var d := base.duplicate()
+	d["speed"] = float(base["speed"]) * BLITZ_MACHINE_SPEED_SCALE
+	d["blade"] = float(base["blade"]) * BLITZ_MACHINE_BLADE_SCALE
+	d["rate"] = float(base["rate"]) * BLITZ_MACHINE_RATE_SCALE
+	d["hopper"] = int(round(float(base["hopper"]) * float(BLITZ_HOPPER_SCALE.get(id, 1.0))))
+	return d
