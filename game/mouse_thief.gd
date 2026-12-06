@@ -14,15 +14,18 @@ const GRAB_RANGE := 1.4
 const GRAVITY := 15.0
 const FEET_X := 0.15                 # model units: the middle of the feet along the model's +X
 
-enum State { CHASE, FLEE, WAIT, GONE }
+enum State { CHASE, FLEE, WAIT, GONE, RAID_TREE }
 
 var state := State.CHASE
-var target := Vector3.ZERO           # where it runs: the player, or its way out
+var target := Vector3.ZERO           # where it runs: the player, the tree, or its way out
 var home := Vector3.ZERO             # the edge of the town it came from and runs back to
 var loot_acorns := 0
 var loot_snow := 0.0
 var age := 0.0
 var stuck := 0.0                     # seconds it has barely moved while running somewhere
+var raider := false                  # true when sent to raid the Great Christmas Tree
+var raid_slot := 0                   # angle slot around the tree so raiders spread out
+var raid_pile_t := 0.0               # timer between snow piles kicked up at the tree
 
 var _model: Node3D
 var _anim: AnimationPlayer
@@ -213,6 +216,9 @@ func unpark(pos: Vector3) -> void:
 	stuck = 0.0
 	loot_acorns = 0
 	loot_snow = 0.0
+	raider = false
+	raid_slot = 0
+	raid_pile_t = 0.0
 	global_position = pos
 	velocity = Vector3.ZERO
 
@@ -230,6 +236,8 @@ func step(delta: float) -> void:
 			speed = CHASE_SPEED
 		State.FLEE:
 			speed = FLEE_SPEED
+		State.RAID_TREE:
+			speed = CHASE_SPEED
 	var d := target - global_position
 	d.y = 0.0
 	var v := Vector3.ZERO

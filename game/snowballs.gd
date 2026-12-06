@@ -110,6 +110,15 @@ func _fly(b: Dictionary, delta: float) -> void:
 				_splat(b, to)
 				ev.knock_out(m)
 				return
+		if ev.boss_active():
+			var bc: Vector3 = ev.mouse_king.global_position + Vector3.UP * (MouseKing.HEIGHT * 0.52)
+			var clamped_y := clampf(to.y, ev.mouse_king.global_position.y + 0.3, ev.mouse_king.global_position.y + MouseKing.HEIGHT + 0.2)
+			var dxz := Vector2(to.x - bc.x, to.z - bc.z).length()
+			if dxz < MouseKing.HIT_RADIUS and absf(to.y - clamped_y) < 0.45:
+				_splat(b, to)
+				if ev.hit_boss("snowball", to):
+					hits += 1
+				return
 	if owner != _me() and main.mode == main.Mode.WALK:
 		if (main.player.global_position + Vector3.UP * BODY_MID).distance_to(to) < HIT_PLAYER:
 			_splat(b, to)
