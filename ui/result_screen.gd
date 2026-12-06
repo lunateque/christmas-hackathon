@@ -12,7 +12,7 @@ const C_PLATE := Color("8f1f29")
 const C_PLATE_LO := Color("4a1018")
 
 var won := false
-var stats := {}       # hours, melted, earned, cleared (0..1), mice, machines, record_id
+var stats := {}       # hours, melted, earned, cleared (0..1), mice, machines, record_id, titles, online
 
 var _ui: Control
 var _rows: Array = []     # [{node, label, do}]
@@ -102,7 +102,17 @@ func _build() -> void:
 		l.modulate.a = 0.0
 		v.modulate.a = 0.0
 		_reveal.append({"label": l, "value": v, "target": r[2], "fmt": r[3]})
-	col.add_child(_centered(panel))
+	var titles: Array = stats.get("titles", [])
+	if titles.is_empty():
+		col.add_child(_centered(panel))
+	else:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 24)
+		pair.alignment = BoxContainer.ALIGNMENT_CENTER
+		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pair.add_child(panel)
+		pair.add_child(_titles_panel(titles))
+		col.add_child(pair)
 	_build_record(col)
 
 	var buttons := HBoxContainer.new()
@@ -111,7 +121,10 @@ func _build() -> void:
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(Control.new())   # a little air above the choices
 	col.add_child(buttons)
-	for e in [["Play again", _do_play_again], ["Main menu", _do_main_menu]]:
+	var choices := [["Play again", _do_play_again], ["Main menu", _do_main_menu]]
+	if stats.get("online", false):
+		choices.pop_front()     # the room is gone after the game: a new party starts from the menu
+	for e in choices:
 		var row := PanelContainer.new()
 		row.custom_minimum_size = Vector2(240, 52)
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -146,6 +159,37 @@ func _build() -> void:
 			var cw := UiStyle.display().get_string_size(_close_call.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 			_close_call.position = Vector2(roundf((title.size.x - w) / 4.0) * 2.0 - cw - 18.0, 36.0))
 
+
+
+## Who did what: [[title, name, note], ...] from Titles, revealed after the numbers.
+func _titles_panel(titles: Array) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "Titles"
+	panel.add_theme_stylebox_override("panel", UiStyle.box("panel", 26, Vector4(30, 18, 30, 18)))
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.custom_minimum_size.x = 460
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 0)
+	list.alignment = BoxContainer.ALIGNMENT_CENTER
+	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(list)
+	for t in titles:
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 16)
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var title := UiStyle.label(str(t[0]), UiStyle.display(), 22, UiStyle.C_BRASS_HI)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(title)
+		var who := UiStyle.label(str(t[1]), UiStyle.display(), 22)
+		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		head.add_child(who)
+		list.add_child(head)
+		var note := UiStyle.label(str(t[2]), UiStyle.text("medium"), 16, UiStyle.C_DIM)
+		list.add_child(note)
+		head.modulate.a = 0.0
+		note.modulate.a = 0.0
+		_reveal.append({"label": head, "value": note, "target": -1.0, "fmt": ""})
+	return panel
 
 
 ## The place on the records board and the name burnt into it (typed here, Enter keeps it).

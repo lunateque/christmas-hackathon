@@ -59,6 +59,8 @@ const ITEMS := [
 ## daze (or after the earmuffs took one); knock: m/s you are thrown back; cooldown: seconds between two throws.
 const FIREWORK := {"speed": 12.0, "fuse": 1.3, "radius": 3.5, "stun": 2.5, "mash": 0.15, "immune": 5.0,
 	"knock": 6.0, "cooldown": 1.5}
+## Snowballs (F): spill is the share of the bucket a hit knocks out onto the field.
+const SNOWBALL := {"speed": 16.0, "stun": 1.0, "knock": 3.0, "spill": 0.35, "cooldown": 0.6}
 
 
 static func item(id: String) -> Dictionary:

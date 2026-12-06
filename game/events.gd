@@ -48,6 +48,7 @@ var _aval_left := 0.0               # m3 the wave still carries
 var _aval_from_far := true
 var thieves: Array[MouseThief] = []
 var mice_caught := 0                # thieves knocked out this session (the result screen counts them)
+var stolen := 0.0                   # snow units and acorns the thieves took from this player
 var _pool: Array[MouseThief] = []     # parked thieves, ready to run
 var _bucket_scene: PackedScene
 var _acorn_scene: PackedScene
@@ -335,6 +336,8 @@ func _steal(m: MouseThief) -> void:
 	if m.loot_acorns > 0:
 		p.add_acorns(-m.loot_acorns)
 	m.carry(_bucket_scene, _acorn_scene)
+	stolen += m.loot_snow + m.loot_acorns
+	main.get_node("/root/Net").send_stolen(m.loot_snow + m.loot_acorns)
 	# runs away from the player, about THIEF_RUN metres, whichever edge that is: always a chase you can win
 	var away: Vector3 = m.global_position - main.player.global_position
 	away.y = 0.0

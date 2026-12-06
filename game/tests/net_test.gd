@@ -8,7 +8,7 @@ extends SceneTree
 ##
 ## A creates a party, B joins by its code, A starts. A digs a hole and puts a full bucket on the belt.
 ## B must see the hole and both players' avatars; only A gets paid. A throws a firework at B: B is dazed and A hears
-## about it.
+## about it. Then A hits B with a snowball: part of B's bucket spills and the room counts A's hits.
 
 var role := "a"
 var file := ""
@@ -110,6 +110,19 @@ func _run() -> void:
 		net.send_firework(at, Vector3.DOWN * 3.0)
 		check(await wait_for(func(): return reports.any(func(r): return r[0] == b_id and r[1] == net.my_id()), 10.0),
 			"the other player reports being hit by my firework (%s)" % str(reports))
+		await sleep(3.5)   # B's daze wears off
+		var balls := []
+		net.snowball_hit.connect(func(victim: int, thrower: int, spilled: float): balls.append([victim, thrower, spilled]))
+		var aim: Vector3 = main.remotes.position_of(b_id) + Vector3.UP * 0.9
+		var from := aim + Vector3(0.0, 0.3, 2.5)
+		var vel := (aim - from).normalized() * 16.0
+		main.snowballs.launch(net.my_id(), from, vel)
+		net.send_snowball(from, vel)
+		check(await wait_for(func(): return balls.any(func(r): return r[0] == b_id and r[1] == net.my_id()), 10.0),
+			"the room reports my snowball hit (%s)" % str(balls))
+		check(await wait_for(func(): return float(net.session_stats.get(net.my_id(), {}).get("hits", 0)) >= 2.0, 5.0),
+			"the room counts my hits (%s)" % str(net.session_stats))
+		check(net.room_time() > 5.0, "the room clock runs (%.1f)" % net.room_time())
 		await sleep(8.0)   # let B finish its checks before the room goes
 	else:
 		check(await wait_for(func(): return main.snow.depth_at(p.x, p.z) < d0 - 0.05, 15.0),
@@ -119,6 +132,9 @@ func _run() -> void:
 		await sleep(6.0)
 		check(main.progress.acorns == 0, "not paid for the other player's bucket (%d)" % main.progress.acorns)
 		check(await wait_for(func(): return main.fireworks.times_dazed > 0, 15.0), "dazed by the other player's firework")
+		main.progress.bucket = 10.0
+		check(await wait_for(func(): return main.snowballs.times_hit > 0, 20.0), "hit by the other player's snowball")
+		check(main.progress.bucket < 10.0, "the snowball spilled part of the bucket (%.1f left)" % main.progress.bucket)
 		var other: Dictionary = main.remotes._avatars.values()[0]
 		check(await wait_for(func(): return other["sled"] != null and other["machines"].has("snowplow"), 15.0),
 			"sees the other player's sled and snowplow")

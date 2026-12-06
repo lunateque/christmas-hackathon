@@ -263,3 +263,23 @@ Your name,Your name,Твоё имя,Атың,
 Your name goes on the board by the workshop door,Your name goes on the board by the workshop door,Имя появится на доске у двери мастерской,Атың шеберхана есігінің қасындағы тақтаға жазылады,
 Your pockets are full,Your pockets are full,Карманы забиты,Қалтаң толы,
 tap SPACE to shake it off,tap SPACE to shake it off,"жми ПРОБЕЛ, чтобы очнуться","ПРОБЕЛДІ жиі-жиі басып, есіңді жи",
+Snowball,Snowball,Снежок,Қар кесегі,
+%s got you with a snowball! Your bucket spilled.,%s got you with a snowball! Your bucket spilled.,Снежок от %s прямо в тебя! Ведро рассыпалось.,%s саған қар кесегімен тигізді! Шелегің төгілді.,%s is a player name
+%s got you with a snowball!,%s got you with a snowball!,Снежок от %s прямо в тебя!,%s саған қар кесегімен тигізді!,%s is a player name
+Splat! Right into %s.,Splat! Right into %s.,Шмяк! Прямо в %s.,Шалп! %s нысанаға ілікті.,%s is a player name
+Chief pest,Chief pest,Главный вредитель,Басты бұзақы,result screen title
+%d hits on teammates,%d hits on teammates,%d попаданий по своим,Өз командасына %d рет тигізді,
+Mouse feeder,Mouse feeder,Мышиный кормилец,Тышқан асыраушы,result screen title
+The mice got %d worth of loot,The mice got %d worth of loot,Мышам перепало %d добра,Тышқандарға %d олжа бұйырды,
+Did it all for everyone,Did it all for everyone,Сделал всё за всех,Бәрін өзі істеді,result screen title
+%d snow to the furnace,%d snow to the furnace,%d снега в печь,Пешке %d қар,
+Walking target,Walking target,Ходячая мишень,Жүрген нысана,result screen title
+Got hit %d times,Got hit %d times,%d раз под обстрелом,%d рет оқ астында қалды,
+Tourist,Tourist,Турист,Турист,result screen title
+"Only %d snow, but what a view","Only %d snow, but what a view","Всего %d снега, зато какие виды","Небәрі %d қар, есесіне көрініс керемет",
+Snowball sniper,Snowball sniper,Снежный снайпер,Қар мерген,result screen title
+%d mice taken down with snowballs,%d mice taken down with snowballs,%d мышей сбито снежками,Қар кесегімен %d тышқан құлатылды,
+Saved Christmas all alone,Saved Christmas all alone,Спас Рождество в одиночку,Рождествоны жалғыз құтқарды,
+%d snowballs thrown just for fun,%d snowballs thrown just for fun,"%d снежков просто так, для души",%d қар кесегі жай ермекке лақтырылды,
+Had a nice walk around town,Had a nice walk around town,Неплохо погулял по городу,Қаланы жақсылап аралады,
+Hard worker,Hard worker,Работяга,Еңбекқор,result screen title
