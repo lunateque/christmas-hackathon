@@ -88,6 +88,7 @@ func _ready() -> void:
 	if _anim != null:
 		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_skel = _find_skeleton(_model)
+	_run_in_place()
 	if _skel != null:
 		for b in _skel.get_bone_count():
 			var bn := _skel.get_bone_name(b)
@@ -107,6 +108,30 @@ func _ready() -> void:
 	_flash_mat.emission_energy_multiplier = 1.6
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_play("run")
+
+
+## The mouse's run clip carries the hips about 0.4 model units forward of their rest (almost a metre at the
+## king's size), so the running body left his root behind: the hit test, the collision capsule and the crowns
+## all stayed a metre back. The king gets his own copy of the clips (the thieves share the model) with the hips
+## held over the rest spot in the ground plane; the bob up and down stays.
+func _run_in_place() -> void:
+	if _anim == null or _skel == null or not _anim.has_animation_library(""):
+		return
+	var lib := _anim.get_animation_library("").duplicate(true) as AnimationLibrary
+	_anim.remove_animation_library("")
+	_anim.add_animation_library("", lib)
+	for an in lib.get_animation_list():
+		var a := lib.get_animation(an)
+		for t in a.get_track_count():
+			if a.track_get_type(t) != Animation.TYPE_POSITION_3D:
+				continue
+			var bone := _skel.find_bone(str(a.track_get_path(t).get_concatenated_subnames()))
+			if bone < 0 or _skel.get_bone_parent(bone) != -1:
+				continue
+			var rest := _skel.get_bone_rest(bone).origin
+			for k in a.track_get_key_count(t):
+				var v: Vector3 = a.track_get_key_value(t, k)
+				a.track_set_key_value(t, k, Vector3(rest.x, v.y, rest.z))
 
 
 func _find_skeleton(n: Node) -> Skeleton3D:
