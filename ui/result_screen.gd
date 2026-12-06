@@ -22,6 +22,7 @@ var _age := 0.0          # seconds on screen
 var _reveal: Array = []    # [{label, value, target, fmt}] shown one after another
 var _name_edit: LineEdit
 var _place_label: Label
+var _close_call: Label
 
 
 func _init() -> void:
@@ -66,6 +67,12 @@ func _build() -> void:
 	title.name = "Title"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
+	if won and stats.get("close_call", false):
+		var close := UiStyle.label(tr("By a whisker!"), UiStyle.display(), 40, UiStyle.C_RED)
+		close.name = "CloseCall"
+		close.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(close)
+		_close_call = close
 	var sub := UiStyle.label(tr("The square was cleared before midnight. Konfetenburg can celebrate.") if won
 		else tr("The clock struck twelve and the square is still under snow."), UiStyle.text("medium"), 22, UiStyle.C_DIM)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -300,6 +307,9 @@ func _process(delta: float) -> void:
 			(r["value"] as Label).text = _fmt(r["target"] * (ease(k, 0.4) if k < 1.0 else 1.0), r["fmt"])
 	if _place_label != null:
 		_place_label.text = _place_text()
+	if _close_call != null:
+		_close_call.pivot_offset = _close_call.size * 0.5
+		_close_call.scale = Vector2.ONE * (1.0 + 0.06 * absf(sin(_age * 5.0)))
 
 
 func _unhandled_input(event: InputEvent) -> void:
