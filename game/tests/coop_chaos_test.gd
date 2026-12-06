@@ -255,18 +255,28 @@ func _remote_knockdown_and_charge() -> void:
 	var rp := RemotePlayers.new()
 	main.world.add_child(rp)
 	var p := bot.player().global_position + bot.player().flat_forward() * 4.0
-	rp.apply(88, {"p": p, "y": 0.0, "i": "shovel", "b": "", "d": "", "z": false, "k": false, "c": 1.0})
+	rp.apply(88, {"p": p, "y": 0.0, "i": "shovel", "b": "", "d": "", "z": false, "k": false, "c": 1.0, "g": 0, "t": 0})
 	await bot.frames(6)
 	var av: Dictionary = rp._avatars[88]
+	var skel: Skeleton3D = av.get("skel")
+	bot.check(skel != null and skel.find_bone("mixamorig_RightHand") >= 0, "remote player uses hero Mixamo Skeleton3D")
+	var model_node: Node3D = av.get("model")
+	bot.check(model_node != null and model_node.find_children("*", "AnimationPlayer", true, false).is_empty(),
+		"hero nutcracker AnimationPlayer removed so procedural poses stay authoritative")
+	bot.check(skel != null and not skel.find_children("*", "BoneAttachment3D", true, false).is_empty(),
+		"held tool attaches via BoneAttachment3D on mixamorig_RightHand")
 	var cb: Node3D = av["charge_ball"]
 	bot.check(cb.visible and cb.scale.x > 2.0, "remote player shows growing giant snowball in hands (scale %.2f)" % cb.scale.x)
-	rp.apply(88, {"p": p, "y": 0.0, "i": "shovel", "b": "", "d": "", "z": true, "k": true, "c": 0.0})
+	rp.apply(88, {"p": p, "y": 0.0, "i": "shovel", "b": "", "d": "", "z": false, "k": false, "c": 0.0, "g": 1, "t": 0})
+	await bot.frames(8)
+	bot.check(float(av["dig_t"]) > 0.0, "incrementing dig counter 'g' triggers remote Mixamo dig swing")
+	rp.apply(88, {"p": p, "y": 0.0, "i": "shovel", "b": "", "d": "", "z": true, "k": true, "c": 0.0, "g": 1, "t": 0})
 	await bot.seconds(0.45)
 	var body: Node3D = av["body"]
 	var stars: Node3D = av["stars"]
 	bot.check(absf(body.rotation.z) > 0.9 and stars.visible and not cb.visible,
 		"remote player topples into snow with stars on knockdown (roll %.2f)" % body.rotation.z)
-	rp.apply(88, {"p": p, "y": 0.0, "i": "shovel", "b": "", "d": "", "z": false, "k": false, "c": 0.0})
+	rp.apply(88, {"p": p, "y": 0.0, "i": "shovel", "b": "", "d": "", "z": false, "k": false, "c": 0.0, "g": 1, "t": 0})
 	await bot.seconds(0.75)
 	bot.check(absf(body.rotation.z) < 0.25, "remote player smoothly stands back up (roll %.2f)" % body.rotation.z)
 	rp.queue_free()
