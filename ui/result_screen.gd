@@ -67,12 +67,6 @@ func _build() -> void:
 	title.name = "Title"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	if won and stats.get("close_call", false):
-		var close := UiStyle.label(tr("By a whisker!"), UiStyle.display(), 40, UiStyle.C_RED)
-		close.name = "CloseCall"
-		close.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		col.add_child(close)
-		_close_call = close
 	var sub := UiStyle.label(tr("The square was cleared before midnight. Konfetenburg can celebrate.") if won
 		else tr("The clock struck twelve and the square is still under snow."), UiStyle.text("medium"), 22, UiStyle.C_DIM)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -141,6 +135,16 @@ func _build() -> void:
 		title.resized.connect(func():
 			var w := UiStyle.display().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
 			seal.position = Vector2(roundf((title.size.x + w) / 4.0) * 2.0 + 12.0, -14.0))
+	if won and stats.get("close_call", false):
+		# a stamp left of the title, the screen has no room for another row at 720p
+		_close_call = UiStyle.label(tr("By a whisker!"), UiStyle.display(), 34, UiStyle.C_RED)
+		_close_call.name = "CloseCall"
+		_close_call.rotation = deg_to_rad(-9.0)
+		title.add_child(_close_call)
+		title.resized.connect(func():
+			var w := UiStyle.display().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
+			var cw := UiStyle.display().get_string_size(_close_call.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+			_close_call.position = Vector2(roundf((title.size.x - w) / 4.0) * 2.0 - cw - 18.0, 36.0))
 
 
 
