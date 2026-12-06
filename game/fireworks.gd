@@ -663,33 +663,21 @@ func _build_overlay() -> void:
 	_flash_fx.visible = false
 	_flash_fx.draw.connect(_draw_flash_fx)
 	_overlay.add_child(_flash_fx)
-	_banner = Label.new()
-	_banner.text = tr("* DAZED *")
+	# the words on the UI's own pixel grid and type (shadow, no thick outline), like the HUD
+	var px := UiStyle.pixel_root(_overlay, Control.MOUSE_FILTER_IGNORE)
+	_banner = UiStyle.label(tr("* DAZED *"), UiStyle.display(), 46, UiStyle.C_BRASS_HI)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.add_theme_font_override("font", UiStyle.display())
-	_banner.add_theme_font_size_override("font_size", 46)
-	_banner.add_theme_color_override("font_color", Color("f2c14e"))
-	_banner.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.08))
-	_banner.add_theme_constant_override("outline_size", 10)
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_banner.offset_top = 120
 	_banner.offset_left = -300
 	_banner.offset_right = 300
 	_banner.pivot_offset = Vector2(300, 40)
-	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.visible = false
-	_overlay.add_child(_banner)
-	var hint := Label.new()
-	hint.text = tr("tap SPACE to shake it off")
+	px.add_child(_banner)
+	var hint := UiStyle.label(tr("tap SPACE to shake it off"), UiStyle.text("bold"), 22, UiStyle.C_TEXT)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_override("font", UiStyle.text("bold"))
-	hint.add_theme_font_size_override("font_size", 22)
-	hint.add_theme_color_override("font_color", Color("fff1d6"))
-	hint.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.08))
-	hint.add_theme_constant_override("outline_size", 8)
 	hint.position = Vector2(0, 58)
 	hint.size = Vector2(600, 30)
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.add_child(hint)
 
 
