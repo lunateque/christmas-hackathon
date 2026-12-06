@@ -486,7 +486,7 @@ func _walk(delta: float) -> void:
 	actions = _walk_actions()
 	var item := progress.equipped
 	var inside := world.is_inside(player.global_position)
-	if progress.bucket > 0.0 and (inside or not can_collect()) and not events.thief_near(player.global_position, 7.0):
+	if progress.bucket > 0.0 and (inside or not can_collect()) and not events.thief_near(player.global_position, 7.0) and not events.boss_near(player.global_position, 9.0):
 		item = "bucket"
 	viewmodel.set_bucket_look(progress.bucket_look())
 	viewmodel.show_item(item)
@@ -503,8 +503,9 @@ func _walk(delta: float) -> void:
 		_run_first_action("E")
 	if can_act and (Input.is_action_pressed("dig") or Input.is_action_just_pressed("dig")):
 		var swing_t: float = Catalog.tool_stats(progress.equipped, is_blitz())["swing"]
-		if events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null:
-			viewmodel.swing(swing_t)     # a thief in reach: swing at it, full bucket or not
+		if events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null \
+				or events.boss_in_reach(cam.global_position, -cam.global_basis.z, REACH):
+			viewmodel.swing(swing_t)     # a mouse or the Mouse King in reach: swing at it, full bucket or not
 		elif not can_collect():
 			if Input.is_action_just_pressed("dig"):
 				Audio.play("notify")
@@ -589,7 +590,7 @@ func _walk_actions() -> Array:
 		return [{"keys": ["SPACE"], "text": tr("Shake it off!")}]
 	if progress.count(Fireworks.ROCKET) > 0:
 		filtered.append({"keys": ["G"], "text": tr("Firework x%d") % progress.count(Fireworks.ROCKET)})
-	if Net.online or events.thieves_active():
+	if Net.online or events.thieves_active() or events.boss_active():
 		filtered.append({"keys": ["F"], "text": tr("Snowball")})
 	return filtered
 
@@ -1053,7 +1054,11 @@ func _update_hud(inside: bool) -> void:
 		hud.set_prompts(prompts)
 
 	hud.set_clock(finale.enabled and clock_known, finale.hours(), finale.goal_progress(), drama.active())
-	var highlight: bool = aim.get("snow", false) or actions.any(func(a): return "E" in a["keys"])
+	hud.set_boss(events.boss_active(), tr("Mouse King"), events.boss_crowns(), MouseKing.MAX_CROWNS)
+	hud.set_raid_alert(not events.boss_active() and (events.tree_under_raid() or events.tree_raiders_active()), tr("Mice are raiding the Tree!"))
+	var target_hit: bool = events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null \
+			or events.boss_in_reach(cam.global_position, -cam.global_basis.z, REACH)
+	var highlight: bool = aim.get("snow", false) or target_hit or actions.any(func(a): return "E" in a["keys"])
 	hud.set_crosshair(mode == Mode.WALK and clock_blend <= 0.0 and not snow_map.is_open(), mode == Mode.WALK and highlight)
 
 	var marker_at = null
@@ -1069,6 +1074,12 @@ func _update_hud(inside: bool) -> void:
 			icon = Catalog.icon_path("acorn")
 	elif clock_blend > 0.0:
 		pass
+	elif events.boss_active() and not events.boss_near(player.global_position, 14.0):
+		marker_at = events.mouse_king.global_position + Vector3.UP * (MouseKing.HEIGHT + 0.8)
+		icon = Catalog.icon_path("acorn")
+	elif events.tree_under_raid() and player.global_position.distance_to(events.tree_pos()) > 16.0:
+		marker_at = events.tree_pos() + Vector3.UP * 5.2
+		icon = Catalog.icon_path("acorn")
 	elif mode == Mode.WALK and carried_load() > 0.0 and inside:
 		marker_at = world.marker("ConveyorStart").origin + Vector3.UP * 0.6
 	elif mode == Mode.WALK and not can_collect():

@@ -8,10 +8,10 @@ extends CanvasLayer
 signal finished(by_input: bool)
 
 const LINES := [
-	"On Christmas Eve the snow came\nto Konfetenburg, and it did not stop.",
-	"By morning it had buried the square,\nthe market and the big tree.",
-	"The town of the Nutcracker\ncould not celebrate.\nChristmas was ruined.",
-	"Old Drosselmeyer pays an acorn\nfor every scoop brought to his furnace.\nTake your shovel and clear the snow.",
+	"On Christmas Eve the Mouse King\nburied Konfetenburg in snow\nand marched on the Great Christmas Tree.",
+	"By dusk his mice prowled the square,\ndimming the tree lights and piling drifts\naround the market and the tree.",
+	"You are the town's Nutcracker.\nClear the square and beat back\nthe Mouse King's army before midnight.",
+	"Old Drosselmeyer pays acorns\nfor every scoop brought to his furnace.\nTake your shovel and defend the tree.",
 ]
 const LINE_IN := 1.1        # seconds for a line to come out of the blur
 const LINE_OUT := 0.35

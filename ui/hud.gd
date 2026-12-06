@@ -30,6 +30,13 @@ var _clock_dial: Control
 var _clock_time: Label
 var _clock_pct: Label
 var _shade_tc: TextureRect
+var _boss_box: PanelContainer
+var _boss_title: Label
+var _boss_crowns_draw: Control
+var _boss_count: Label
+var _boss_bar: Control
+var _raid_box: PanelContainer
+var _raid_label: Label
 
 var _bar_value := 0.0      # shown fraction (eases toward target)
 var _bar_target := 0.0
@@ -51,6 +58,14 @@ var _hud_visible := true
 var _clock_on := false
 var _clock_hours := 16.0
 var _clock_key := ""
+var _map_open := false
+var _boss_on := false
+var _boss_crowns := 0
+var _boss_max := 5
+var _boss_key := ""
+var _raid_on := false
+var _raid_key := ""
+var _raid_t := 0.0
 
 
 func _init() -> void:
@@ -258,6 +273,7 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0, urgent: b
 		_clock_on = visible_
 		_clock_box.visible = visible_
 		_shade_tc.visible = visible_
+		_place_top_alerts()
 	if not visible_:
 		return
 	var pct := clampi(int(floorf(goal * 100.0)), 0, 100)
@@ -286,11 +302,77 @@ func beat_clock(strong: bool) -> void:
 	create_tween().tween_property(_clock_box, "modulate", Color.WHITE, 0.45)
 
 
+## Compact boss bar & golden crowns counter, shown top-centre ONLY while the Mouse King is active.
+func set_boss(visible_: bool, title: String = "", crowns: int = 0, max_crowns: int = 5) -> void:
+	_build()
+	var prev_crowns := _boss_crowns
+	var prev_on := _boss_on
+	_boss_on = visible_
+	_boss_max = maxi(1, max_crowns)
+	_boss_crowns = clampi(crowns, 0, _boss_max)
+	_sync_top_alerts()
+	if not visible_:
+		_boss_key = ""
+		return
+	var key := "%s|%d|%d" % [title, _boss_crowns, _boss_max]
+	if key == _boss_key:
+		return
+	_boss_key = key
+	_boss_title.text = title
+	_boss_count.text = "%d / %d" % [_boss_crowns, _boss_max]
+	_boss_crowns_draw.queue_redraw()
+	_boss_bar.queue_redraw()
+	if prev_on and _boss_crowns < prev_crowns:
+		_pulse(_boss_box, 1.09)
+	elif not prev_on:
+		_pop_in(_boss_box)
+
+
+## Crisp top-centre warning shown ONLY while mice are raiding the Great Christmas Tree (hidden under boss bar).
+func set_raid_alert(visible_: bool, text: String = "") -> void:
+	_build()
+	_raid_on = visible_ and text.strip_edges() != ""
+	_sync_top_alerts()
+	if not _raid_on:
+		_raid_key = ""
+		return
+	if text != _raid_key:
+		_raid_key = text
+		_raid_label.text = text
+		_pop_in(_raid_box)
+
+
+func boss_visible() -> bool:
+	return _boss_box != null and _boss_box.visible
+
+
+func raid_alert_visible() -> bool:
+	return _raid_box != null and _raid_box.visible
+
+
+func _sync_top_alerts() -> void:
+	if _boss_box != null:
+		_boss_box.visible = _boss_on and not _map_open
+	if _raid_box != null:
+		_raid_box.visible = _raid_on and not _boss_on and not _map_open
+	_place_top_alerts()
+
+
+func _place_top_alerts() -> void:
+	var y := MARGIN.y + 44.0 if _clock_on else MARGIN.y - 4.0
+	if _boss_box != null:
+		_boss_box.offset_top = y
+	if _raid_box != null:
+		_raid_box.offset_top = y + 2.0
+
+
 func set_map_open(open: bool) -> void:
 	_build()
+	_map_open = open
 	_tutorial.hidden_by_map = open
 	_tutorial.modulate.a = 0.0 if open else 1.0
 	_toasts.visible = not open
+	_sync_top_alerts()
 
 
 func acorn_target() -> Vector2:
@@ -344,6 +426,10 @@ func _process(delta: float) -> void:
 	if _marker_on:
 		_marker_time += delta
 		_marker.get_child(0).position.y = roundf(sin(_marker_time * 2.6) * 2.0) * 2.0 - 72.0
+	if _raid_box != null and _raid_box.visible:
+		_raid_t += delta
+		var k := 0.85 + 0.15 * sin(_raid_t * 6.0)
+		_raid_box.modulate = Color(1.0, k, k, _raid_box.modulate.a)
 
 
 ## Long objective titles step down a size (32 -> 26 -> 22) before the ellipsis cuts them.
@@ -373,6 +459,10 @@ func _marker_zones() -> Array[Rect2]:
 	zones.append(_plate.get_rect())
 	if _clock_box.visible:
 		zones.append(_clock_box.get_rect())
+	if _boss_box != null and _boss_box.visible:
+		zones.append(_boss_box.get_rect())
+	if _raid_box != null and _raid_box.visible:
+		zones.append(_raid_box.get_rect())
 	if _prompts.get_child_count() > 0:
 		zones.append(_prompts.get_rect())
 	return zones
@@ -562,6 +652,85 @@ func _build() -> void:
 		_clock_box.offset_left = -roundf(_clock_box.size.x / 4.0) * 2.0
 		_clock_box.offset_right = _clock_box.offset_left + _clock_box.size.x)
 
+	# ---- Mouse King boss bar, top centre under the clock (ONLY visible while active)
+	_boss_box = PanelContainer.new()
+	_boss_box.name = "BossBar"
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.08, 0.04, 0.08, 0.86)
+	bsb.border_color = UiStyle.C_BRASS
+	bsb.set_border_width_all(2)
+	bsb.content_margin_left = 12
+	bsb.content_margin_right = 12
+	bsb.content_margin_top = 4
+	bsb.content_margin_bottom = 6
+	_boss_box.add_theme_stylebox_override("panel", bsb)
+	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_box.anchor_left = 0.5
+	_boss_box.anchor_right = 0.5
+	_boss_box.offset_left = -160
+	_boss_box.offset_right = 160
+	_boss_box.offset_top = MARGIN.y + 44
+	_boss_box.custom_minimum_size = Vector2(320, 44)
+	_boss_box.visible = false
+	_root.add_child(_boss_box)
+	var bvb := VBoxContainer.new()
+	bvb.add_theme_constant_override("separation", 2)
+	bvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_box.add_child(bvb)
+	var bhb := HBoxContainer.new()
+	bhb.add_theme_constant_override("separation", 8)
+	bhb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bvb.add_child(bhb)
+	_boss_title = UiStyle.label(tr("Mouse King"), UiStyle.display(), 18, UiStyle.C_BRASS_HI)
+	_boss_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bhb.add_child(_boss_title)
+	_boss_crowns_draw = Control.new()
+	_boss_crowns_draw.custom_minimum_size = Vector2(94, 16)
+	_boss_crowns_draw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_boss_crowns_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_crowns_draw.draw.connect(_draw_boss_crowns)
+	bhb.add_child(_boss_crowns_draw)
+	_boss_count = UiStyle.label("5 / 5", UiStyle.text("bold"), 16, UiStyle.C_TEXT)
+	bhb.add_child(_boss_count)
+	_boss_bar = Control.new()
+	_boss_bar.custom_minimum_size = Vector2(292, 12)
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.draw.connect(_draw_boss_bar)
+	bvb.add_child(_boss_bar)
+
+	# ---- Christmas Tree raid alert, top centre under the clock (ONLY visible during tree raid)
+	_raid_box = PanelContainer.new()
+	_raid_box.name = "TreeRaidAlert"
+	var rsb := StyleBoxFlat.new()
+	rsb.bg_color = Color(0.24, 0.05, 0.08, 0.88)
+	rsb.border_color = UiStyle.C_RED
+	rsb.set_border_width_all(2)
+	rsb.content_margin_left = 14
+	rsb.content_margin_right = 14
+	rsb.content_margin_top = 4
+	rsb.content_margin_bottom = 4
+	_raid_box.add_theme_stylebox_override("panel", rsb)
+	_raid_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raid_box.anchor_left = 0.5
+	_raid_box.anchor_right = 0.5
+	_raid_box.offset_top = MARGIN.y + 46
+	_raid_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_raid_box.visible = false
+	_root.add_child(_raid_box)
+	var rhb := HBoxContainer.new()
+	rhb.add_theme_constant_override("separation", 8)
+	rhb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raid_box.add_child(rhb)
+	var rdot := UiStyle.tex_rect(UiStyle.tex("diamond"), Vector2(8, 8))
+	rdot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rdot.modulate = UiStyle.C_BRASS_HI
+	rhb.add_child(rdot)
+	_raid_label = UiStyle.label("", UiStyle.text("bold"), 18, UiStyle.C_TEXT)
+	rhb.add_child(_raid_label)
+	_raid_box.resized.connect(func():
+		_raid_box.offset_left = -roundf(_raid_box.size.x / 4.0) * 2.0
+		_raid_box.offset_right = _raid_box.offset_left + _raid_box.size.x)
+
 	# ---- crosshair
 	_cross = Control.new()
 	_cross.name = "Crosshair"
@@ -644,6 +813,52 @@ func _draw_bar() -> void:
 		_obj_bar.draw_rect(Rect2(x + 4, y - 2, 2, 8), UiStyle.C_BRASS)
 		_obj_bar.draw_rect(Rect2(x + 2, y, 6, 4), UiStyle.C_BRASS)
 		_obj_bar.draw_rect(Rect2(x + 4, y, 2, 2), UiStyle.C_BRASS_HI)
+
+
+func _draw_boss_crowns() -> void:
+	var n := maxi(1, _boss_max)
+	var step := 18.0
+	var x0 := floorf((_boss_crowns_draw.size.x - (n * step - 4.0)) * 0.5 / 2.0) * 2.0
+	var ink := UiStyle.C_INK
+	for i in n:
+		var x := x0 + float(i) * step
+		var on := i < _boss_crowns
+		var fill := UiStyle.C_BRASS_HI if on else Color(0.28, 0.22, 0.30, 0.55)
+		var base := UiStyle.C_BRASS if on else Color(0.18, 0.14, 0.20, 0.55)
+		# Crisp 14x12 pixel crown: dark outline, 3 peaks, brass band, ruby centre dot
+		_boss_crowns_draw.draw_rect(Rect2(x, 6, 14, 8), ink)
+		_boss_crowns_draw.draw_rect(Rect2(x, 2, 4, 6), ink)
+		_boss_crowns_draw.draw_rect(Rect2(x + 5, 0, 4, 8), ink)
+		_boss_crowns_draw.draw_rect(Rect2(x + 10, 2, 4, 6), ink)
+		_boss_crowns_draw.draw_rect(Rect2(x + 2, 8, 10, 4), base)
+		_boss_crowns_draw.draw_rect(Rect2(x + 2, 4, 2, 4), fill)
+		_boss_crowns_draw.draw_rect(Rect2(x + 6, 2, 2, 6), fill)
+		_boss_crowns_draw.draw_rect(Rect2(x + 10, 4, 2, 4), fill)
+		if on:
+			_boss_crowns_draw.draw_rect(Rect2(x + 6, 8, 2, 2), UiStyle.C_RED)
+
+
+func _draw_boss_bar() -> void:
+	var w := floorf(_boss_bar.size.x / 2.0) * 2.0
+	var y := 2.0
+	var ink := Color(0.05, 0.03, 0.06, 0.9)
+	_boss_bar.draw_rect(Rect2(4, y, w - 8, 8), ink)
+	_boss_bar.draw_rect(Rect2(6, y + 2, w - 12, 4), Color(0.95, 0.88, 0.78, 0.16))
+	var inner_w := w - 12.0
+	var frac := float(_boss_crowns) / float(maxi(1, _boss_max))
+	var fw := floorf(inner_w * frac / 2.0) * 2.0
+	if fw >= 2.0:
+		_boss_bar.draw_rect(Rect2(6, y + 2, fw, 2), Color("f07a6e"))
+		_boss_bar.draw_rect(Rect2(6, y + 4, fw, 2), UiStyle.C_RED)
+	for s in range(1, _boss_max):
+		var sx := 6.0 + floorf(inner_w * float(s) / float(_boss_max) / 2.0) * 2.0
+		_boss_bar.draw_rect(Rect2(sx, y, 2, 8), ink)
+	for x in [0.0, w - 10.0]:
+		_boss_bar.draw_rect(Rect2(x + 2, y - 2, 6, 12), ink)
+		_boss_bar.draw_rect(Rect2(x, y, 10, 8), ink)
+		_boss_bar.draw_rect(Rect2(x + 4, y, 2, 8), UiStyle.C_BRASS)
+		_boss_bar.draw_rect(Rect2(x + 2, y + 2, 6, 4), UiStyle.C_BRASS)
+		_boss_bar.draw_rect(Rect2(x + 4, y + 2, 2, 2), UiStyle.C_BRASS_HI)
 
 
 ## The dial texture, then the two hands in whole UI pixels (2 units), like the tower clock.
