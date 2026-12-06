@@ -74,5 +74,6 @@ Freesound sounds were taken from the high-quality preview of the page.
 | mouse_squeak_0, mouse_squeak_1 | made in code by `tools/audio/make_event_sounds.sh` (two rising sine chirps with vibrato), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3; the Mouse King's thieves |
 | mouse_bonk | made in code by `tools/audio/make_event_sounds.sh` (a falling-tone knock with noise, then a squeak), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3; a thief hit by the shovel |
 | fw_whistle, fw_bang, fw_ring, fw_muffled | made in code by `tools/audio/make_firework_sounds.py` (a rising sine whistle with hiss; a noise thump, crack and spark clicks; an ear ring with bird chirps; a low-passed thump), released as CC0 | the team | mono, 22 kHz, WAV (no encoder at hand; Audio loads .wav when there is no .ogg); the firework pranks |
+| belt_ding | made in code by `tools/audio/make_belt_ding.py` (two small bell tones a fifth apart with a tick), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3 (ffmpeg libvorbis); a bucket set on the belt |
 
 The win fanfare (`bells_win` in `game/audio.gd`) reuses `town_bells` above, played louder.

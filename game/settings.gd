@@ -4,7 +4,7 @@ extends RefCounted
 
 const PATH := "user://settings.cfg"
 const SOUND_BUSES := ["SFX", "Ambience", "UI"]
-const DEFAULTS := {"music": 0.8, "sound": 0.9, "fullscreen": false, "name": "", "language": ""}
+const DEFAULTS := {"music": 0.8, "sound": 0.9, "fullscreen": false, "name": "", "language": "", "camera_shake": true}
 const LANGUAGES := ["en", "ru", "kk"]
 const LANGUAGE_NAMES := {"en": "English", "ru": "Русский", "kk": "Қазақша"}
 
