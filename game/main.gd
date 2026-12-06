@@ -83,6 +83,9 @@ var snowballs: Snowballs         # F
 var npcs: Npcs                   # the townsfolk (E to talk)
 var board: RecordBoard           # the records board on the workshop facade (E to read it)
 var board_looking := false       # the camera is at the board (E, Esc or a step leaves)
+var _race_seen := -1             # Net.stats_count the race plate last drew
+var _race_place := 0             # my place in the party race, 0 before the first standings
+var _race_toast_t := 0.0         # seconds until the next overtake notification may show
 const STORM_FOG := Color(0.42, 0.42, 0.55)
 const STORM_FOG_DENSITY := 0.97      # depth fog: its opacity at the far end
 const STORM_FOG_END := 26.0
@@ -1172,6 +1175,7 @@ func _update_hud(inside: bool) -> void:
 		hud.set_prompts(prompts)
 
 	hud.set_clock(finale.enabled and clock_known, finale.hours(), finale.goal_progress(), drama.active())
+	_update_race()
 	hud.set_boss(events.boss_active(), tr("Mouse King"), events.boss_crowns(), MouseKing.MAX_CROWNS)
 	hud.set_raid_alert(not events.boss_active() and (events.tree_under_raid() or events.tree_raiders_active()), tr("Mice are raiding the Tree!"))
 	var target_hit: bool = events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null \
@@ -1262,6 +1266,7 @@ func _look_view() -> Transform3D:
 ## Hangs the records board on the workshop facade, left of the door past the window: a ray finds the wall.
 func _place_board() -> void:
 	board = RecordBoard.new()
+	board.finale = finale
 	board.name = "RecordBoard"
 	world.add_child(board)
 	var door := world.marker("WorkshopDoor").origin
@@ -1419,6 +1424,38 @@ func _update_clock_look(delta: float) -> void:
 		tutorial.on_clock_looked()
 
 
+## The party race (co-op): my place on the HUD plate and a ding or a thud when someone is overtaken.
+func _update_race() -> void:
+	_race_toast_t = maxf(0.0, _race_toast_t - get_process_delta_time())
+	if not Net.online or finale.done or Net.players.size() < 2:
+		if _race_place != 0:
+			hud.set_race(false)
+			_race_place = 0
+			_race_seen = -1
+		return
+	if _race_seen == Net.stats_count:
+		return
+	_race_seen = Net.stats_count
+	var list := PartyRace.standings(Net.session_stats, PartyRace.names())
+	var me := Net.my_id()
+	var p := PartyRace.place_of(list, me)
+	if p == 0:
+		hud.set_race(false)
+		return
+	hud.set_race(true, p, list.size(), PartyRace.gap_text(list, me))
+	var mine := float(list[p - 1]["snow"])
+	if _race_place != 0 and p != _race_place and _race_toast_t <= 0.0:
+		if p < _race_place and mine > 0.0 and p < list.size():
+			Audio.play("overtake")
+			hud.show_notification(tr("You overtook %s") % str(list[p]["name"]))
+			_race_toast_t = 4.0
+		elif p > _race_place and float(list[p - 2]["snow"]) > 0.0:
+			Audio.play("overtaken")
+			hud.show_notification(tr("%s overtook you") % str(list[p - 2]["name"]))
+			_race_toast_t = 4.0
+	_race_place = p
+
+
 func _on_finale_ended(won: bool) -> void:
 	_cancel_spotlight()
 	snowballs.cancel_charge(false)
@@ -1444,14 +1481,25 @@ func _on_finale_ended(won: bool) -> void:
 			names[int(id)] = str(Net.players[id]["name"])
 		stats["titles"] = Titles.coop(Net.session_stats, names)
 		stats["online"] = true
+		stats["standings"] = PartyRace.standings(Net.session_stats, names)
+		stats["me"] = Net.my_id()
 	else:
 		stats["titles"] = Titles.solo({"won": won, "cleared": finale.goal_progress(), "melted": finale.melted,
 			"stolen": events.stolen, "hits": snowballs.hits, "thrown": snowballs.thrown}, Net.player_name())
-	# a solo session goes on the records board by the workshop door (online has no shared clock yet)
-	if not Net.online:
+	# a solo session goes on the records board by the workshop door; a party goes once, by the race winner's
+	# client, under the winner's name and marked with the party size
+	var standings: Array = stats.get("standings", [])
+	var party_winner := Net.online and standings.size() > 1 and PartyRace.place_of(standings, Net.my_id()) == 1
+	if not Net.online or party_winner:
 		var e := stats.duplicate()
+		e.erase("titles")
+		e.erase("standings")
+		e.erase("me")
+		e.erase("online")
 		e["won"] = won
 		e["name"] = str(GameSettings.get_value("name"))
+		if party_winner:
+			e["party"] = standings.size()
 		stats["record_id"] = Records.add(e)["id"]
 	await get_tree().create_timer(RESULT_DELAY).timeout
 	if not is_inside_tree():

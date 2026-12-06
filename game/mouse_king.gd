@@ -167,11 +167,15 @@ func _play(name_part: String) -> void:
 
 # ------------------------------------------------------------------ royal regalia
 func _build_cape() -> void:
-	# Sleek ermine shoulder mantle + royal brass & ruby chest clasp
+	# The mantle and the cloak ride the chest bone, so they lean, bob and turn with the running body instead of
+	# hanging still beside it. The holder puts them back in the king's own space at the rest pose, so the
+	# positions below are in metres from the feet, like everything else here.
+	var chest := _bone_holder("Spine2")
+	# Sleek ermine shoulder mantle + royal brass & ruby chest clasp, round the neck
 	var mantle := Node3D.new()
 	mantle.name = "Mantle"
-	mantle.position = Vector3(0.0, HEIGHT * 0.67, 0.04)
-	add_child(mantle)
+	mantle.position = Vector3(0.0, 1.48, 0.04)
+	chest.add_child(mantle)
 	_cyl(mantle, 0.34, 0.44, 0.16, Vector3(0.0, 0.0, 0.06), ERMINE, 10)
 	for i in 8:
 		var a := TAU * float(i) / 8.0
@@ -186,8 +190,8 @@ func _build_cape() -> void:
 	# Draped pleated royal crimson cloak hinged behind the shoulders
 	_cape_pivot = Node3D.new()
 	_cape_pivot.name = "RoyalCape"
-	_cape_pivot.position = Vector3(0.0, HEIGHT * 0.65, 0.32)
-	add_child(_cape_pivot)
+	_cape_pivot.position = Vector3(0.0, 1.44, 0.26)     # on the shoulders, against the back
+	chest.add_child(_cape_pivot)
 	var cloak := MeshInstance3D.new()
 	cloak.mesh = _cloak_mesh()
 	var cmat := StandardMaterial3D.new()
@@ -196,6 +200,31 @@ func _build_cape() -> void:
 	cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	cloak.material_override = cmat
 	_cape_pivot.add_child(cloak)
+
+
+## A node that follows `bone` (BoneAttachment3D) but whose own space is the king's at the rest pose. Without a
+## skeleton (the fallback block body) it is the king itself.
+func _bone_holder(bone: String) -> Node3D:
+	if _skel == null:
+		return self
+	var idx := -1
+	for b in _skel.get_bone_count():
+		if _skel.get_bone_name(b).ends_with(bone):
+			idx = b
+			break
+	if idx < 0:
+		return self
+	var att := BoneAttachment3D.new()
+	att.name = "Attach" + bone
+	att.bone_name = _skel.get_bone_name(idx)
+	_skel.add_child(att)
+	var holder := Node3D.new()
+	holder.name = bone + "Space"
+	att.add_child(holder)
+	# king space -> skeleton space -> the bone at rest; the holder undoes it
+	var skel_in_king := global_transform.affine_inverse() * _skel.global_transform
+	holder.transform = (skel_in_king * _skel.get_bone_global_rest(idx)).affine_inverse()
+	return holder
 
 
 func _cloak_mesh() -> ArrayMesh:
@@ -644,11 +673,13 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, metal :=
 	return mi
 
 
-static func _spark_mesh(size: float) -> BoxMesh:
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE * size
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	bm.material = m
-	return bm
+## A golden glint of light (shaders/spark_glow.gdshader, the fireworks' sparks): the particle colour gives the hue.
+static func _spark_mesh(size: float) -> QuadMesh:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size * 2.2
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/spark_glow.gdshader")
+	m.set_shader_parameter("twinkle", 0.35)
+	m.set_shader_parameter("glint", 0.8)
+	q.material = m
+	return q

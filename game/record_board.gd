@@ -4,6 +4,8 @@ extends Node3D
 ## into them; the first three places are brass plates. This device's own entries are burnt in raspberry.
 ## Built from boxes in code (like the rest of the small props). Reads Records.board() and redraws when it changes.
 ## The front faces +Z of the node; the node stands at the board's centre, its back against the wall.
+## In a co-op party the board shows the party race instead, live: who carried the most snow to the melter
+## (game/party_race.gd), my own row in raspberry; once the session ends it goes back to the records.
 
 const ROWS := 10
 const W := 1.36
@@ -24,6 +26,10 @@ const C_ENGRAVE := Color("4a2c0c")
 
 var _rows: Array = []          # [{rank, name, value}] Label3D triples
 var _seen := -1
+var _title: Label3D
+var _race := false             # showing the party race (co-op, until the session ends)
+var _race_seen := -1
+var finale: Finale             # set by main.gd: the race board turns back into the records at the end
 var _font: Font
 var _wood: Texture2D
 
@@ -57,8 +63,23 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _seen != Records.changed_count:
+	var net := PartyRace.net()
+	var race: bool = net.online and net.in_game and net.players.size() > 1 and not _session_over()
+	if race != _race:
+		_race = race
+		_seen = -1
+		_race_seen = -1
+		_title.text = tr("PARTY RACE") if race else tr("RECORDS")
+	if race:
+		if _race_seen != net.stats_count:
+			_race_seen = net.stats_count
+			_fill_race()
+	elif _seen != Records.changed_count:
 		_fill()
+
+
+func _session_over() -> bool:
+	return finale != null and is_instance_valid(finale) and finale.done
 
 
 ## A spot in front of the board looking at it, for the E look (main.gd).
@@ -125,9 +146,35 @@ func _fill() -> void:
 		var pname := str(e.get("name", ""))
 		if pname == "Nutcracker":
 			pname = tr(pname)
+		if has and int(e.get("party", 0)) > 1:
+			pname += "  x%d" % int(e["party"])
+		(r["rank"] as Label3D).text = "%d" % (i + 1)
 		(r["name"] as Label3D).text = pname if has else ("" if i > 0 or not list.is_empty() else tr("Be the first"))
 		(r["value"] as Label3D).text = Records.value_text(e) if has else ""
 		var own := has and str(e.get("id", "")) in mine
+		var base := C_ENGRAVE if r["brass"] else C_BURNT
+		for k in ["rank", "name", "value"]:
+			(r[k] as Label3D).modulate = C_MINE if own else base
+
+
+## The party race: the players by the snow they carried, the most first. When I am below the tenth row, the last
+## row is mine, with my real place.
+func _fill_race() -> void:
+	var net := PartyRace.net()
+	var list := PartyRace.standings(net.session_stats, PartyRace.names())
+	var me: int = net.my_id()
+	var my_place := PartyRace.place_of(list, me)
+	for i in ROWS:
+		var r: Dictionary = _rows[i]
+		var idx := i
+		if i == ROWS - 1 and my_place > ROWS:
+			idx = my_place - 1
+		var has := idx < list.size()
+		var e: Dictionary = list[idx] if has else {}
+		(r["rank"] as Label3D).text = "%d" % (idx + 1) if has else ""
+		(r["name"] as Label3D).text = str(e.get("name", "")) if has else ""
+		(r["value"] as Label3D).text = UiStyle.fmt_int(int(roundf(float(e.get("snow", 0.0))))) if has else ""
+		var own := has and int(e.get("id", 0)) == me
 		var base := C_ENGRAVE if r["brass"] else C_BURNT
 		for k in ["rank", "name", "value"]:
 			(r[k] as Label3D).modulate = C_MINE if own else base

@@ -13,6 +13,7 @@ extends Node3D
 ## being dazed itself. In solo play the rockets knock out the Mouse King's thieves.
 ## All the numbers are in Catalog.FIREWORK.
 
+const SPARK_SHADER := preload("res://shaders/spark_glow.gdshader")
 const ROCKET := "firecracker"
 const MUFFS := "earmuffs"
 const GRAVITY := 7.8
@@ -44,8 +45,8 @@ var _hit_side := 1.0
 var _banner: Label
 var _whistle: AudioStream
 var _smoke_mat: ShaderMaterial
-var _spark_big: BoxMesh
-var _ember_mesh: BoxMesh
+var _spark_big: QuadMesh
+var _ember_mesh: QuadMesh
 var _ring_torus: TorusMesh
 var _glow_tex: GradientTexture2D
 
@@ -438,14 +439,16 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color) -> MeshI
 	return mi
 
 
-static func _spark_mesh(size: float) -> BoxMesh:
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE * size
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	bm.material = m
-	return bm
+## A camera-facing spark of light (shaders/spark_glow.gdshader): the particle colour gives its hue. The quad is
+## larger than the old cube, its glow fades out to the edge. `twinkle` 0..1 makes it crackle on and off.
+static func _spark_mesh(size: float, twinkle := 0.0) -> QuadMesh:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size * 2.2
+	var m := ShaderMaterial.new()
+	m.shader = SPARK_SHADER
+	m.set_shader_parameter("twinkle", twinkle)
+	q.material = m
+	return q
 
 
 func _trail() -> CPUParticles3D:
@@ -476,7 +479,7 @@ func _boom_fx(pos: Vector3) -> void:
 	if _spark_big == null:
 		_spark_big = _spark_mesh(0.24)
 	if _ember_mesh == null:
-		_ember_mesh = _spark_mesh(0.14)
+		_ember_mesh = _spark_mesh(0.14, 0.8)
 	if _smoke_mat == null:
 		_smoke_mat = ShaderMaterial.new()
 		_smoke_mat.shader = load("res://shaders/snow_puff.gdshader")

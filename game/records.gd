@@ -5,7 +5,7 @@ extends RefCounted
 ## board. The carved board by the workshop door (game/record_board.gd) and the result screen read them.
 ##
 ## An entry: {id, name, won, hours (16..24, the clock at the end), cleared (0..1 of the goal), melted, earned,
-## mice, machines, date}. Order: saved sessions first, the earliest clock first; then the ruined ones, the most
+## mice, machines, date, party (a co-op run: how many played, under the race winner's name)}. Order: saved sessions first, the earliest clock first; then the ruined ones, the most
 ## cleared first.
 
 const PATH := "user://records.json"

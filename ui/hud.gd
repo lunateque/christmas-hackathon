@@ -44,6 +44,11 @@ var _cine_title: Label
 var _cine_sub: Label
 var _cine_on := false
 var _cine_tween: Tween
+var _race_box: PanelContainer
+var _race_place: Label
+var _race_gap: Label
+var _race_key := ""
+var _race_place_n := 0
 
 var _bar_value := 0.0      # shown fraction (eases toward target)
 var _bar_target := 0.0
@@ -304,6 +309,32 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0, urgent: b
 	UiStyle.set_label_color(_clock_pct, UiStyle.C_BRASS_HI if pct >= 100 else UiStyle.C_TEXT)
 
 
+## The party race, top right under the acorns (co-op only): "Place 2 of 4" and the gap to the next one.
+## The plate bumps when the place changes, brass when it is first.
+func set_race(visible_: bool, place: int = 0, total: int = 0, gap: String = "") -> void:
+	_build()
+	_race_box.visible = visible_ and not _map_open
+	if not visible_:
+		_race_key = ""
+		_race_place_n = 0
+		return
+	var key := "%d|%d|%s" % [place, total, gap]
+	if key == _race_key:
+		return
+	_race_key = key
+	_race_place.text = tr("Place %d of %d") % [place, total]
+	UiStyle.set_label_color(_race_place, UiStyle.C_BRASS_HI if place == 1 else UiStyle.C_TEXT)
+	_race_gap.text = gap
+	_race_gap.visible = gap != ""
+	if _race_place_n != 0 and place != _race_place_n:
+		_pulse(_race_box, 1.12 if place < _race_place_n else 1.05)
+	_race_place_n = place
+
+
+func race_visible() -> bool:
+	return _race_box != null and _race_box.visible
+
+
 ## While the map is open the note and the notifications step aside (they would cover the map's corner).
 ## One beat of the clock in the last minute before midnight; `strong` in the last ten seconds.
 func beat_clock(strong: bool) -> void:
@@ -444,6 +475,8 @@ func set_map_open(open: bool) -> void:
 	_tutorial.hidden_by_map = open
 	_tutorial.modulate.a = 0.0 if open else 1.0
 	_toasts.visible = not open
+	if _race_box != null and _race_key != "":
+		_race_box.visible = not open
 	_sync_top_alerts()
 
 
@@ -529,6 +562,8 @@ func _marker_zones() -> Array[Rect2]:
 	if _tutorial.visible:
 		zones.append(_tutorial.card_rect())
 	zones.append(_plate.get_rect())
+	if _race_box != null and _race_box.visible:
+		zones.append(_race_box.get_rect())
 	if _clock_box.visible:
 		zones.append(_clock_box.get_rect())
 	if _boss_box != null and _boss_box.visible:
@@ -648,6 +683,32 @@ func _build() -> void:
 	_plate_delta.modulate.a = 0.0
 	delta_holder.add_child(_plate_delta)
 
+	# ---- the party race, top right under the acorns (co-op only)
+	_race_box = PanelContainer.new()
+	_race_box.name = "Race"
+	_race_box.add_theme_stylebox_override("panel", _plate_box())
+	_race_box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_race_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_race_box.anchor_left = 1.0
+	_race_box.anchor_right = 1.0
+	_race_box.offset_right = -MARGIN.x
+	_race_box.offset_left = -MARGIN.x - 170
+	_race_box.offset_top = MARGIN.y + 76
+	_race_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_race_box.visible = false
+	_root.add_child(_race_box)
+	var rvb := VBoxContainer.new()
+	rvb.add_theme_constant_override("separation", 0)
+	rvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_race_box.add_child(rvb)
+	_race_place = UiStyle.label("", UiStyle.display(), 24)
+	_race_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rvb.add_child(_race_place)
+	_race_gap = UiStyle.label("", UiStyle.text("bold"), 16, UiStyle.C_DIM)
+	_race_gap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_race_gap.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED     # carries a player's name
+	rvb.add_child(_race_gap)
+
 	# ---- key prompts, bottom-left
 	_prompts = HBoxContainer.new()
 	_prompts.name = "Prompts"
@@ -724,64 +785,54 @@ func _build() -> void:
 		_clock_box.offset_left = -roundf(_clock_box.size.x / 4.0) * 2.0
 		_clock_box.offset_right = _clock_box.offset_left + _clock_box.size.x)
 
-	# ---- Mouse King boss bar, top centre under the clock (ONLY visible while active)
+	# ---- Mouse King, top centre under the clock (ONLY while he is in the square). No box: like the clock and the
+	# objective it floats on the corner shade, his title in brass over five pixel crowns and a bar in the
+	# objective's style, filled in red.
 	_boss_box = PanelContainer.new()
 	_boss_box.name = "BossBar"
-	var bsb := StyleBoxFlat.new()
-	bsb.bg_color = Color(0.08, 0.04, 0.08, 0.86)
-	bsb.border_color = UiStyle.C_BRASS
-	bsb.set_border_width_all(2)
-	bsb.content_margin_left = 12
-	bsb.content_margin_right = 12
-	bsb.content_margin_top = 4
-	bsb.content_margin_bottom = 6
-	_boss_box.add_theme_stylebox_override("panel", bsb)
+	_boss_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.anchor_left = 0.5
 	_boss_box.anchor_right = 0.5
-	_boss_box.offset_left = -160
-	_boss_box.offset_right = 160
+	_boss_box.offset_left = -180
+	_boss_box.offset_right = 180
 	_boss_box.offset_top = MARGIN.y + 44
-	_boss_box.custom_minimum_size = Vector2(320, 44)
+	_boss_box.custom_minimum_size = Vector2(360, 0)
 	_boss_box.visible = false
 	_root.add_child(_boss_box)
 	var bvb := VBoxContainer.new()
 	bvb.add_theme_constant_override("separation", 2)
+	bvb.alignment = BoxContainer.ALIGNMENT_CENTER
 	bvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.add_child(bvb)
 	var bhb := HBoxContainer.new()
-	bhb.add_theme_constant_override("separation", 8)
+	bhb.add_theme_constant_override("separation", 14)
+	bhb.alignment = BoxContainer.ALIGNMENT_CENTER
 	bhb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bvb.add_child(bhb)
-	_boss_title = UiStyle.label(tr("Mouse King"), UiStyle.display(), 18, UiStyle.C_BRASS_HI)
-	_boss_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_boss_title = UiStyle.label(tr("Mouse King"), UiStyle.display(), 26, UiStyle.C_BRASS_HI)
 	bhb.add_child(_boss_title)
 	_boss_crowns_draw = Control.new()
-	_boss_crowns_draw.custom_minimum_size = Vector2(94, 16)
+	_boss_crowns_draw.custom_minimum_size = Vector2(5 * 28 - 6, 20)
 	_boss_crowns_draw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_boss_crowns_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_crowns_draw.draw.connect(_draw_boss_crowns)
 	bhb.add_child(_boss_crowns_draw)
-	_boss_count = UiStyle.label("5 / 5", UiStyle.text("bold"), 16, UiStyle.C_TEXT)
+	_boss_count = UiStyle.label("", UiStyle.text("bold"), 16, UiStyle.C_TEXT)     # read by tests; the crowns say it
+	_boss_count.visible = false
 	bhb.add_child(_boss_count)
 	_boss_bar = Control.new()
-	_boss_bar.custom_minimum_size = Vector2(292, 12)
+	_boss_bar.custom_minimum_size = Vector2(340, 12)
+	_boss_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_bar.draw.connect(_draw_boss_bar)
 	bvb.add_child(_boss_bar)
 
-	# ---- Christmas Tree raid alert, top centre under the clock (ONLY visible during tree raid)
+	# ---- Christmas Tree raid alert, top centre under the clock (ONLY during a raid): the words in the HUD's own
+	# display type, red like the clock in its last hour, between two brass rules with diamonds; no box
 	_raid_box = PanelContainer.new()
 	_raid_box.name = "TreeRaidAlert"
-	var rsb := StyleBoxFlat.new()
-	rsb.bg_color = Color(0.24, 0.05, 0.08, 0.88)
-	rsb.border_color = UiStyle.C_RED
-	rsb.set_border_width_all(2)
-	rsb.content_margin_left = 14
-	rsb.content_margin_right = 14
-	rsb.content_margin_top = 4
-	rsb.content_margin_bottom = 4
-	_raid_box.add_theme_stylebox_override("panel", rsb)
+	_raid_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_raid_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_raid_box.anchor_left = 0.5
 	_raid_box.anchor_right = 0.5
@@ -790,15 +841,14 @@ func _build() -> void:
 	_raid_box.visible = false
 	_root.add_child(_raid_box)
 	var rhb := HBoxContainer.new()
-	rhb.add_theme_constant_override("separation", 8)
+	rhb.add_theme_constant_override("separation", 12)
 	rhb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_raid_box.add_child(rhb)
-	var rdot := UiStyle.tex_rect(UiStyle.tex("diamond"), Vector2(8, 8))
-	rdot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rdot.modulate = UiStyle.C_BRASS_HI
-	rhb.add_child(rdot)
-	_raid_label = UiStyle.label("", UiStyle.text("bold"), 18, UiStyle.C_TEXT)
+	rhb.add_child(_rule(false))
+	_raid_label = UiStyle.label("", UiStyle.display(), 26, UiStyle.C_RED)
 	rhb.add_child(_raid_label)
+	rhb.add_child(_rule(true))
+	# centre the line on the screen whatever its width
 	_raid_box.resized.connect(func():
 		_raid_box.offset_left = -roundf(_raid_box.size.x / 4.0) * 2.0
 		_raid_box.offset_right = _raid_box.offset_left + _raid_box.size.x)
@@ -969,48 +1019,72 @@ func _draw_bar() -> void:
 
 func _draw_boss_crowns() -> void:
 	var n := maxi(1, _boss_max)
-	var step := 18.0
-	var x0 := floorf((_boss_crowns_draw.size.x - (n * step - 4.0)) * 0.5 / 2.0) * 2.0
-	var ink := UiStyle.C_INK
+	var step := 28.0
+	var x0 := floorf((_boss_crowns_draw.size.x - (n * step - 6.0)) * 0.5 / 2.0) * 2.0
+	var d := _boss_crowns_draw
+	var ink := Color(0.05, 0.03, 0.06, 0.9)
 	for i in n:
 		var x := x0 + float(i) * step
 		var on := i < _boss_crowns
-		var fill := UiStyle.C_BRASS_HI if on else Color(0.28, 0.22, 0.30, 0.55)
-		var base := UiStyle.C_BRASS if on else Color(0.18, 0.14, 0.20, 0.55)
-		# Crisp 14x12 pixel crown: dark outline, 3 peaks, brass band, ruby centre dot
-		_boss_crowns_draw.draw_rect(Rect2(x, 6, 14, 8), ink)
-		_boss_crowns_draw.draw_rect(Rect2(x, 2, 4, 6), ink)
-		_boss_crowns_draw.draw_rect(Rect2(x + 5, 0, 4, 8), ink)
-		_boss_crowns_draw.draw_rect(Rect2(x + 10, 2, 4, 6), ink)
-		_boss_crowns_draw.draw_rect(Rect2(x + 2, 8, 10, 4), base)
-		_boss_crowns_draw.draw_rect(Rect2(x + 2, 4, 2, 4), fill)
-		_boss_crowns_draw.draw_rect(Rect2(x + 6, 2, 2, 6), fill)
-		_boss_crowns_draw.draw_rect(Rect2(x + 10, 4, 2, 4), fill)
-		if on:
-			_boss_crowns_draw.draw_rect(Rect2(x + 6, 8, 2, 2), UiStyle.C_RED)
+		# a 22x18 pixel crown: three peaks with a pearl on each, a band with a ruby; a knocked-off crown is only
+		# its dark outline
+		for r in [Rect2(x, 10, 22, 8), Rect2(x, 2, 6, 10), Rect2(x + 8, 0, 6, 12), Rect2(x + 16, 2, 6, 10)]:
+			d.draw_rect(r, ink if on else Color(0.05, 0.03, 0.06, 0.45))
+		if not on:
+			continue
+		for r in [Rect2(x + 2, 4, 2, 8), Rect2(x + 10, 2, 2, 10), Rect2(x + 18, 4, 2, 8)]:
+			d.draw_rect(r, UiStyle.C_BRASS_HI)
+		d.draw_rect(Rect2(x + 2, 12, 18, 4), UiStyle.C_BRASS)
+		d.draw_rect(Rect2(x + 2, 12, 18, 2), UiStyle.C_BRASS_HI)
+		d.draw_rect(Rect2(x + 4, 6, 4, 4), UiStyle.C_BRASS)
+		d.draw_rect(Rect2(x + 14, 6, 4, 4), UiStyle.C_BRASS)
+		for px in [x + 2, x + 10, x + 18]:
+			d.draw_rect(Rect2(px, 2 if px == x + 10 else 4, 2, 2), Color("fff6dc"))
+		d.draw_rect(Rect2(x + 10, 12, 2, 4), UiStyle.C_RED)
 
 
+## The objective bar's shape (ink outline, recessed track, two-tone fill, brass diamond caps), filled in red by
+## the crowns he still wears, notched between them.
 func _draw_boss_bar() -> void:
 	var w := floorf(_boss_bar.size.x / 2.0) * 2.0
-	var y := 2.0
-	var ink := Color(0.05, 0.03, 0.06, 0.9)
-	_boss_bar.draw_rect(Rect2(4, y, w - 8, 8), ink)
-	_boss_bar.draw_rect(Rect2(6, y + 2, w - 12, 4), Color(0.95, 0.88, 0.78, 0.16))
+	var y := 4.0
+	var ink := Color(0.05, 0.03, 0.06, 0.85)
+	_boss_bar.draw_rect(Rect2(4, y - 2, w - 8, 8), ink)
+	_boss_bar.draw_rect(Rect2(6, y, w - 12, 4), Color(0.95, 0.88, 0.78, 0.18))
 	var inner_w := w - 12.0
-	var frac := float(_boss_crowns) / float(maxi(1, _boss_max))
-	var fw := floorf(inner_w * frac / 2.0) * 2.0
+	var fw := floorf(inner_w * float(_boss_crowns) / float(maxi(1, _boss_max)) / 2.0) * 2.0
 	if fw >= 2.0:
-		_boss_bar.draw_rect(Rect2(6, y + 2, fw, 2), Color("f07a6e"))
-		_boss_bar.draw_rect(Rect2(6, y + 4, fw, 2), UiStyle.C_RED)
-	for s in range(1, _boss_max):
-		var sx := 6.0 + floorf(inner_w * float(s) / float(_boss_max) / 2.0) * 2.0
-		_boss_bar.draw_rect(Rect2(sx, y, 2, 8), ink)
+		_boss_bar.draw_rect(Rect2(6, y, fw, 2), Color("f07a6e"))
+		_boss_bar.draw_rect(Rect2(6, y + 2, fw, 2), UiStyle.C_RED)
+	for i in range(1, _boss_max):
+		var sx := 6.0 + floorf(inner_w * float(i) / float(_boss_max) / 2.0) * 2.0
+		_boss_bar.draw_rect(Rect2(sx, y, 2, 4), ink)
 	for x in [0.0, w - 10.0]:
-		_boss_bar.draw_rect(Rect2(x + 2, y - 2, 6, 12), ink)
-		_boss_bar.draw_rect(Rect2(x, y, 10, 8), ink)
-		_boss_bar.draw_rect(Rect2(x + 4, y, 2, 8), UiStyle.C_BRASS)
-		_boss_bar.draw_rect(Rect2(x + 2, y + 2, 6, 4), UiStyle.C_BRASS)
-		_boss_bar.draw_rect(Rect2(x + 4, y + 2, 2, 2), UiStyle.C_BRASS_HI)
+		_boss_bar.draw_rect(Rect2(x + 2, y - 4, 6, 12), ink)
+		_boss_bar.draw_rect(Rect2(x, y - 2, 10, 8), ink)
+		_boss_bar.draw_rect(Rect2(x + 4, y - 2, 2, 8), UiStyle.C_BRASS)
+		_boss_bar.draw_rect(Rect2(x + 2, y, 6, 4), UiStyle.C_BRASS)
+		_boss_bar.draw_rect(Rect2(x + 4, y, 2, 2), UiStyle.C_BRASS_HI)
+
+
+## A short brass rule with a diamond at its inner end, either side of the raid alert (like the menu flourishes).
+func _rule(left_diamond: bool) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(56, 12)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var ink := Color(0.05, 0.03, 0.06, 0.8)
+		var dx := 0.0 if left_diamond else 44.0
+		var lx := 12.0 if left_diamond else 0.0
+		c.draw_rect(Rect2(lx, 4, 44, 4), ink)
+		c.draw_rect(Rect2(lx, 4, 44, 2), UiStyle.C_BRASS)
+		c.draw_rect(Rect2(dx + 4, 0, 4, 12), ink)
+		c.draw_rect(Rect2(dx + 2, 2, 8, 8), ink)
+		c.draw_rect(Rect2(dx + 4, 2, 4, 8), UiStyle.C_BRASS)
+		c.draw_rect(Rect2(dx + 2, 4, 8, 4), UiStyle.C_BRASS)
+		c.draw_rect(Rect2(dx + 4, 4, 2, 2), UiStyle.C_BRASS_HI))
+	return c
 
 
 ## The dial texture, then the two hands in whole UI pixels (2 units), like the tower clock.

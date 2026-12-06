@@ -634,10 +634,38 @@ func _divider() -> Control:
 
 
 func _rebuild_tabs() -> void:
+	_fit_tabs()
 	for i in _tab_boxes.size():
 		var on := i == _tab
 		_tab_boxes[i].add_theme_stylebox_override("panel", _styles.tab_sel if on else _styles.tab)
 		UiStyle.set_label_color(_tab_labels[i], UiStyle.C_TEXT if on else UiStyle.C_DIM)
+
+
+## The tab row must fit the content block: long names (Russian, Kazakh) pushed the whole shop off the right
+## edge. The names step down a size until the row fits, and the icons go as a last resort.
+func _fit_tabs() -> void:
+	if _tab_labels.is_empty():
+		return
+	var row := _tab_boxes[0].get_parent() as HBoxContainer
+	var avail := _content.offset_right - _content.offset_left
+	var pad := maxf(_styles.tab.get_minimum_size().x, _styles.tab_sel.get_minimum_size().x)
+	var sep := float(row.get_theme_constant("separation"))
+	var fixed := sep * float(row.get_child_count() - 1)
+	for c in row.get_children():
+		if not (c is PanelContainer and _tab_boxes.has(c as PanelContainer)):
+			fixed += (c as Control).get_combined_minimum_size().x
+	var font := UiStyle.display()
+	for icons in [true, false]:
+		for size in [24, 22, 20, 18]:
+			var need := fixed + 2.0
+			for l in _tab_labels:
+				need += font.get_string_size(l.atr(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + pad + (42.0 if icons else 0.0)
+			if need <= avail or (not icons and size == 18):
+				for i in _tab_labels.size():
+					var l := _tab_labels[i]
+					l.label_settings = UiStyle.settings(font, size, l.label_settings.font_color)
+					l.get_parent().get_child(0).visible = icons
+				return
 
 
 func _rebuild_list() -> void:

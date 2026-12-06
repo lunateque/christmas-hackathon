@@ -331,3 +331,10 @@ RAID ON THE TREE!,RAID ON THE TREE!,НАБЕГ НА ЁЛКУ!,ШЫРШАҒА Ш�
 Mice are dimming the lights! Hit them with LMB or F,Mice are dimming the lights! Hit them with LMB or F,Мыши гасят огни! Бей их ЛКМ или F,Тышқандар шамдарды сөндіріп жатыр! ЛКМ немесе F бас,
 THE MOUSE KING!,THE MOUSE KING!,МЫШИНЫЙ КОРОЛЬ!,ТЫШҚАН ПАТШАСЫ!,dramatic boss spotlight banner
 "Knock off all 5 golden crowns with LMB, F or G","Knock off all 5 golden crowns with LMB, F or G","Сбей все 5 золотых корон ЛКМ, F или G","Барлық 5 алтын тәжді ЛКМ, F немесе G арқылы қағып түсір",
+PARTY RACE,PARTY RACE,ГОНКА ПАТИ,ПАТИ ЖАРЫСЫ,"board title in co-op, keep short"
+Level with %s,Level with %s,Наравне с %s,%s екеуің теңсіңдер,"party race, %s is a player"
+%d ahead of %s,%d ahead of %s,"Отрыв %d, следом %s","%d алдасың, артыңда %s","party race, snow gap then the next player"
+%d behind %s,%d behind %s,"Отстаёшь на %d, впереди %s","%d артта қалдың, алдыңда %s","party race, snow gap then the player above"
+You overtook %s,You overtook %s,%s теперь позади тебя,%s енді сенен артта,party race notification
+%s overtook you,%s overtook you,%s вырывается вперёд,%s сенен озып кетті,party race notification
+%d snow,%d snow,%d снега,%d қар,"podium, snow carried to the melter"
