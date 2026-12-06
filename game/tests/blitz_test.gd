@@ -126,6 +126,13 @@ func _check_rules() -> void:
 	f_close.free()
 	bot.check(Catalog.MIDNIGHT_SECONDS == 480.0 and Catalog.session_seconds(false) == 480.0 and Catalog.acorns_per_unit(false) == 10,
 		"Normal mode constants remain untouched")
+	main._capture_mouse(true)
+	main.finale.enabled = true
+	main.tutorial.active = true
+	main.tutorial.step = Tutorial.Step.DIG
+	bot.check(main.finale.counting(), "Blitz clock keeps counting even if tutorial is active")
+	main.tutorial.active = false
+	main.finale.enabled = false
 
 
 func _process(_delta: float) -> bool:

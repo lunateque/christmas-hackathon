@@ -218,9 +218,11 @@ func on_snow_batch(id: int, ops: Array) -> void:
 		return
 	var good := []
 	for o in ops.slice(0, 400):
-		if not (o is Array and o.size() == 4 and str(o[0]) in ["dig", "pile"] and o[1] is Vector3):
+		if not (o is Array and o.size() == 4 and str(o[0]) in ["dig", "pile", "fill"] and o[1] is Vector3):
 			continue
-		var op := [str(o[0]), o[1], clampf(float(o[2]), 0.05, 3.0), clampf(float(o[3]), 0.0, 2.0)]
+		var kind := str(o[0])
+		var max_vol := 12.0 if kind == "fill" else 2.0
+		var op := [kind, o[1], clampf(float(o[2]), 0.05, 3.0), clampf(float(o[3]), 0.0, max_vol)]
 		snow.apply_remote(op[0], op[1], op[2], op[3])
 		good.append(op)
 	if good.is_empty():
