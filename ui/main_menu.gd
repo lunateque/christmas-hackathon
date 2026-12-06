@@ -33,6 +33,9 @@ var _rooms: Array = []       # last list from the lobby service
 func _ready() -> void:
 	if Net.is_server_process():
 		return   # the lobby and room servers switch to their own scene
+	if OS.get_cmdline_user_args().has("--bench"):
+		get_tree().change_scene_to_file.call_deferred(GAME_SCENE)
+		return
 	GameSettings.load_and_apply()
 	var back := MenuBackdrop.new()
 	back.name = "Backdrop"

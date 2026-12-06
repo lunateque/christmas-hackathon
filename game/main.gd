@@ -100,6 +100,10 @@ const MENU_SCENE := "res://scenes/menu.tscn"
 func _ready() -> void:
 	if GameSettings.values.is_empty():
 		GameSettings.load_and_apply()
+	if OS.get_cmdline_user_args().has("--bench"):
+		var probe: Node = load("res://game/tests/perf_probe.gd").new()
+		probe.main = self
+		add_child.call_deferred(probe)
 	_build_screen()
 	world = World.new()
 	world.name = "World"
