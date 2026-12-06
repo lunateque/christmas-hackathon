@@ -1,6 +1,6 @@
 class_name Art
 extends RefCounted
-## Loads the art agent's scenes by path, falling back to greybox stand-ins until they are delivered.
+## Loads the art scenes by path.
 
 const TOWN := "res://scenes/art/town.tscn"
 const WORKSHOP := "res://scenes/art/workshop.tscn"
@@ -14,25 +14,11 @@ const SNOW_FILL_NAMES := ["SnowFill", "Hopper"]
 
 static var _snow_mat: ShaderMaterial
 
-const TownGreybox := preload("res://game/greybox/town_greybox.gd")
-const PropsGreybox := preload("res://game/greybox/props_greybox.gd")
 
-
-static func has(path: String) -> bool:
-	return ResourceLoader.exists(path)
-
-
-static func instance(path: String, fallback: Callable) -> Node3D:
-	if has(path):
-		var packed := load(path) as PackedScene
-		if packed != null:
-			var node := packed.instantiate() as Node3D
-			if node != null:
-				_apply_snow_fill(node)
-				return node
-	var made: Node3D = fallback.call()
-	_apply_snow_fill(made)
-	return made
+static func instance(path: String) -> Node3D:
+	var node := (load(path) as PackedScene).instantiate() as Node3D
+	_apply_snow_fill(node)
+	return node
 
 
 ## The shared material for loose snow, matching the ground snow.
@@ -55,29 +41,29 @@ static func _apply_snow_fill(root: Node) -> void:
 
 
 static func town() -> Node3D:
-	return instance(TOWN, TownGreybox.build_town)
+	return instance(TOWN)
 
 
 static func workshop() -> Node3D:
-	return instance(WORKSHOP, TownGreybox.build_workshop)
+	return instance(WORKSHOP)
 
 
 static func hands(tool_id: String, bucket_look := "") -> Node3D:
 	if tool_id == "bucket":
-		return instance(HANDS_BUCKET.replace(".tscn", bucket_look + ".tscn"), PropsGreybox.hands_bucket)
-	return instance(Catalog.TOOLS[tool_id]["scene"], PropsGreybox.hands.bind(tool_id))
+		return instance(HANDS_BUCKET.replace(".tscn", bucket_look + ".tscn"))
+	return instance(Catalog.TOOLS[tool_id]["scene"])
 
 
 static func bucket(look := "") -> Node3D:
-	return instance(BUCKET.replace(".tscn", look + ".tscn"), PropsGreybox.bucket)
+	return instance(BUCKET.replace(".tscn", look + ".tscn"))
 
 
 static func sled() -> Node3D:
-	return instance(SLED, PropsGreybox.sled)
+	return instance(SLED)
 
 
 static func machine(id: String) -> Node3D:
-	return instance(Catalog.MACHINES[id]["scene"], PropsGreybox.machine.bind(id))
+	return instance(Catalog.MACHINES[id]["scene"])
 
 
 ## Finds a descendant by exact name (art scenes may nest their markers).

@@ -168,8 +168,7 @@ static func load_texture(path: String) -> Texture2D:
 	return t
 
 
-## Item icon: the render of the 3D model from the art agent, else a neutral code-drawn placeholder (never crashes).
-## No AI-generated pictures are used as fallbacks.
+## Item icon: the render of the 3D model, else a neutral code-drawn placeholder (never crashes).
 static func item_icon(path: String, item_id: String = "", fallback: String = "placeholder") -> Texture2D:
 	var t := load_texture(path)
 	if t:

@@ -22,6 +22,7 @@ const SOUNDS := {
 	"drop": {"files": ["snow_drop_0", "snow_drop_1", "snow_drop_2"], "db": -12.0, "pitch": 0.1},
 	"bucket_full": {"files": ["bucket_full"], "db": -14.0, "pitch": 0.0, "bus": "UI"},
 	"bucket_place": {"files": ["bucket_place_0", "bucket_place_1"], "db": -9.0, "pitch": 0.05},
+	"belt_ding": {"files": ["belt_ding"], "db": -13.0, "pitch": 0.02, "bus": "UI"},
 	"door": {"files": ["door_0", "door_1"], "db": -16.0, "pitch": 0.05},
 	# Workshop
 	"furnace": {"files": ["furnace_whoosh_0", "furnace_whoosh_1"], "db": -4.0, "pitch": 0.08, "range": 14.0},
