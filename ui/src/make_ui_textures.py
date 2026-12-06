@@ -1,4 +1,4 @@
-"""Draws every UI texture in ui/textures/ as pixel art. No generated images: everything is painted here in code.
+"""Draws every UI texture in ui/textures/ as pixel art.
 
 Run:  tools/.venv/bin/python ui/src/make_ui_textures.py
 

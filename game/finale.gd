@@ -9,12 +9,16 @@ signal ended(won: bool)
 
 ## Set by "Play again": the next game scene skips the story.
 static var replay := false
+## Selected solo session mode from the menu (false = Normal 8 min, true = Blitz 2 min).
+static var blitz := false
 
 const CHECK_INTERVAL := 0.5    # seconds between two measures of the snow (a sum over the whole field)
 const TOLL_GAP := 1.1          # seconds between the twelve strokes of midnight
 
-## Off in the test scripts (they play longer than a session) and online (no shared timer yet).
+## Off in the test scripts (they play longer than a session). Online the room's clock runs it.
 var enabled := true
+var is_blitz := false
+var session_seconds := Catalog.MIDNIGHT_SECONDS
 var time := 0.0                # seconds of play counted so far
 var done := false
 var won := false
@@ -31,6 +35,13 @@ var _hands: Array = []         # [hour hand, minute hand] of every tower dial
 
 func setup(main_node: Node) -> void:
 	main = main_node
+	if main.is_online():
+		var net := main.get_node("/root/Net")
+		is_blitz = bool(net.blitz)
+		session_seconds = float(net.session_seconds)
+	else:
+		is_blitz = blitz
+		session_seconds = Catalog.session_seconds(is_blitz)
 	start_volume = main.snow.total_volume()
 	for f in main.world.town.find_children("ClockFace*", "", true, false):
 		var h := f.find_child("Hour", true, false) as Node3D
@@ -61,11 +72,22 @@ func counting() -> bool:
 	return enabled and not done and not learning and main.mode != main.Mode.SHOP and main.mouse_captured
 
 
+func duration() -> float:
+	return session_seconds
+
+
+func clear_goal() -> float:
+	return Catalog.clear_goal(is_blitz)
+
+
 func update(delta: float) -> void:
 	if done:
 		return
-	if counting():
-		time = minf(time + minf(delta, 0.1 * Engine.time_scale), Catalog.MIDNIGHT_SECONDS)   # a long frame (tab back) is no jump
+	var dur := duration()
+	if main.is_online():
+		time = clampf(main.get_node("/root/Net").room_time(), time, dur)
+	elif counting():
+		time = minf(time + minf(delta, 0.1 * Engine.time_scale), dur)   # a long frame (tab back) is no jump
 	_set_hands()
 	_check -= delta
 	if _check <= 0.0:
@@ -73,11 +95,11 @@ func update(delta: float) -> void:
 		measure()
 	if not enabled:
 		return
-	if time >= Catalog.MIDNIGHT_SECONDS:
+	if time >= dur:
 		measure()      # the verdict takes a fresh count: a machine clears hundreds of units between two checks
-	if cleared >= Catalog.CLEAR_GOAL:
+	if cleared >= clear_goal():
 		_end(true)
-	elif time >= Catalog.MIDNIGHT_SECONDS:
+	elif time >= dur:
 		_end(false)
 
 
@@ -89,12 +111,12 @@ func measure() -> void:
 
 ## Progress toward the goal, 0..1 (1 = won).
 func goal_progress() -> float:
-	return clampf(cleared / Catalog.CLEAR_GOAL, 0.0, 1.0)
+	return clampf(cleared / clear_goal(), 0.0, 1.0)
 
 
 ## The clock time in hours, 16.0 .. 24.0.
 func hours() -> float:
-	return Catalog.CLOCK_START_HOUR + time / Catalog.MIDNIGHT_SECONDS * (24.0 - Catalog.CLOCK_START_HOUR)
+	return Catalog.CLOCK_START_HOUR + time / duration() * (24.0 - Catalog.CLOCK_START_HOUR)
 
 
 ## "7.05 pm", "11.59 pm", "Midnight" (no colon: the game's texts avoid them).

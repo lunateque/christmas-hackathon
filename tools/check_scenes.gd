@@ -1,4 +1,4 @@
-# Headless check: every art scene loads, instantiates and has the contract nodes.
+# Headless check: every art scene loads, instantiates and has the marker nodes.
 #   godot.sh 120 --headless --path ~/christmas-hackathon --script res://tools/check_scenes.gd
 extends SceneTree
 

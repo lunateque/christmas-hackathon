@@ -26,13 +26,19 @@ var _fx_timer := 0.0
 var _half_len := 1.0
 var _blade: Node3D
 var _half_wid := 0.7
+var _turn_rate := TURN_RATE
+var _accel := ACCEL
+var _dig_radius := 0.5
 ## The machine's visual bounds in its own space, used to keep the walking camera out of it.
 var local_box := AABB()
 
 
-func setup(machine_id: String, snow_field: SnowField) -> void:
+func setup(machine_id: String, snow_field: SnowField, blitz := false) -> void:
 	id = machine_id
-	stats = Catalog.MACHINES[id]
+	stats = Catalog.machine_stats(id, blitz)
+	_turn_rate = TURN_RATE * (Catalog.BLITZ_MACHINE_TURN_SCALE if blitz else 1.0)
+	_accel = ACCEL * (Catalog.BLITZ_MACHINE_SPEED_SCALE if blitz else 1.0)
+	_dig_radius = Catalog.BLITZ_MACHINE_DIG_RADIUS if blitz else 0.5
 	snow = snow_field
 	name = id.capitalize()
 	collision_layer = 8
@@ -142,9 +148,9 @@ func _physics_process(delta: float) -> void:
 		steer = Input.get_axis("move_right", "move_left")
 	var max_speed: float = stats["speed"]
 	var target := throttle * max_speed * (1.0 if throttle >= 0.0 else 0.5)
-	_speed = move_toward(_speed, target, ACCEL * delta)
+	_speed = move_toward(_speed, target, _accel * delta)
 	if absf(_speed) > 0.05 and steer != 0.0:
-		var turn := steer * TURN_RATE * delta * signf(_speed) * clampf(absf(_speed) / 2.0, 0.3, 1.0)
+		var turn := steer * _turn_rate * delta * signf(_speed) * clampf(absf(_speed) / 2.0, 0.3, 1.0)
 		rotate_y(turn)
 	var fwd := -global_basis.z
 	velocity = Vector3(fwd.x * _speed, 0.0, fwd.z * _speed)
@@ -181,7 +187,7 @@ func _ride_surface(delta: float) -> void:
 
 func _scoop(delta: float) -> void:
 	var width: float = stats["blade"]
-	var k := maxi(2, ceili(width / 0.5))
+	var k := maxi(2, ceili(width / _dig_radius))
 	var factor := clampf(_speed / float(stats["speed"]), 0.0, 1.0)
 	var units := float(stats["rate"]) * factor * delta
 	units = minf(units, capacity() - hopper)
@@ -191,7 +197,7 @@ func _scoop(delta: float) -> void:
 	var center := global_position - global_basis.z * (_front + 0.25)
 	for i in k:
 		var off := (float(i) / float(k - 1) - 0.5) * width
-		got += snow.dig(center + right * off, 0.5, per)
+		got += snow.dig(center + right * off, _dig_radius, per)
 	if got > 0.0:
 		hopper = minf(capacity(), hopper + got * Catalog.UNITS_PER_M3)
 		_update_hopper()

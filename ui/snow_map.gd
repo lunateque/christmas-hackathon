@@ -160,7 +160,8 @@ func _process(delta: float) -> void:
 
 func _refresh() -> void:
 	_paint_snow()
-	_fraction = clampf(cleared_fraction() / GOAL, 0.0, 1.0)     # progress toward the goal, like the HUD: 100% = saved
+	var goal: float = main.finale.clear_goal() if main != null and main.get("finale") != null else GOAL
+	_fraction = clampf(cleared_fraction() / goal, 0.0, 1.0)     # progress toward the goal, like the HUD: 100% = saved
 	_percent.text = "%d%%" % int(floorf(_fraction * 100.0))
 	UiStyle.set_label_color(_percent, UiStyle.C_BRASS_HI if _fraction >= 1.0 else UiStyle.C_TEXT)
 	_bar.queue_redraw()

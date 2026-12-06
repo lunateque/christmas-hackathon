@@ -30,6 +30,12 @@ func _wait_calm(timeout := 12.0) -> void:
 		await bot.frames(1)
 
 
+func _wait_burst(timeout := 3.0) -> void:
+	var end: float = bot.game_time() + timeout
+	while not fw()._rockets.is_empty() and bot.game_time() < end:
+		await bot.frames(1)
+
+
 func _buy() -> void:
 	var p := progress()
 	p.add_acorns(5000)
@@ -127,20 +133,20 @@ func _immune_then_muffs() -> void:
 	var pl := bot.player()
 	var me := pl.global_position + Vector3.UP
 	fw().launch(77, me + Vector3.UP * 0.3, Vector3.DOWN * 3.0)
-	await bot.frames(20)
+	await _wait_burst()
 	bot.check(not fw().dazed(), "no daze again right after one (no stun lock)")
 	await _wait_calm()
 	main._on_purchase_requested("earmuffs")
 	bot.check(progress().count("earmuffs") == 1, "earmuffs bought")
 	var ring0 := int(Audio.counts.get("fw_ring", 0))
 	fw().launch(77, pl.global_position + Vector3.UP * 1.3, Vector3.DOWN * 3.0)
-	await bot.frames(20)
+	await _wait_burst()
 	bot.check(not fw().dazed(), "the earmuffs soak up the bang")
 	bot.check(progress().count("earmuffs") == 0, "and are used up")
 	bot.check(int(Audio.counts.get("fw_ring", 0)) == ring0, "no ringing in the ears")
 	await _wait_calm()
 	fw().launch(77, pl.global_position + Vector3.UP * 1.3, Vector3.DOWN * 3.0)
-	await bot.frames(20)
+	await _wait_burst()
 	bot.check(fw().dazed(), "without earmuffs another player's rocket dazes you")
 	await _wait_calm()
 
@@ -148,7 +154,7 @@ func _immune_then_muffs() -> void:
 func _far_burst() -> void:
 	var pl := bot.player()
 	fw().launch(77, pl.global_position + pl.flat_forward() * 12.0 + Vector3.UP * 1.0, Vector3.DOWN * 3.0)
-	await bot.frames(30)
+	await _wait_burst()
 	bot.check(fw()._rockets.is_empty(), "a far rocket bursts")
 	bot.check(not fw().dazed(), "a burst %.0f m away does not daze" % 12.0)
 
@@ -162,6 +168,6 @@ func _thieves() -> void:
 	var n0 := ev.thieves.size()
 	var acorns0 := progress().acorns
 	fw().launch(fw()._me(), m.global_position + Vector3.UP * 0.5, Vector3.DOWN * 4.0)
-	await bot.frames(15)
+	await _wait_burst()
 	bot.check(ev.thieves.size() < n0, "a rocket knocks out the thieves near it (%d -> %d)" % [n0, ev.thieves.size()])
 	bot.check(progress().acorns > acorns0, "with the bonus acorns")

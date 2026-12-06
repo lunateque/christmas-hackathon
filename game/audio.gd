@@ -22,6 +22,7 @@ const SOUNDS := {
 	"drop": {"files": ["snow_drop_0", "snow_drop_1", "snow_drop_2"], "db": -12.0, "pitch": 0.1},
 	"bucket_full": {"files": ["bucket_full"], "db": -14.0, "pitch": 0.0, "bus": "UI"},
 	"bucket_place": {"files": ["bucket_place_0", "bucket_place_1"], "db": -9.0, "pitch": 0.05},
+	"belt_ding": {"files": ["belt_ding"], "db": -13.0, "pitch": 0.02, "bus": "UI"},
 	"door": {"files": ["door_0", "door_1"], "db": -16.0, "pitch": 0.05},
 	# Workshop
 	"furnace": {"files": ["furnace_whoosh_0", "furnace_whoosh_1"], "db": -4.0, "pitch": 0.08, "range": 14.0},
@@ -48,6 +49,9 @@ const SOUNDS := {
 	# Finale: the tower bell strikes midnight (twelve times), the town bells ring for a saved Christmas
 	"clock_strike": {"files": ["clock_strike"], "db": -6.0, "pitch": 0.0, "bus": "SFX"},
 	"bells_win": {"files": ["town_bells"], "db": -6.0, "pitch": 0.0, "bus": "SFX"},
+	# The last minute (game/midnight_drama.gd)
+	"countdown_bell": {"files": ["clock_strike"], "db": -12.0, "pitch": 0.0, "bus": "SFX"},
+	"close_call": {"files": ["close_call"], "db": -4.0, "pitch": 0.0, "bus": "SFX"},
 	# The Mouse King's events (game/events.gd)
 	"avalanche": {"files": ["avalanche_rumble"], "db": -3.0, "pitch": 0.0, "bus": "SFX"},
 	"squeak": {"files": ["mouse_squeak_0", "mouse_squeak_1"], "db": -10.0, "pitch": 0.1, "range": 22.0},
@@ -70,6 +74,7 @@ const LOOPS := {
 	"sled": {"file": "sled_loop", "db": -13.0, "bus": "SFX", "range": 12.0},
 	"music": {"file": "music_bed", "db": -16.0, "bus": "Music"},
 	"storm": {"file": "storm_loop", "db": -8.0, "bus": "Ambience"},
+	"last_minute": {"file": "clock_loop", "db": -4.0, "bus": "SFX"},
 }
 
 ## The background music bed ducks to this level while the music box plays somewhere in the workshop,
@@ -87,6 +92,8 @@ const LAND_SPEED := 4.0
 static var _inst: Audio
 ## How often each sound has played (read by the tests).
 static var counts := {}
+## 0..1 over the last minute before midnight: the loud ticking and the music going up (game/midnight_drama.gd).
+static var tension := 0.0
 
 var main: Node
 var _streams := {}
@@ -117,6 +124,12 @@ static func play(id: String) -> void:
 		_inst._play(id, null)
 
 
+static func play_pitched(id: String, pitch: float) -> void:
+	counts[id] = counts.get(id, 0) + 1
+	if _inst != null:
+		_inst._play(id, null, pitch)
+
+
 ## Plays a one-shot at a point in the world.
 static func play_at(id: String, pos: Vector3) -> void:
 	counts[id] = counts.get(id, 0) + 1
@@ -142,6 +155,7 @@ static func shutdown() -> void:
 
 func _enter_tree() -> void:
 	_inst = self
+	tension = 0.0
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_preload_all()
 
@@ -186,6 +200,7 @@ func attach(game: Node) -> void:
 	_loop("belt", belt)
 	_loop("music", null)
 	_loop("storm", null)
+	_loop("last_minute", null)
 	_music =AudioStreamPlayer3D.new()
 	_music.stream = _stream(MUSIC_BOX["file"])
 	_music.bus = &"Music"
@@ -317,6 +332,10 @@ func _process(delta: float) -> void:
 	if _music.playing and w > 0.5:
 		bed = lerpf(MUSIC_UNDER_BOX, 0.0, near)
 	_level(_loops["music"], LOOPS["music"]["db"], bed, delta, 1.2 if bed < 1.0 else 0.6)
+	(_loops["music"] as AudioStreamPlayer).pitch_scale = 1.0 + 0.12 * tension
+	var tick := _loops["last_minute"] as AudioStreamPlayer
+	_level(tick, LOOPS["last_minute"]["db"], 0.4 + 0.6 * tension if tension > 0.0 else 0.0, delta, 4.0)
+	tick.pitch_scale = 1.0 + 0.35 * tension
 	if not get_tree().paused and not (main.finale != null and main.finale.done):     # no idle town bells over the story or the result
 		_bells(delta, inside)
 	_player()

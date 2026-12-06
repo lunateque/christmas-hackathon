@@ -172,6 +172,7 @@ func show_screen(id: String) -> void:
 			var entries := [
 				{"label": "Play", "do": _play},
 				{"label": "Co-op", "do": show_screen.bind("coop")},
+				{"label": "Mode", "kind": "mode"},
 				{"label": "Settings", "do": show_screen.bind("settings")},
 			]
 			if not OS.has_feature("web"):
@@ -183,12 +184,14 @@ func show_screen(id: String) -> void:
 				{"label": "Find a game", "do": _find},
 				{"label": "Create a party", "do": _create},
 				{"label": "Join by code", "kind": "input", "key": "code", "do": _join_code},
+				{"label": "Mode", "kind": "mode"},
 				{"label": "Back", "do": show_screen.bind("main")},
 			])
 		"search":
 			var rows := []
 			for r in _rooms.slice(0, 5):
-				rows.append({"label": "%s  %d/%d" % [str(r["host"]).left(12), int(r["players"]), int(r["max"])],
+				var tag := ("  " + tr("Blitz")) if bool(r.get("blitz", false)) else ""
+				rows.append({"label": "%s  %d/%d%s" % [str(r["host"]).left(12), int(r["players"]), int(r["max"]), tag],
 					"do": _resolve.bind(str(r["code"]))})
 			rows.append({"label": "Quick join", "do": _quick})
 			rows.append({"label": "Refresh", "do": _find})
@@ -199,6 +202,8 @@ func show_screen(id: String) -> void:
 			var rows := []
 			if Net.is_host():
 				rows.append({"label": "Start", "do": func(): _status.text = tr("Starting..."); Net.start_game()})
+				rows.append({"label": "Mode", "kind": "mode", "get": func(): return bool(Net.party.get("blitz", false)),
+					"set": func(v: bool): Net.set_blitz(v)})
 				rows.append({"label": "Open to search", "kind": "toggle", "get": func(): return bool(Net.party.get("public", false)),
 					"set": func(v: bool): Net.set_public(v)})
 			rows.append({"label": "Leave", "do": _leave_party})
@@ -211,6 +216,7 @@ func show_screen(id: String) -> void:
 				{"label": "Music", "kind": "percent", "key": "music"},
 				{"label": "Sound", "kind": "percent", "key": "sound"},
 				{"label": "Language", "kind": "choice", "key": "language"},
+				{"label": "Camera shake", "kind": "toggle", "key": "camera_shake"},
 				{"label": "Graphics", "kind": "choice", "key": "quality"},
 			]
 			if not OS.has_feature("web"):
@@ -243,7 +249,7 @@ func _set_rows(entries: Array) -> void:
 		if kind == "input":
 			value = _make_edit(e["key"])
 			l.custom_minimum_size.x = 96 if e["key"] == "name" else 0
-		elif kind in ["percent", "toggle", "choice"]:
+		elif kind in ["percent", "toggle", "choice", "mode"]:
 			var spacer := Control.new()
 			spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -317,6 +323,9 @@ func _refresh() -> void:
 				(r["value"] as Label).text = "<  %d%%  >" % roundi(float(GameSettings.get_value(r["key"])) * 100.0)
 			"toggle":
 				(r["value"] as Label).text = "<  %s  >" % (tr("On") if _toggle_value(r) else tr("Off"))
+			"mode":
+				(r["value"] as Label).text = "<  %s  >" % (tr("Blitz (2 min)") if _toggle_value(r) else tr("Normal (8 min)"))
+				row.reset_size()
 			"choice":
 				if r["key"] == "quality":
 					(r["value"] as Label).text = "<  %s  >" % tr(GameSettings.quality_name())
@@ -366,7 +375,7 @@ func _select(i: int, _by_mouse := false) -> void:
 func _on_row_input(event: InputEvent, rec: Dictionary) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_select(_rows.find(rec), true)
-		if rec["kind"] in ["percent", "toggle", "choice"]:
+		if rec["kind"] in ["percent", "toggle", "choice", "mode"]:
 			var local_x: float = (event as InputEventMouseButton).position.x
 			_change(-1 if local_x < ROW_W * 0.72 and rec["kind"] == "percent" else 1)
 		elif rec["kind"] != "input" or rec["do"] != null:
@@ -404,9 +413,11 @@ func _change(dir: int) -> void:
 		"percent":
 			var v := clampf(snappedf(float(GameSettings.get_value(r["key"])) + 0.1 * dir, 0.1), 0.0, 1.0)
 			GameSettings.set_value(r["key"], v)
-		"toggle":
+		"toggle", "mode":
 			if r["set"] is Callable:
 				(r["set"] as Callable).call(not _toggle_value(r))
+			elif r["kind"] == "mode":
+				Finale.blitz = not Finale.blitz
 			else:
 				GameSettings.set_value(r["key"], not GameSettings.get_value(r["key"]))
 		"choice":
@@ -432,7 +443,7 @@ func _choose() -> void:
 	if _sel < 0 or _sel >= _rows.size():
 		return
 	var r: Dictionary = _rows[_sel]
-	if r["kind"] in ["percent", "toggle", "choice"]:
+	if r["kind"] in ["percent", "toggle", "choice", "mode"]:
 		_change(1)
 		return
 	if r["do"] is Callable:
@@ -447,6 +458,8 @@ func _play() -> void:
 func _toggle_value(r: Dictionary) -> bool:
 	if r["get"] is Callable:
 		return bool((r["get"] as Callable).call())
+	if r["kind"] == "mode":
+		return Finale.blitz
 	return bool(GameSettings.get_value(r["key"]))
 
 
@@ -466,11 +479,11 @@ func _find() -> void:
 
 
 func _create() -> void:
-	_ask({"op": "create", "public": false}, tr("Creating a party..."))
+	_ask({"op": "create", "public": false, "blitz": Finale.blitz}, tr("Creating a party..."))
 
 
 func _quick() -> void:
-	_ask({"op": "quick"}, tr("Finding a party..."))
+	_ask({"op": "quick", "blitz": Finale.blitz}, tr("Finding a party..."))
 
 
 func _resolve(code: String) -> void:
@@ -548,6 +561,9 @@ func _show_party_panel() -> void:
 	var v := _panel_box()
 	v.add_child(UiStyle.label(tr("Party code"), UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI))
 	v.add_child(UiStyle.label(str(Net.party.get("code", "....")), UiStyle.display(), 52))
+	var is_blitz := bool(Net.party.get("blitz", false))
+	v.add_child(UiStyle.label(tr("Mode"), UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI))
+	v.add_child(UiStyle.label(tr("Blitz (2 min)") if is_blitz else tr("Normal (8 min)"), UiStyle.display(), 24))
 	var list: Array = Net.party.get("players", [])
 	v.add_child(UiStyle.label(tr("Players %d/%d") % [list.size(), int(Net.party.get("max", 16))], UiStyle.text("bold"), 18,
 		UiStyle.C_BRASS_HI))

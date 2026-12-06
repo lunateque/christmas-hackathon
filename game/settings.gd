@@ -4,7 +4,7 @@ extends RefCounted
 
 const PATH := "user://settings.cfg"
 const SOUND_BUSES := ["SFX", "Ambience", "UI"]
-const DEFAULTS := {"music": 0.8, "sound": 0.9, "fullscreen": false, "name": "", "language": "", "quality": "high"}
+const DEFAULTS := {"music": 0.8, "sound": 0.9, "fullscreen": false, "name": "", "language": "", "camera_shake": true, "quality": "high"}
 const LANGUAGES := ["en", "ru", "kk"]
 const LANGUAGE_NAMES := {"en": "English", "ru": "Русский", "kk": "Қазақша"}
 const QUALITIES := ["high", "low"]
@@ -79,11 +79,11 @@ static func quality_name() -> String:
 
 ## Tests compare English text, so headless runs stay in English.
 static func language() -> String:
+	if DisplayServer.get_name() == "headless":
+		return "en"
 	var lang := str(values.get("language", ""))
 	if lang in LANGUAGES:
 		return lang
-	if DisplayServer.get_name() == "headless":
-		return "en"
 	var os_lang := OS.get_locale_language()
 	return os_lang if os_lang in LANGUAGES else "en"
 

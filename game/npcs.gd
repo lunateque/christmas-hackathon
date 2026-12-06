@@ -22,20 +22,24 @@ const PEOPLE := [
 
 const LINES := {
 	"clara": [
-		"I asked for a pony. I got a man who cracks walnuts with his face.",
-		"This lantern is the only one in town who gets me.",
-		"You look tired. Have you tried not shoveling?",
+		"The Mouse King buried our square and sent his mice after the Great Tree. Stop them before midnight!",
+		"I asked for a pony. I got a wooden Nutcracker who battles a mouse army with a shovel.",
+		"Whack those raiders with your shovel or throw a snowball with F when they rush the tree.",
 	],
 	"mouse_king": [
-		"Those mice don't work for me. They work with me. It's a tax thing.",
-		"Seven heads and not one of them remembered a scarf.",
-		"I take your snow because you want it gone. I'm basically a contractor.",
+		"My snow, my square, and soon my Christmas Tree. Try shoveling faster, Nutcracker.",
+		"Five golden crowns, seven heads, and not one of us remembered a scarf.",
+		"My mice are just inspecting your buckets and your precious tree. Purely royal business.",
 	],
 	"soldier": [
-		"They sent me here from Karaganda to toughen up. I'm in short sleeves.",
-		"You call this a blizzard? In Karaganda we call this Tuesday.",
-		"My mom in Karaganda thinks I'm a general. Don't tell her about the shovel.",
-		"The snow here is imported. Kazakhstan had too much and we said yes.",
+		"The Mouse King's scouts are already eyeing the Great Tree. Hold the square, Nutcracker!",
+		"They sent me from Karaganda to fight the Mouse King, and they gave me short sleeves.",
+		"You call this blizzard a siege? In Karaganda we call this Tuesday.",
+		"Knock the golden crowns right off his head when he marches in. My mom thinks I am a general.",
+		"See those dark hills past the trees? Back home we climb terrikony before breakfast.",
+		"One cup of hot tea with milk and a warm baursak, and I could clear this square alone.",
+		"Someone parked a coal cart by the east house. Smells like home, honestly.",
+		"A proper steppe wind would blow all this snow to the next town by noon.",
 	],
 	"fairy": [
 		"Sugar plums, two acorns each. No, I don't know what a sugar plum is either.",
@@ -94,6 +98,8 @@ func nearest(from: Vector3, look := Vector3.ZERO) -> Dictionary:
 	var best_score := INF
 	for p in people:
 		var r: Node3D = p["root"]
+		if not r.visible:
+			continue
 		var to := Vector2(r.global_position.x - from.x, r.global_position.z - from.z)
 		var d := to.length()
 		if d >= TALK_RANGE:
@@ -130,9 +136,15 @@ func update(delta: float) -> void:
 		_snow_t = SNOW_STEP
 		_follow_snow(false)
 	var player_pos: Vector3 = main.player.global_position
+	var ev: Events = main.get("events")
+	var king_away: bool = ev != null and (ev.boss_active() or ev.boss_defeated or (ev.mouse_king != null and ev.mouse_king.is_retreating()))
 	for p in people:
 		p["t"] = float(p["t"]) + delta
 		var r: Node3D = p["root"]
+		if p["id"] == "mouse_king":
+			r.visible = not king_away
+			if king_away:
+				continue
 		r.position.y = lerpf(r.position.y, float(p["snow_y"]), minf(1.0, delta * 6.0))
 		var target: float = p["home_yaw"]
 		var listening: bool = talking == p and _card.showing()

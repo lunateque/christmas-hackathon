@@ -14,6 +14,18 @@ const TAB_ICONS := {"tools": "tab_tools", "transport": "tab_transport", "upgrade
 const STAT_ICONS := {"volume": "stat_volume", "speed": "stat_speed", "capacity": "stat_capacity", "wind": "stat_wind"}
 const ROW_H := 92.0
 const DETAIL_W := 300.0
+const NOTE_W := 364.0
+const NOTE_INK := Color("3b2418")
+const NOTE_INK_SOFT := Color("6f4528")
+const DROSSELMEYER_LINES := [
+	"Bring me the Mouse King's snow, Nutcracker. We will save the Great Tree before midnight.",
+	"Snow melts faster when you mix in a shovel of Karaganda coal. Best heat I ever bought.",
+	"That tin soldier from Karaganda hung a sign on the east house. Nobody had the heart to take it down.",
+	"Warm your hands by the furnace. If I had a kettle of Kazakh tea, I would pour you a bowl.",
+	"My workshop clock runs fine here, though a Karaganda frost once froze the brass gears solid.",
+	"I tuned the steam bulldozer with a miner from Karaganda. He said it was cute, for a toy.",
+	"Good timber, honest brass, and snow from the steppe. That is how you build a proper winter.",
+]
 
 var _built := false
 var _open := false
@@ -53,6 +65,10 @@ var _buy_note: Label
 var _plate: PanelContainer
 var _plate_count: Label
 var _hint_bar: HBoxContainer
+var _speech_box: PanelContainer
+var _speech_who: Label
+var _speech_line: Label
+var _speech_idx := -1
 var _buy_hover := false
 var _styles := {}
 
@@ -95,6 +111,7 @@ func open(catalog: Array, currency: int, owned: Dictionary, equipped: String) ->
 	_rebuild_tabs()
 	_rebuild_list()
 	_update_detail(false)
+	_next_speech(false)
 	if is_inside_tree() and not _warming:
 		_root.modulate.a = 0.0
 		_col.position.x = 18.0
@@ -144,6 +161,8 @@ func refresh(currency: int, owned: Dictionary, equipped: String, catalog: Array 
 		_pop(_d_icon, 1.12)
 		if _sel < _rows.size():
 			_pop(_rows[_sel], 1.03)
+	if not newly.is_empty():
+		_next_speech(true)
 
 
 func close() -> void:
@@ -552,6 +571,28 @@ func _build() -> void:
 	_buy_price_label = UiStyle.label("", UiStyle.display(), 26)
 	_buy_price.add_child(_buy_price_label)
 
+	# Drosselmeyer's note card, bottom-left over the counter edge (click to cycle his lines)
+	_speech_box = PanelContainer.new()
+	_speech_box.add_theme_stylebox_override("panel", UiStyle.box("note", 16, Vector4(18, 10, 18, 12)))
+	_speech_box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_speech_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	_speech_box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_speech_box.custom_minimum_size.x = NOTE_W
+	_speech_box.gui_input.connect(_on_speech_input)
+	_speech_box.resized.connect(_place_speech)
+	_root.resized.connect(_place_speech)
+	_root.add_child(_speech_box)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 2)
+	sv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speech_box.add_child(sv)
+	_speech_who = UiStyle.label("", UiStyle.text("bold"), 14, NOTE_INK_SOFT, false)
+	sv.add_child(_speech_who)
+	_speech_line = UiStyle.label("", UiStyle.display(), 18, NOTE_INK, false)
+	_speech_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_speech_line.custom_minimum_size.x = NOTE_W - 36.0
+	sv.add_child(_speech_line)
+
 	# key hints, bottom-left (under Drosselmeyer, like the concept's "ESC Back")
 	_hint_bar = HBoxContainer.new()
 	_hint_bar.add_theme_constant_override("separation", 18)
@@ -810,6 +851,32 @@ func _on_tab_input(event: InputEvent, i: int) -> void:
 func _on_buy_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_activate()
+
+
+func _on_speech_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		Audio.play("tab")
+		_next_speech(true)
+
+
+func _next_speech(animate: bool) -> void:
+	if _speech_box == null or DROSSELMEYER_LINES.is_empty():
+		return
+	_speech_idx = (_speech_idx + 1) % DROSSELMEYER_LINES.size()
+	_speech_who.text = tr("Drosselmeyer").to_upper()
+	_speech_line.text = tr(DROSSELMEYER_LINES[_speech_idx])
+	_speech_box.reset_size()
+	_place_speech.call_deferred()
+	if animate:
+		_pop(_speech_box, 1.03)
+
+
+func _place_speech() -> void:
+	if _root == null or _speech_box == null:
+		return
+	var h := _speech_box.get_combined_minimum_size().y
+	_speech_box.size = Vector2(NOTE_W, h)
+	_speech_box.position = Vector2(40.0, round(_root.size.y - 84.0 - h))
 
 
 # ================================================================== animation
