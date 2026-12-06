@@ -18,6 +18,8 @@ signal belt_bucket(owner: int, units: float, look: String)
 signal belt_feed(owner: int, units: float)
 signal firework(owner: int, origin: Vector3, vel: Vector3)
 signal dazed_report(victim: int, thrower: int, blocked: bool)
+signal snowball(owner: int, origin: Vector3, vel: Vector3)
+signal snowball_hit(victim: int, thrower: int, spilled: float)
 
 const SERVER_SCENE := "res://scenes/server.tscn"
 
@@ -28,6 +30,9 @@ var party := {}              # last party state from the room
 var players := {}            # id -> {name, slot}, fixed at game start
 var refill_scale := 1.0
 var last_error := ""
+var session_stats := {}       # id -> {snow, hits, taken, stolen}, kept by the room
+var _clock := 0.0             # the room's session time at _clock_at
+var _clock_at := -1.0
 var host: Node                # RoomHost in the room role
 var _lobby_req: LobbyClient
 var _peer: WebSocketMultiplayerPeer
@@ -117,6 +122,8 @@ func leave() -> void:
 	_out_ops = []
 	party = {}
 	players = {}
+	session_stats = {}
+	_clock_at = -1.0
 
 
 func is_host() -> bool:
@@ -184,6 +191,28 @@ func send_dazed(thrower: int, blocked: bool) -> void:
 		dz.rpc(thrower, blocked)
 
 
+func send_snowball(origin: Vector3, vel: Vector3) -> void:
+	if online and in_game:
+		sb.rpc_id(1, origin, vel)
+
+
+func send_snowball_hit(thrower: int, spilled: float) -> void:
+	if online and in_game:
+		sb_hit.rpc_id(1, thrower, spilled)
+
+
+func send_stolen(amount: float) -> void:
+	if online and in_game:
+		stolen.rpc_id(1, amount)
+
+
+## Seconds of play by the room's clock, or -1 before the first word from it.
+func room_time() -> float:
+	if _clock_at < 0.0:
+		return -1.0
+	return _clock + Time.get_ticks_msec() / 1000.0 - _clock_at
+
+
 # ------------------------------------------------------------------ RPCs: client -> room
 @rpc("any_peer", "reliable")
 func hello(name: String) -> void:
@@ -245,6 +274,26 @@ func fw(origin: Vector3, vel: Vector3) -> void:
 func dz(thrower: int, blocked: bool) -> void:
 	if role == "client":
 		dazed_report.emit(multiplayer.get_remote_sender_id(), thrower, blocked)
+	elif host != null:
+		host.on_dazed(multiplayer.get_remote_sender_id(), thrower, blocked)
+
+
+@rpc("any_peer", "reliable")
+func sb(origin: Vector3, vel: Vector3) -> void:
+	if host != null:
+		host.on_snowball(multiplayer.get_remote_sender_id(), origin, vel)
+
+
+@rpc("any_peer", "reliable")
+func sb_hit(thrower: int, spilled: float) -> void:
+	if host != null:
+		host.on_snowball_hit(multiplayer.get_remote_sender_id(), thrower, spilled)
+
+
+@rpc("any_peer", "reliable")
+func stolen(amount: float) -> void:
+	if host != null:
+		host.on_stolen(multiplayer.get_remote_sender_id(), amount)
 
 
 # ------------------------------------------------------------------ RPCs: room -> clients
@@ -287,3 +336,20 @@ func belt(owner: int, units: float, look: String) -> void:
 @rpc("authority", "reliable")
 func hatch(owner: int, units: float) -> void:
 	belt_feed.emit(owner, units)
+
+
+@rpc("authority", "reliable")
+func sb_fly(owner: int, origin: Vector3, vel: Vector3) -> void:
+	snowball.emit(owner, origin, vel)
+
+
+@rpc("authority", "reliable")
+func sb_hits(victim: int, thrower: int, spilled: float) -> void:
+	snowball_hit.emit(victim, thrower, spilled)
+
+
+@rpc("authority", "reliable")
+func stats(clock: float, data: Dictionary) -> void:
+	session_stats = data
+	_clock = clock
+	_clock_at = Time.get_ticks_msec() / 1000.0

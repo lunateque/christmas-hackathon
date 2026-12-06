@@ -13,7 +13,7 @@ static var replay := false
 const CHECK_INTERVAL := 0.5    # seconds between two measures of the snow (a sum over the whole field)
 const TOLL_GAP := 1.1          # seconds between the twelve strokes of midnight
 
-## Off in the test scripts (they play longer than a session) and online (no shared timer yet).
+## Off in the test scripts (they play longer than a session). Online the room's clock runs it.
 var enabled := true
 var time := 0.0                # seconds of play counted so far
 var done := false
@@ -64,7 +64,9 @@ func counting() -> bool:
 func update(delta: float) -> void:
 	if done:
 		return
-	if counting():
+	if main.is_online():
+		time = clampf(main.get_node("/root/Net").room_time(), time, Catalog.MIDNIGHT_SECONDS)
+	elif counting():
 		time = minf(time + minf(delta, 0.1 * Engine.time_scale), Catalog.MIDNIGHT_SECONDS)   # a long frame (tab back) is no jump
 	_set_hands()
 	_check -= delta

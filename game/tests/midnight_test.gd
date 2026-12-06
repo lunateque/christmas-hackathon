@@ -1,7 +1,6 @@
 extends "res://game/tests/play_test.gd"
-## Bug hunt: the finale and the tower clock (headless).
-##   godot --headless --fixed-fps 60 -s res://game/tests/hunt_finale.gd
-## Every check states the CORRECT behaviour: a FAIL is a bug.
+## The finale and the tower clock at the edges: paused clock, map, machines, leaving at midnight. Headless:
+##   godot --headless --fixed-fps 60 -s res://game/tests/midnight_test.gd
 
 var _ended_count := 0
 
@@ -40,7 +39,7 @@ func _fresh_after(old_id: int) -> Node:
 	return null
 
 
-## H1: Esc frees the mouse ("Click to play / Main menu" on the HUD): does the midnight clock keep running?
+## Esc frees the mouse ("Click to play / Main menu" on the HUD): does the midnight clock keep running?
 func _h_mouse_free_clock() -> void:
 	fin().enabled = true
 	fin().time = 100.0
@@ -50,12 +49,12 @@ func _h_mouse_free_clock() -> void:
 	var t0: float = fin().time
 	await bot.seconds(3.0)
 	print("  clock advanced %.2f s while the mouse was free" % (fin().time - t0))
-	bot.check(fin().time - t0 < 0.1, "H1 the clock does not run while the HUD says 'Click to play' (ran %.2f s)" % (fin().time - t0))
+	bot.check(fin().time - t0 < 0.1, "the clock does not run while the HUD says 'Click to play' (ran %.2f s)" % (fin().time - t0))
 	main._capture_mouse(true)
 	await bot.frames(3)
 
 
-## H2: T held, then M: the map opens and the clock look ends; may the player walk under the open map?
+## T held, then M: the map opens and the clock look ends; may the player walk under the open map?
 func _h_clock_then_map() -> void:
 	main._capture_mouse(true)
 	bot.key(KEY_T, true)
@@ -71,12 +70,12 @@ func _h_clock_then_map() -> void:
 	bot.key(KEY_T, false)
 	var moved: float = bot.xz_dist(bot.player().global_position, p0)
 	print("  controls_enabled=%s, moved %.2f m with the map open" % [bot.player().controls_enabled, moved])
-	bot.check(moved < 0.05, "H2 the player stands still while the map is open (moved %.2f m)" % moved)
+	bot.check(moved < 0.05, "the player stands still while the map is open (moved %.2f m)" % moved)
 	await bot.tap(KEY_M)
 	await bot.frames(3)
 
 
-## H3: midnight with the map open; one ending only; then Play again: do the twelve strokes leak into the new session?
+## midnight with the map open; one ending only; then Play again: do the twelve strokes leak into the new session?
 func _h_midnight_map_open_then_replay() -> void:
 	var f := fin()
 	f.enabled = true
@@ -110,10 +109,10 @@ func _h_midnight_map_open_then_replay() -> void:
 	await bot.seconds(11.0)
 	var leaked: int = Audio.counts.get("clock_strike", 0) - strikes_before
 	print("  new session clock %s, %d midnight strikes played after Play again" % [Finale.clock_text(fin().hours()), leaked])
-	bot.check(leaked == 0, "H3 no midnight strikes in the new session (%d leaked)" % leaked)
+	bot.check(leaked == 0, "no midnight strikes in the new session (%d leaked)" % leaked)
 
 
-## H4: midnight while driving a machine with W held.
+## midnight while driving a machine with W held.
 func _h_midnight_driving() -> void:
 	var f := fin()
 	f.enabled = true
@@ -135,7 +134,7 @@ func _h_midnight_driving() -> void:
 	await bot.seconds(0.5)
 	var drift: float = bot.xz_dist(m.global_position, p0)
 	print("  after midnight: mode=%d driven=%s drift %.2f m in 0.5 s, prompts %s" % [main.mode, m.driven, drift, main._last_prompts])
-	bot.check(drift < 0.05, "H4 the machine stops at midnight (moved %.2f m)" % drift)
+	bot.check(drift < 0.05, "the machine stops at midnight (moved %.2f m)" % drift)
 	bot.key(KEY_W, false)
 	await bot.seconds(main.RESULT_DELAY)
 	bot.check(main.result != null, "the result screen is up after midnight in a machine")
@@ -152,7 +151,7 @@ func _h_midnight_driving() -> void:
 	bot.check(main.mode == main.Mode.WALK and main.player.controls_enabled, "the new session starts on foot")
 
 
-## H5: the session ends, the player leaves (Esc Esc -> menu) during RESULT_DELAY: the awaiting coroutine on a freed main.
+## the session ends, the player leaves (Esc Esc -> menu) during RESULT_DELAY: the awaiting coroutine on a freed main.
 func _h_free_during_delay() -> void:
 	var f := fin()
 	f.enabled = true
@@ -161,8 +160,8 @@ func _h_free_during_delay() -> void:
 	while not f.done and bot.game_time() < end:
 		await bot.frames(1)
 	await bot.seconds(1.0)
-	print("  H5 freeing main 1 s after midnight (what _to_menu does), watch stderr for 'class instance is gone'")
+	print("  freeing main 1 s after midnight (what _to_menu does), watch stderr for 'class instance is gone'")
 	main.queue_free()
 	await bot.seconds(3.8)
-	print("  H5 done; paused=%s" % paused)
-	bot.check(not paused, "H5 leaving during the midnight pause does not leave the tree paused")
+	print("  done; paused=%s" % paused)
+	bot.check(not paused, "leaving during the midnight pause does not leave the tree paused")

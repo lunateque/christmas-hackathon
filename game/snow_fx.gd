@@ -145,7 +145,19 @@ func burst(pos: Vector3, dir: Vector3, amount := 18) -> void:
 	for q in [p, d]:
 		q.global_position = pos
 		q.direction = dir.normalized()
+		q.spread = 35.0
 		q.restart()
+
+
+## A low ring of powder kicked up round a dig; `power` 0..1 grows it with the tool.
+func dust(pos: Vector3, power: float) -> void:
+	var d := _powder[_next]
+	_next = (_next + 1) % _bursts.size()
+	d.amount = maxi(4, int(6 + 12 * power))
+	d.global_position = pos + Vector3.UP * 0.05
+	d.direction = Vector3.UP
+	d.spread = 80.0
+	d.restart()
 
 
 ## The blizzard's strength, 0..1: a second, much thicker snowfall blown sideways past the camera.

@@ -36,6 +36,10 @@ const LINES := {
 		"You call this a blizzard? In Karaganda we call this Tuesday.",
 		"My mom in Karaganda thinks I'm a general. Don't tell her about the shovel.",
 		"The snow here is imported. Kazakhstan had too much and we said yes.",
+		"See those dark hills past the trees? Back home we climb terrikony before breakfast.",
+		"One cup of hot tea with milk and a warm baursak, and I could clear this square alone.",
+		"Someone parked a coal cart by the east house. Smells like home, honestly.",
+		"A proper steppe wind would blow all this snow to the next town by noon.",
 	],
 	"fairy": [
 		"Sugar plums, two acorns each. No, I don't know what a sugar plum is either.",

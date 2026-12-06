@@ -39,6 +39,7 @@ var _currency := 0
 var _currency_shown := 0.0
 var _currency_init := false
 var _count_tween: Tween
+var count_delay := 0.0     # seconds the count waits for flying acorns (game/juice.gd)
 var _prompts_key := ""
 var _cross_visible := true
 var _cross_hl := 0.0
@@ -103,9 +104,13 @@ func set_currency(amount: int) -> void:
 	if _count_tween:
 		_count_tween.kill()
 	_count_tween = create_tween()
+	if count_delay > 0.0:
+		_count_tween.tween_interval(count_delay)
+		count_delay = 0.0
+	else:
+		_pulse(_plate, 1.08)
 	_count_tween.tween_method(_set_shown_currency, _currency_shown, float(amount), 0.6) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_pulse(_plate, 1.08)
 	_plate_delta.text = ("+" if delta > 0 else "−") + UiStyle.fmt_int(absi(delta))
 	UiStyle.set_label_color(_plate_delta, UiStyle.C_BRASS_HI if delta > 0 else UiStyle.C_RED)
 	_plate_delta.position.y = 0
@@ -271,11 +276,30 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0) -> void:
 
 
 ## While the map is open the note and the notifications step aside (they would cover the map's corner).
+## One beat of the clock in the last minute before midnight; `strong` in the last ten seconds.
+func beat_clock(strong: bool) -> void:
+	if not _clock_on or not is_inside_tree():
+		return
+	_pulse(_clock_box, 1.22 if strong else 1.1)
+	_clock_box.modulate = Color(1.6, 1.25, 1.25) if strong else Color(1.3, 1.15, 1.15)
+	create_tween().tween_property(_clock_box, "modulate", Color.WHITE, 0.45)
+
+
 func set_map_open(open: bool) -> void:
 	_build()
 	_tutorial.hidden_by_map = open
 	_tutorial.modulate.a = 0.0 if open else 1.0
 	_toasts.visible = not open
+
+
+func acorn_target() -> Vector2:
+	_build()
+	var r := _plate.get_global_rect()
+	return Vector2(r.position.x + 34.0, r.get_center().y)
+
+
+func bump_plate() -> void:
+	_pulse(_plate, 1.05)
 
 
 ## The "first steps" note (top-left, over the objective). The game drives it; see game/tutorial.gd.

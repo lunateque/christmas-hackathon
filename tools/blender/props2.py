@@ -1,4 +1,4 @@
-"""Crafted props, second pass (replaces the box versions of tools/blender/props.py for the names listed in BUILDERS).
+"""Crafted props, built from code for the names listed in BUILDERS.
 
     Blender -b -P tools/blender/props2.py -- <name> [<name> ...]      (or: all)
 

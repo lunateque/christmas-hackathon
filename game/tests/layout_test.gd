@@ -1,6 +1,6 @@
 extends SceneTree
-## Bug hunt (web build, UI at other window sizes). Headless, run once per --resolution:
-##   godot --headless --path . --resolution 1024x768 --fixed-fps 60 -s res://game/tests/hunt_web.gd
+## UI at other window sizes (web build). Headless, run once per --resolution:
+##   godot --headless --path . --resolution 1024x768 --fixed-fps 60 -s res://game/tests/layout_test.gd
 ## For the menu (main, co-op, settings), the HUD with everything up, the map, the shop and the result screen it checks:
 ##   - every visible label / panel / button / text field lies inside the visible canvas,
 ##   - visible labels of different widgets do not overlap,

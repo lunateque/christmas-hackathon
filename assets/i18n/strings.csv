@@ -103,6 +103,7 @@ Music,Music,Музыка,Әуен,
 Sound,Sound,Звук,Дыбыс,
 Language,Language,Язык,Тіл,
 Fullscreen,Fullscreen,Полный экран,Толық экран,
+Camera shake,Camera shake,Тряска камеры,Камера дірілі,
 Nutcracker,Nutcracker,Щелкунчик,Щелкунчик,
 CODE,CODE,КОД,КОД,
 Off,Off,Выкл,Жоқ,
@@ -166,6 +167,8 @@ Midnight,Midnight,Полночь,Түн ортасы,
 {h}.{m} am,{h}.{m} am,{h24}.{m},{h24}.{m},"{h} 12-hour, {h24} 24-hour, {m} minutes"
 Midnight. The clock strikes twelve.,Midnight. The clock strikes twelve.,Полночь. Часы бьют двенадцать.,Түн ортасы. Сағат он екіні соқты.,
 Christmas is saved!,Christmas is saved!,Рождество спасено!,Рождество құтқарылды!,
+One minute to midnight!,One minute to midnight!,До полуночи минута!,Түн ортасына бір минут қалды!,
+By a whisker!,By a whisker!,На волоске!,Қыл үстінде!,
 The bucket is full. Bring it to the workshop!,The bucket is full. Bring it to the workshop!,Ведро полное! Неси в мастерскую.,Шелек толды. Шеберханаға апар!,
 Place bucket,Place bucket,Поставить ведро,Шелекті қою,
 Talk,Talk,Поговорить,Сөйлесу,
@@ -260,3 +263,34 @@ Your name,Your name,Твоё имя,Атың,
 Your name goes on the board by the workshop door,Your name goes on the board by the workshop door,Имя появится на доске у двери мастерской,Атың шеберхана есігінің қасындағы тақтаға жазылады,
 Your pockets are full,Your pockets are full,Карманы забиты,Қалтаң толы,
 tap SPACE to shake it off,tap SPACE to shake it off,"жми ПРОБЕЛ, чтобы очнуться","ПРОБЕЛДІ жиі-жиі басып, есіңді жи",
+Snowball,Snowball,Снежок,Қар кесегі,
+%s got you with a snowball! Your bucket spilled.,%s got you with a snowball! Your bucket spilled.,Снежок от %s прямо в тебя! Ведро рассыпалось.,%s саған қар кесегімен тигізді! Шелегің төгілді.,%s is a player name
+%s got you with a snowball!,%s got you with a snowball!,Снежок от %s прямо в тебя!,%s саған қар кесегімен тигізді!,%s is a player name
+Splat! Right into %s.,Splat! Right into %s.,Шмяк! Прямо в %s.,Шалп! %s нысанаға ілікті.,%s is a player name
+Chief pest,Chief pest,Главный вредитель,Басты бұзақы,result screen title
+%d hits on teammates,%d hits on teammates,%d попаданий по своим,Өз командасына %d рет тигізді,
+Mouse feeder,Mouse feeder,Мышиный кормилец,Тышқан асыраушы,result screen title
+The mice got %d worth of loot,The mice got %d worth of loot,Мышам перепало %d добра,Тышқандарға %d олжа бұйырды,
+Did it all for everyone,Did it all for everyone,Сделал всё за всех,Бәрін өзі істеді,result screen title
+%d snow to the furnace,%d snow to the furnace,%d снега в печь,Пешке %d қар,
+Walking target,Walking target,Ходячая мишень,Жүрген нысана,result screen title
+Got hit %d times,Got hit %d times,%d раз под обстрелом,%d рет оқ астында қалды,
+Tourist,Tourist,Турист,Турист,result screen title
+"Only %d snow, but what a view","Only %d snow, but what a view","Всего %d снега, зато какие виды","Небәрі %d қар, есесіне көрініс керемет",
+Snowball sniper,Snowball sniper,Снежный снайпер,Қар мерген,result screen title
+%d mice taken down with snowballs,%d mice taken down with snowballs,%d мышей сбито снежками,Қар кесегімен %d тышқан құлатылды,
+Saved Christmas all alone,Saved Christmas all alone,Спас Рождество в одиночку,Рождествоны жалғыз құтқарды,
+%d snowballs thrown just for fun,%d snowballs thrown just for fun,"%d снежков просто так, для души",%d қар кесегі жай ермекке лақтырылды,
+Had a nice walk around town,Had a nice walk around town,Неплохо погулял по городу,Қаланы жақсылап аралады,
+Hard worker,Hard worker,Работяга,Еңбекқор,result screen title
+See those dark hills past the trees? Back home we climb terrikony before breakfast.,See those dark hills past the trees? Back home we climb terrikony before breakfast.,Видишь тёмные холмы за лесом? Дома мы на терриконы до завтрака забираемся.,Орманның ар жағындағы қара төбелерді көрдің бе? Үйде таңғы асқа дейін терриконға шығамыз.,
+"One cup of hot tea with milk and a warm baursak, and I could clear this square alone.","One cup of hot tea with milk and a warm baursak, and I could clear this square alone.","Кружку горячего чая с молоком и тёплый баурсак, и я бы эту площадь один расчистил.","Бір кесе сүтті шай мен ыстық бауырсақ болса, мына алаңды жалғыз өзім тазалап тастар едім.",
+"Someone parked a coal cart by the east house. Smells like home, honestly.","Someone parked a coal cart by the east house. Smells like home, honestly.","Кто-то поставил угольную вагонетку у восточного дома. Честно говоря, прямо домом пахнуло.","Біреу шығыстағы үйдің жанына көмір вагонеткасын қойыпты. Шыны керек, үйді еске салады.",
+A proper steppe wind would blow all this snow to the next town by noon.,A proper steppe wind would blow all this snow to the next town by noon.,Хороший степной ветер сдул бы весь этот снег в соседний город ещё до обеда.,Даланың нағыз желі мына қарды түске дейін көрші қалаға ұшырып әкетер еді.,
+Drosselmeyer,Drosselmeyer,Дроссельмейер,Дроссельмейер,shop note header
+Snow melts faster when you mix in a shovel of Karaganda coal. Best heat I ever bought.,Snow melts faster when you mix in a shovel of Karaganda coal. Best heat I ever bought.,"Снег тает вдвое быстрее, если подбросить лопату карагандинского угля. Лучшего жара я не видел.","Бір күрек Қарағанды көмірін қоссаң, қар екі есе тез ериді. Бұдан ыстық от көрген емеспін.",
+That tin soldier from Karaganda hung a sign on the east house. Nobody had the heart to take it down.,That tin soldier from Karaganda hung a sign on the east house. Nobody had the heart to take it down.,Тот солдатик из Караганды повесил вывеску на восточном доме. Ни у кого рука не поднялась снять.,Қарағандыдан келген әлгі сарбаз шығыстағы үйге тақтайша іліп қойыпты. Ешкімнің алып тастауға дәті бармады.,
+"Warm your hands by the furnace. If I had a kettle of Kazakh tea, I would pour you a bowl.","Warm your hands by the furnace. If I had a kettle of Kazakh tea, I would pour you a bowl.","Погрей руки у печи. Был бы чайник казахского чая, налил бы тебе пиалу.","Пештің жанында қолыңды жылытып ал. Қазақ шайы дайын болса, бір кесе құйып берер едім.",
+"My workshop clock runs fine here, though a Karaganda frost once froze the brass gears solid.","My workshop clock runs fine here, though a Karaganda frost once froze the brass gears solid.","Мои часы тут ходят исправно, хотя в карагандинский мороз однажды даже латунные шестерни встали.","Мұндағы сағатым дұрыс жүріп тұр, бірақ Қарағандының аязында бірде жез тетіктер де қатып қалған.",
+"I tuned the steam bulldozer with a miner from Karaganda. He said it was cute, for a toy.","I tuned the steam bulldozer with a miner from Karaganda. He said it was cute, for a toy.","Паровой бульдозер я настраивал с шахтёром из Караганды. Он сказал, что для игрушки миленький.",Бу бульдозерін Қарағандының бір кеншісімен бірге баптадым. Ойыншық деуге сүйкімді екен деді.,
+"Good timber, honest brass, and snow from the steppe. That is how you build a proper winter.","Good timber, honest brass, and snow from the steppe. That is how you build a proper winter.","Доброе дерево, честная латунь и степной снег. Вот из чего собирается настоящая зима.","Мықты ағаш, таза жез, даланың қары. Нағыз қыс осылай жасалады.",
