@@ -51,6 +51,7 @@ static func pixel_root(layer: CanvasLayer, mouse: Control.MouseFilter) -> Contro
 		if sz.x > 0 and sz.y > 0:
 			vp.size_2d_override = sz
 	box.resized.connect(sync)
+	sync.call()     # a layer already in the tree has its size now: resized came before the connect
 	var root := Control.new()
 	root.name = "Root"
 	root.mouse_filter = mouse
