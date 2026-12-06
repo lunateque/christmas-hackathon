@@ -154,6 +154,8 @@ func throw(charge := 0.0) -> bool:
 	last_thrown_charge = c
 	if main.viewmodel != null and main.viewmodel.has_method("throw_lunge"):
 		main.viewmodel.throw_lunge(1.0 + 0.45 * c)
+	if main.has_method("notify_throw"):
+		main.notify_throw()
 	launch(_me(), origin, vel, c)
 	Net.send_snowball(origin, vel, c)
 	Audio.play_pitched("land_snow", lerpf(1.0, 0.72, c))
@@ -186,7 +188,7 @@ func update(delta: float) -> void:
 		var max_t := float(Catalog.SNOWBALL["charge_time"])
 		_charge_t = minf(_charge_t + delta, max_t)
 		var ratio := charge_ratio()
-		_sync_charge_visuals(ratio, _charge_t > 0.08)
+		_sync_charge_visuals(ratio, _charge_t > 0.04)
 		if _charge_t > 0.14 and ratio < 0.999:
 			_pack_sound_t -= delta
 			if _pack_sound_t <= 0.0:

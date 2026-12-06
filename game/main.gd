@@ -97,6 +97,8 @@ var _clock_forced := false       # the session ended: the camera goes to the clo
 var remotes: RemotePlayers       # the other players (online only)
 var juice: Juice
 var _state_t := 0.0
+var _dig_seq := 0
+var _throw_seq := 0
 const MENU_SCENE := "res://scenes/menu.tscn"
 
 
@@ -505,7 +507,8 @@ func _walk(delta: float) -> void:
 	if progress.bucket > 0.0 and (inside or not can_collect()) and not events.thief_near(player.global_position, 7.0) and not events.boss_near(player.global_position, 9.0):
 		item = "bucket"
 	viewmodel.set_bucket_look(progress.bucket_look())
-	viewmodel.show_item(item)
+	if not (item == "bucket" and viewmodel.is_swinging()):
+		viewmodel.show_item(item)
 	viewmodel.set_fill(progress.bucket / float(progress.bucket_capacity()))
 
 	var can_act := mouse_captured and not _click_consumed and not fireworks.dazed() and not snowballs.stunned()
@@ -527,13 +530,14 @@ func _walk(delta: float) -> void:
 		var swing_t: float = Catalog.tool_stats(progress.equipped, is_blitz())["swing"]
 		if events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null \
 				or events.boss_in_reach(cam.global_position, -cam.global_basis.z, REACH):
-			viewmodel.swing(swing_t)     # a mouse or the Mouse King in reach: swing at it, full bucket or not
+			if viewmodel.swing(swing_t):     # a mouse or the Mouse King in reach: swing at it, full bucket or not
+				_on_dig_started()
 		elif not can_collect():
 			if Input.is_action_just_pressed("dig"):
 				Audio.play("notify")
 				hud.show_notification(tr("The bucket is full. Bring it to the snow melter!"), Catalog.icon_path("bucket_1"))
 		elif viewmodel.swing(swing_t):
-			pass
+			_on_dig_started()
 	_drop_timer = maxf(0.0, _drop_timer - delta)
 	if can_act and (Input.is_action_pressed("drop") or Input.is_action_just_pressed("drop")) and _drop_timer <= 0.0:
 		_drop_snow()
@@ -878,7 +882,21 @@ func state_for_net() -> Dictionary:
 		"s": sled.global_position if sled != null else null, "z": fireworks.dazed() or snowballs.stunned(),
 		"r": mode == Mode.WALK and player.sprinting,
 		"k": mode == Mode.WALK and snowballs.knocked_down(),
-		"c": snappedf(snowballs.charge_ratio(), 0.05) if mode == Mode.WALK else 0.0}
+		"c": snappedf(snowballs.charge_ratio(), 0.05) if mode == Mode.WALK else 0.0,
+		"g": _dig_seq,
+		"t": _throw_seq}
+
+
+func _on_dig_started() -> void:
+	_dig_seq += 1
+	if Net.online:
+		_state_t = minf(_state_t, 0.01)
+
+
+func notify_throw() -> void:
+	_throw_seq += 1
+	if Net.online:
+		_state_t = minf(_state_t, 0.01)
 
 
 func _send_state(delta: float) -> void:

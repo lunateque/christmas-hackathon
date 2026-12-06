@@ -83,7 +83,9 @@ func throw() -> bool:
 	var vel := fwd * float(Catalog.FIREWORK["speed"]) + Vector3.UP * 2.0
 	vel += Vector3(main.player.velocity.x, 0.0, main.player.velocity.z) * 0.5
 	if main.viewmodel != null and main.viewmodel.has_method("throw_lunge"):
-		main.viewmodel.throw_lunge()
+		main.viewmodel.throw_lunge(1.15)
+	if main.has_method("notify_throw"):
+		main.notify_throw()
 	launch(_me(), origin, vel)
 	Net.send_firework(origin, vel)
 	return true
