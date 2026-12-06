@@ -7,7 +7,7 @@ curvature mask, dirt from ambient occlusion. bake_model() joins the parts into e
 atlas for the whole model, bakes the looks into it (EMIT) and exports art_work/<name>/raw.glb with a
 single textured material (+ an emissive one for glowing glass). tools/postprocess.py is still the last step.
 
-Blender is Z-up: Blender +Y becomes Godot -Z. Models keep the axes of the old tools/blender/props.py."""
+Blender is Z-up: Blender +Y becomes Godot -Z."""
 import math
 import os
 import random
