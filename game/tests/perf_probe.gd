@@ -46,6 +46,10 @@ func _run() -> void:
 			(l as OmniLight3D).visible = false
 	print("omni lights: ", main.world.find_children("*", "OmniLight3D", true, false).size(), " shadow mode ", main._moon.directional_shadow_mode)
 	_last_us = Time.get_ticks_usec()
+	if _args.has("--cold"):
+		await _cold()
+		_finish()
+		return
 	if _args.has("--micro"):
 		_micro()
 		_finish()
@@ -227,3 +231,33 @@ func snow_spot(from: Vector3, min_depth := 0.35, _min_dist := 0.0) -> Vector3:
 				best_d = d
 				best = w
 	return Vector3(best.x, s.depth_at(best.x, best.z), best.z)
+
+
+## First-time costs, step by step: the call itself and the two frames after it (a browser compiles a shader on
+## the first draw that needs it).
+func _cold() -> void:
+	var ev: Events = main.events
+	var p: Progress = main.progress
+	var steps := [
+		["thieves start", func(): p.acorns = 500; ev.start("thieves")],
+		["wait", func(): pass],
+		["knock out", func(): ev.knock_out(ev.thieves[0])],
+		["knock out 2", func(): ev.knock_out(ev.thieves[0])],
+		["belt runs", func(): main.receiver._riding += 1],
+		["belt stops", func(): main.receiver._riding -= 1],
+		["place bucket", func(): p.bucket = 4.0; main.receiver.place_bucket(4.0, p.bucket_look())],
+		["shop", func(): main.open_shop()],
+		["shop closed", func(): main.shop.close()],
+		["map", func(): main.snow_map.open()],
+		["map closed", func(): main.snow_map.close()],
+	]
+	for st in steps:
+		var t0 := Time.get_ticks_usec()
+		(st[1] as Callable).call()
+		var t1 := Time.get_ticks_usec()
+		await get_tree().process_frame
+		var t2 := Time.get_ticks_usec()
+		await get_tree().process_frame
+		var t3 := Time.get_ticks_usec()
+		print("  %-16s call %6.1f ms  next %6.1f %6.1f" % [st[0], (t1 - t0) / 1000.0, (t2 - t1) / 1000.0, (t3 - t2) / 1000.0])
+		await bot.seconds(1.5 if st[0] == "wait" else 0.4)
