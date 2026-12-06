@@ -9,7 +9,7 @@ signal finished(by_input: bool)
 
 const LINES := [
 	"On Christmas Eve the snow came\nto Konfetenburg, and it did not stop.",
-	"By morning it had buried the square,\nthe market and the great tree.",
+	"By morning it had buried the square,\nthe market and the big tree.",
 	"The town of the Nutcracker\ncould not celebrate.\nChristmas was ruined.",
 	"Old Drosselmeyer pays an acorn\nfor every scoop brought to his furnace.\nTake your shovel and clear the snow.",
 ]
@@ -95,7 +95,7 @@ func _ready() -> void:
 		var item := HBoxContainer.new()
 		item.add_theme_constant_override("separation", 10)
 		item.add_child(UiStyle.key_group(p[0], 30))
-		item.add_child(UiStyle.label(p[1], UiStyle.text("bold"), 22, UiStyle.C_DIM))
+		item.add_child(UiStyle.label(tr(p[1]), UiStyle.text("bold"), 22, UiStyle.C_DIM))
 		hb.add_child(item)
 	UiStyle.ignore_mouse(hb)
 	prompt_root.add_child(hb)
@@ -138,7 +138,7 @@ func _next() -> void:
 	_tween = create_tween()
 	if _index > 0:
 		_tween.tween_method(_set_look, 0.0, 1.0, LINE_OUT)   # blur the old line away
-	_tween.tween_callback(func(): _line.text = LINES[_index])
+	_tween.tween_callback(func(): _line.text = tr(LINES[_index]))
 	_tween.tween_method(_set_look, 1.0, 0.0, LINE_IN).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 

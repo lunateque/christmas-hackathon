@@ -115,7 +115,7 @@ func talk(p: Dictionary) -> void:
 		return
 	p["line"] = (int(p["line"]) + 1) % lines.size()
 	talking = p
-	_card.say(p["name"], lines[p["line"]])
+	_card.say(tr(p["name"]), tr(lines[p["line"]]))
 	Audio.play("tab")
 
 

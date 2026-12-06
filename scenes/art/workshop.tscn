@@ -1,5 +1,6 @@
 [gd_scene format=4]
 
+[ext_resource type="Script" path="res://scenes/art/sign_text.gd" id="sign_text_script"]
 [ext_resource type="Texture2D" path="res://assets/textures/floorboards.png" id="1_25mjs"]
 [ext_resource type="Texture2D" path="res://assets/models/conveyor_tex1.png" id="2_4878y"]
 [ext_resource type="Shader" path="res://scenes/art/conveyor_belt.gdshader" id="3_ykqlo"]
@@ -23,6 +24,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/present_green.glb" id="21_5cbh6"]
 [ext_resource type="PackedScene" path="res://assets/models/present_cream.glb" id="22_wbejy"]
 [ext_resource type="FontFile" path="res://ui/fonts/YoungSerif-Regular.ttf" id="23_syq16"]
+[ext_resource type="FontFile" uid="uid://befl4v76ly1ux" path="res://ui/fonts/PTSerif-Bold.ttf" id="pt_serif_bold"]
 [ext_resource type="PackedScene" path="res://assets/models/shovel.glb" id="24_ttvro"]
 [ext_resource type="PackedScene" path="res://assets/models/scraper.glb" id="25_g8jnq"]
 [ext_resource type="PackedScene" path="res://assets/models/env_sack.glb" id="26_1s7bu"]
@@ -437,6 +439,10 @@ albedo_color = Color(0.14117648, 0.10980392, 0.16862746, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_d73ly"]
 material = SubResource("StandardMaterial3D_ks3sl")
 size = Vector3(0.02, 0.02, 1)
+
+[sub_resource type="FontVariation" id="FontVariation_signs"]
+base_font = ExtResource("23_syq16")
+fallbacks = Array[Font]([ExtResource("pt_serif_bold")])
 
 [node name="Workshop" type="Node3D" unique_id=2090828903]
 
@@ -876,6 +882,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.5, 0)
 mesh = SubResource("BoxMesh_tk7yt")
 
 [node name="Text" type="Label3D" parent="Dressing/ReceiverSign" unique_id=1893119765]
+script = ExtResource("sign_text_script")
+max_width = 2.6
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.06)
 pixel_size = 0.0050403224
 double_sided = false
@@ -883,7 +891,7 @@ alpha_cut = 1
 texture_filter = 0
 modulate = Color(0.9647059, 0.9019608, 0.8117647, 1)
 text = "Snow Receiver"
-font = ExtResource("23_syq16")
+font = SubResource("FontVariation_signs")
 font_size = 64
 outline_size = 0
 

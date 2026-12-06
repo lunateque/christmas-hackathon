@@ -50,20 +50,20 @@ func can_afford(id: String) -> bool:
 ## Returns "" on success, or a short reason.
 func buy(id: String) -> String:
 	if Catalog.item(id).is_empty():
-		return "Unknown item"
+		return tr("Unknown item")
 	if Catalog.is_consumable(id):
 		if count(id) >= int(Catalog.item(id).get("max", 1)):
-			return "Your pockets are full"
+			return tr("Your pockets are full")
 		if not can_afford(id):
-			return "Not enough acorns"
+			return tr("Not enough acorns")
 		acorns -= Catalog.price(id)
 		stock[id] = count(id) + 1
 		acorns_changed.emit(acorns)
 		return ""
 	if owned.has(id):
-		return "Already owned"
+		return tr("Already owned")
 	if not can_afford(id):
-		return "Not enough acorns"
+		return tr("Not enough acorns")
 	acorns -= Catalog.price(id)
 	owned[id] = true
 	if id == "bucket_2":

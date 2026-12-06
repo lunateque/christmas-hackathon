@@ -73,18 +73,18 @@ func update(_delta: float) -> void:
 		return
 	var item_name: String = Catalog.item(machine_id).get("name", "machine")
 	var in_it: bool = main.mode == main.Mode.DRIVE and main.driving == m
-	_card.set_header("NEW MACHINE")
+	_card.set_header(tr("NEW MACHINE"))
 	match step:
 		Step.GET_IN:
-			_card.show_step(0, TOTAL, "Get in the " + item_name, ["E"], "It is parked by the workshop")
+			_card.show_step(0, TOTAL, tr("Get in the {item}").format({"item": item_name}), ["E"], tr("It is parked by the workshop"))
 			if in_it:
 				_complete()
 		Step.FILL:
-			_card.show_step(1, TOTAL, "Fill the hopper", ["W"], "Drive through the snow", roundf(m.hopper), m.capacity())
+			_card.show_step(1, TOTAL, tr("Fill the hopper"), ["W"], tr("Drive through the snow"), roundf(m.hopper), m.capacity())
 			if m.is_full() or _unloaded:
 				_complete()
 		Step.UNLOAD:
-			_card.show_step(2, TOTAL, "Unload at the hatch", ["E"], "The snow goes to the furnace")
+			_card.show_step(2, TOTAL, tr("Unload at the hatch"), ["E"], tr("The snow goes to the furnace"))
 			if _unloaded:
 				_complete()
 

@@ -313,10 +313,10 @@ func _build_ui() -> void:
 	pv.add_theme_constant_override("separation", -4)
 	pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plaque.add_child(pv)
-	var small := UiStyle.label("THE TOWN", UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI)
+	var small := UiStyle.label(tr("THE TOWN"), UiStyle.text("bold"), 18, UiStyle.C_BRASS_HI)
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(small)
-	var big := UiStyle.label("Snow Map", UiStyle.display(), 34)
+	var big := UiStyle.label(tr("Snow Map"), UiStyle.display(), 34)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(big)
 
@@ -330,7 +330,7 @@ func _build_ui() -> void:
 	iv.add_theme_constant_override("separation", 6)
 	iv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(iv)
-	iv.add_child(UiStyle.label("CLEARED", UiStyle.text("bold"), 18, UiStyle.C_DIM))
+	iv.add_child(UiStyle.label(tr("CLEARED"), UiStyle.text("bold"), 18, UiStyle.C_DIM))
 	_percent = UiStyle.label("0%", UiStyle.display(), 64)
 	iv.add_child(_percent)
 	_bar = Control.new()
@@ -338,13 +338,13 @@ func _build_ui() -> void:
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.draw.connect(_draw_bar)
 	iv.add_child(_bar)
-	var goal := UiStyle.label("Reach 100% by midnight", UiStyle.text("medium"), 18, UiStyle.C_DIM)
+	var goal := UiStyle.label(tr("Reach 100% by midnight"), UiStyle.text("medium"), 18, UiStyle.C_DIM)
 	iv.add_child(goal)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	iv.add_child(gap)
-	for e in [[C_SNOW_DEEP, "Deep snow"], [C_SNOW_MID, "Snow"], [C_SNOW_THIN, "Thin layer"], [Color(0, 0, 0, 0), "Cleared"], [UiStyle.C_BRASS, "Unload hatch"]]:
+	for e in [[C_SNOW_DEEP, tr("Deep snow")], [C_SNOW_MID, tr("Snow")], [C_SNOW_THIN, tr("Thin layer")], [Color(0, 0, 0, 0), tr("Cleared")], [UiStyle.C_BRASS, tr("Unload hatch")]]:
 		iv.add_child(_legend_row(e[0], e[1]))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -355,7 +355,7 @@ func _build_ui() -> void:
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	iv.add_child(hint)
 	hint.add_child(UiStyle.key_group(["M"], 30))
-	hint.add_child(UiStyle.label("Close", UiStyle.text("bold"), 22))
+	hint.add_child(UiStyle.label(tr("Close"), UiStyle.text("bold"), 22))
 
 	for id in ["sled"] + Catalog.MACHINES.keys():
 		var t := UiStyle.item_icon(Catalog.icon_path(id), id)

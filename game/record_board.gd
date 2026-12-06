@@ -29,7 +29,7 @@ var _wood: Texture2D
 
 
 func _ready() -> void:
-	_font = load("res://ui/fonts/YoungSerif-Regular.ttf")
+	_font = UiStyle.display()
 	_wood = _grain()
 	_build()
 	_fill()
@@ -81,7 +81,7 @@ func _build() -> void:
 	var star := _box(Vector3(0.1, 0.1, 0.05), Vector3(0, H * 0.5 + 0.3, 0.07), C_BRASS, false)
 	star.rotation.z = PI / 4.0
 	_box(Vector3(W * 0.86, 0.19, 0.03), Vector3(0, H * 0.5 - 0.1, 0.13), C_PLANK_B, true)
-	var title := _label("RECORDS", 64, C_BURNT)
+	var title := _label(tr("RECORDS"), 64, C_BURNT)
 	title.position = Vector3(0, H * 0.5 - 0.1, 0.15)
 	add_child(title)
 	# two little posts under the board, as if it hangs on pegs
@@ -105,6 +105,7 @@ func _build() -> void:
 		var nm := _label("", 34, C_ENGRAVE if brass else C_BURNT)
 		nm.position = Vector3(-W * 0.5 + 0.29, y, z)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nm.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # player names
 		add_child(nm)
 		var val := _label("", 34, C_ENGRAVE if brass else C_BURNT)
 		val.position = Vector3(W * 0.5 - 0.16, y, z)
@@ -121,7 +122,10 @@ func _fill() -> void:
 		var r: Dictionary = _rows[i]
 		var has := i < list.size()
 		var e: Dictionary = list[i] if has else {}
-		(r["name"] as Label3D).text = str(e.get("name", "")) if has else ("" if i > 0 or not list.is_empty() else "Be the first")
+		var pname := str(e.get("name", ""))
+		if pname == "Nutcracker":
+			pname = tr(pname)
+		(r["name"] as Label3D).text = pname if has else ("" if i > 0 or not list.is_empty() else tr("Be the first"))
 		(r["value"] as Label3D).text = Records.value_text(e) if has else ""
 		var own := has and str(e.get("id", "")) in mine
 		var base := C_ENGRAVE if r["brass"] else C_BURNT

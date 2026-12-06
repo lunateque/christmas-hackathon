@@ -98,6 +98,8 @@ const MENU_SCENE := "res://scenes/menu.tscn"
 
 
 func _ready() -> void:
+	if GameSettings.values.is_empty():
+		GameSettings.load_and_apply()
 	_build_screen()
 	world = World.new()
 	world.name = "World"
@@ -484,7 +486,7 @@ func _walk(delta: float) -> void:
 		elif not can_collect():
 			if Input.is_action_just_pressed("dig"):
 				Audio.play("notify")
-				hud.show_notification("The bucket is full. Bring it to the workshop!", Catalog.icon_path("bucket_1"))
+				hud.show_notification(tr("The bucket is full. Bring it to the workshop!"), Catalog.icon_path("bucket_1"))
 		elif viewmodel.swing(progress.tool()["swing"]):
 			pass
 	_drop_timer = maxf(0.0, _drop_timer - delta)
@@ -537,19 +539,19 @@ func _near(marker_name: String, range_m: float) -> bool:
 func _walk_actions() -> Array:
 	var out := []
 	if carried_load() > 0.0 and _near("ConveyorStart", BELT_RANGE):
-		out.append({"keys": ["E"], "text": "Place bucket", "do": _place_bucket})
+		out.append({"keys": ["E"], "text": tr("Place bucket"), "do": _place_bucket})
 	if board != null and _board_near():
-		out.append({"keys": ["E"], "text": "Read the records", "do": _look_at_board})
+		out.append({"keys": ["E"], "text": tr("Read the records"), "do": _look_at_board})
 	if _near("ShopCounter", COUNTER_RANGE):
-		out.append({"keys": ["E"], "text": "Talk", "do": open_shop})
+		out.append({"keys": ["E"], "text": tr("Talk"), "do": open_shop})
 	var nearest := _nearest_machine()
 	if nearest != null:
-		out.append({"keys": ["E"], "text": "Get in", "do": _enter_machine.bind(nearest)})
+		out.append({"keys": ["E"], "text": tr("Get in"), "do": _enter_machine.bind(nearest)})
 	if sled != null and progress.sled > 0.0 and _sled_near() and _near("IntakeHatch", HATCH_RANGE):
-		out.append({"keys": ["E"], "text": "Unload sled", "do": _unload_sled})
+		out.append({"keys": ["E"], "text": tr("Unload sled"), "do": _unload_sled})
 	var npc := npcs.nearest(player.global_position, -cam.global_basis.z) if npcs != null else {}
 	if not npc.is_empty():
-		out.append({"keys": ["E"], "text": "Talk to " + str(npc["name"]), "do": npcs.talk.bind(npc)})
+		out.append({"keys": ["E"], "text": tr("Talk to {name}").format({"name": tr(npc["name"])}), "do": npcs.talk.bind(npc)})
 	# Only the first E action is offered; the rest would be confusing.
 	var e_seen := false
 	var filtered := []
@@ -558,13 +560,13 @@ func _walk_actions() -> Array:
 			filtered.append(a)
 			e_seen = true
 	if aim.get("snow", false) and can_collect():
-		filtered.append({"keys": ["LMB"], "text": "Dig"})
+		filtered.append({"keys": ["LMB"], "text": tr("Dig")})
 	if progress.bucket > 0.0 and aim.get("in_area", false):
-		filtered.append({"keys": ["RMB"], "text": "Drop snow"})
+		filtered.append({"keys": ["RMB"], "text": tr("Drop snow")})
 	if fireworks.dazed():
-		return [{"keys": ["SPACE"], "text": "Shake it off!"}]
+		return [{"keys": ["SPACE"], "text": tr("Shake it off!")}]
 	if progress.count(Fireworks.ROCKET) > 0:
-		filtered.append({"keys": ["G"], "text": "Firework x%d" % progress.count(Fireworks.ROCKET)})
+		filtered.append({"keys": ["G"], "text": tr("Firework x%d") % progress.count(Fireworks.ROCKET)})
 	return filtered
 
 
@@ -637,7 +639,7 @@ func _place_bucket() -> void:
 	else:
 		receiver.place_bucket(units, progress.bucket_look())
 	Audio.play("bucket_place")
-	hud.show_notification("The bucket rides into the furnace...")
+	hud.show_notification(tr("The bucket rides into the furnace..."))
 	tutorial.on_bucket_placed()
 
 
@@ -658,7 +660,7 @@ func _on_receiver_paid(acorns: int, _units: float, owner: int) -> void:
 		return
 	progress.add_acorns(acorns)
 	Audio.pay_out(acorns)
-	hud.show_notification("+%d acorns" % acorns, Catalog.icon_path("acorn"))
+	hud.show_notification(tr("+%d acorns") % acorns, Catalog.icon_path("acorn"))
 	if shop.is_open():      # a bucket still on the belt pays while the shop is open: the prices update at once
 		shop.refresh(progress.acorns, progress.owned, progress.equipped)
 
@@ -705,7 +707,7 @@ func _on_purchase_requested(id: String) -> void:
 
 func _on_equip_requested(id: String) -> void:
 	if Catalog.is_machine(id) and machines.has(id):
-		hud.show_notification("The %s waits by the workshop." % Catalog.item(id)["name"])
+		hud.show_notification(tr("The %s waits by the workshop.") % Catalog.item(id)["name"])
 	if progress.equip(id):
 		Audio.play("equip")
 	if shop.is_open():
@@ -715,7 +717,7 @@ func _on_equip_requested(id: String) -> void:
 func _apply_purchase(id: String) -> void:
 	var item_name: String = Catalog.item(id)["name"]
 	if Catalog.is_consumable(id):
-		hud.show_notification("Bought: %s (%d in your pocket)" % [item_name, progress.count(id)], Catalog.icon_path(id))
+		hud.show_notification(tr("Bought: %s (%d in your pocket)") % [item_name, progress.count(id)], Catalog.icon_path(id))
 		return
 	if Catalog.BUCKET_CAPACITY.has(id):
 		receiver.show_rate(progress.bucket_capacity())
@@ -728,8 +730,9 @@ func _apply_purchase(id: String) -> void:
 		_spawn_machine(id)
 		if tips_enabled:
 			machine_tips.on_machine_bought(id)
-		item_name += " (parked outside)"
-	hud.show_notification("Bought: " + item_name, Catalog.icon_path(id))
+		hud.show_notification(tr("Bought: %s (parked outside)") % item_name, Catalog.icon_path(id))
+		return
+	hud.show_notification(tr("Bought: %s") % item_name, Catalog.icon_path(id))
 
 
 ## Puts back what a save says the player owns: the sled, the machines at their parking spots, the bucket rate.
@@ -912,17 +915,17 @@ func _drive() -> void:
 	if m.is_full() and not _hopper_full_told:
 		_hopper_full_told = true
 		Audio.play("notify")
-		hud.show_notification("The hopper is full. Unload it at the intake hatch!", Catalog.icon_path(m.id))
+		hud.show_notification(tr("The hopper is full. Unload it at the intake hatch!"), Catalog.icon_path(m.id))
 	elif not m.is_full():
 		_hopper_full_told = false
 	actions = []
 	if m.hopper >= 0.5 and not world.is_inside(m.global_position) \
 			and _near_point(world.marker("IntakeHatch").origin, m.global_position, HATCH_RANGE):
-		actions.append({"keys": ["E"], "text": "Unload", "do": _unload_machine})
+		actions.append({"keys": ["E"], "text": tr("Unload"), "do": _unload_machine})
 	else:
-		actions.append({"keys": ["E"], "text": "Get out", "do": _exit_machine})
-	actions.append({"keys": ["W", "S"], "text": "Drive"})
-	actions.append({"keys": ["A", "D"], "text": "Steer"})
+		actions.append({"keys": ["E"], "text": tr("Get out"), "do": _exit_machine})
+	actions.append({"keys": ["W", "S"], "text": tr("Drive")})
+	actions.append({"keys": ["A", "D"], "text": tr("Steer")})
 	if Input.is_action_just_pressed("interact"):
 		_run_first_action("E")
 
@@ -979,20 +982,20 @@ func _update_camera(delta: float) -> void:
 func _update_hud(inside: bool) -> void:
 	if mode == Mode.SHOP:
 		return
-	var title := "Collect snow"
+	var title := tr("Collect snow")
 	var value := progress.bucket
 	var cap := float(progress.bucket_capacity())
 	if sled != null:
 		value += progress.sled
 		cap += Catalog.SLED_CAPACITY
 	if mode == Mode.DRIVE:
-		title = "Unload at the hatch" if driving.is_full() else "Fill the hopper"
+		title = tr("Unload at the hatch") if driving.is_full() else tr("Fill the hopper")
 		value = driving.hopper
 		cap = driving.capacity()
 	elif inside and carried_load() > 0.0:
-		title = "Put it on the belt"
+		title = tr("Put it on the belt")
 	elif not can_collect():
-		title = "Deliver the snow"
+		title = tr("Deliver the snow")
 	var objective := [title, roundf(value), cap]
 	if tutorial.showing() or machine_tips.showing():
 		objective = ["", 0.0, 0.0]     # the tutorial note stands in for the objective
@@ -1004,15 +1007,15 @@ func _update_hud(inside: bool) -> void:
 	if finale.done:
 		pass
 	elif not mouse_captured and mode != Mode.SHOP and not snow_map.is_open():
-		prompts.append({"keys": ["LMB"], "text": "Click to play"})
-		prompts.append({"keys": ["ESC"], "text": "Main menu"})
+		prompts.append({"keys": ["LMB"], "text": tr("Click to play")})
+		prompts.append({"keys": ["ESC"], "text": tr("Main menu")})
 	for a in ([] if finale.done else actions):     # nothing to do once the session ended
 		prompts.append({"keys": a["keys"], "text": a["text"]})
 	var clock_known := not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
 	if can_look_at_clock() and not finale.done and clock_known and not snow_map.is_open() and not board_looking:
-		prompts.append({"keys": ["T"], "text": "Clock"})
+		prompts.append({"keys": ["T"], "text": tr("Clock")})
 	if mode == Mode.WALK and mouse_captured and not snow_map.is_open() and not finale.done and clock_blend <= 0.0:
-		prompts.append({"keys": ["M"], "text": "Map"})
+		prompts.append({"keys": ["M"], "text": tr("Map")})
 	if prompts != _last_prompts:
 		_last_prompts = prompts
 		hud.set_prompts(prompts)
@@ -1140,7 +1143,7 @@ func _on_finale_ended(won: bool) -> void:
 	if driving != null:
 		driving.driven = false
 	_clock_forced = _clock_view != Transform3D.IDENTITY
-	hud.show_notification("Christmas is saved!" if won else "Midnight. The clock strikes twelve.")
+	hud.show_notification(tr("Christmas is saved!") if won else tr("Midnight. The clock strikes twelve."))
 	var machines_bought := 0
 	for id in progress.owned:
 		if Catalog.is_machine(id):

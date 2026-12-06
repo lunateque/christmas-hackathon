@@ -4,9 +4,12 @@ extends RefCounted
 
 const PATH := "user://settings.cfg"
 const SOUND_BUSES := ["SFX", "Ambience", "UI"]
-const DEFAULTS := {"music": 0.8, "sound": 0.9, "fullscreen": false, "name": ""}
+const DEFAULTS := {"music": 0.8, "sound": 0.9, "fullscreen": false, "name": "", "language": ""}
+const LANGUAGES := ["en", "ru", "kk"]
+const LANGUAGE_NAMES := {"en": "English", "ru": "Русский", "kk": "Қазақша"}
 
 static var values := {}
+static var _translations_loaded := false
 
 
 static func load_and_apply() -> void:
@@ -38,6 +41,8 @@ static func set_value(key: String, v) -> void:
 
 
 static func apply() -> void:
+	_load_translations()
+	TranslationServer.set_locale(language())
 	_set_bus("Music", float(values["music"]))
 	for b in SOUND_BUSES:
 		_set_bus(b, float(values["sound"]))
@@ -59,3 +64,26 @@ static func _set_bus(bus_name: String, linear: float) -> void:
 		_bus_base[bus_name] = AudioServer.get_bus_volume_db(i)
 	AudioServer.set_bus_mute(i, linear <= 0.001)
 	AudioServer.set_bus_volume_db(i, _bus_base[bus_name] + linear_to_db(maxf(linear, 0.001)))
+
+
+## Tests compare English text, so headless runs stay in English.
+static func language() -> String:
+	var lang := str(values.get("language", ""))
+	if lang in LANGUAGES:
+		return lang
+	if DisplayServer.get_name() == "headless":
+		return "en"
+	var os_lang := OS.get_locale_language()
+	return os_lang if os_lang in LANGUAGES else "en"
+
+
+## Not in project settings: the .translation files appear only after the CSV import,
+## and a fresh clone would log load errors on its first import.
+static func _load_translations() -> void:
+	if _translations_loaded:
+		return
+	_translations_loaded = true
+	for lang in LANGUAGES:
+		var path := "res://assets/i18n/strings.%s.translation" % lang
+		if ResourceLoader.exists(path):
+			TranslationServer.add_translation(load(path))

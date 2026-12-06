@@ -1,5 +1,6 @@
 [gd_scene format=4]
 
+[ext_resource type="Script" path="res://scenes/art/sign_text.gd" id="sign_text_script"]
 [ext_resource type="Shader" path="res://scenes/art/night_sky.gdshader" id="1_3jfgu"]
 [ext_resource type="Shader" path="res://scenes/art/env_moon.gdshader" id="2_sebda"]
 [ext_resource type="Texture2D" path="res://assets/textures/ground_cobble.png" id="3_nu3ab"]
@@ -8,6 +9,7 @@
 [ext_resource type="Texture2D" path="res://assets/textures/snow_albedo.png" id="6_87iqm"]
 [ext_resource type="PackedScene" path="res://assets/models/workshop_shell.glb" id="7_p64du"]
 [ext_resource type="FontFile" path="res://ui/fonts/YoungSerif-Regular.ttf" id="8_cuxyo"]
+[ext_resource type="FontFile" uid="uid://befl4v76ly1ux" path="res://ui/fonts/PTSerif-Bold.ttf" id="pt_serif_bold"]
 [ext_resource type="PackedScene" path="res://assets/models/env_hanging_sign.glb" id="9_x7sgh"]
 [ext_resource type="PackedScene" path="res://assets/models/env_wreath.glb" id="10_ykpi5"]
 [ext_resource type="PackedScene" path="res://assets/models/table_lantern.glb" id="11_pvcfk"]
@@ -2251,6 +2253,10 @@ _surfaces = [{
 "vertex_data": PackedByteArray("j8J1vgAAAAAAAAAAAAAAAB+F674AAAAAj8J1PgAAAAAAAAAA/3//f/9/AID/f/9//38AgP9//3//fwCA")
 }]
 
+[sub_resource type="FontVariation" id="FontVariation_signs"]
+base_font = ExtResource("8_cuxyo")
+fallbacks = Array[Font]([ExtResource("pt_serif_bold")])
+
 [node name="Town" type="Node3D" unique_id=553158665]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1817029185]
@@ -2648,6 +2654,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.22, 6.39)
 mesh = SubResource("BoxMesh_qennp")
 
 [node name="NameText" type="Label3D" parent="WorkshopFront" unique_id=635199397]
+script = ExtResource("sign_text_script")
+max_width = 3.3
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.22, 6.49)
 pixel_size = 0.0036158836
 double_sided = false
@@ -2655,7 +2663,7 @@ alpha_cut = 1
 texture_filter = 0
 modulate = Color(0.9647059, 0.9019608, 0.8117647, 1)
 text = "Drosselmeyer's Workshop"
-font = ExtResource("8_cuxyo")
+font = SubResource("FontVariation_signs")
 font_size = 64
 outline_size = 0
 
@@ -2666,6 +2674,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.9, 3.17, 7.33)
 transform = Transform3D(0.9848485, 0, 0, 0, 0.9848485, 0, 0, 0, 0.9848485, 0, 1.1128788, -0.975)
 
 [node name="SignText0" type="Label3D" parent="WorkshopFront/HangingSign" unique_id=2071204727]
+script = ExtResource("sign_text_script")
+max_width = 1.3
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -0.06, 0.48, 0.12)
 pixel_size = 0.0054603494
 double_sided = false
@@ -2674,11 +2684,13 @@ texture_filter = 0
 modulate = Color(0.9647059, 0.9019608, 0.8117647, 1)
 text = "Toys
 & Snow"
-font = ExtResource("8_cuxyo")
+font = SubResource("FontVariation_signs")
 font_size = 64
 outline_size = 0
 
 [node name="SignText2" type="Label3D" parent="WorkshopFront/HangingSign" unique_id=643329118]
+script = ExtResource("sign_text_script")
+max_width = 1.3
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0.06, 0.48, 0.12)
 pixel_size = 0.0054603494
 double_sided = false
@@ -2687,7 +2699,7 @@ texture_filter = 0
 modulate = Color(0.9647059, 0.9019608, 0.8117647, 1)
 text = "Toys
 & Snow"
-font = ExtResource("8_cuxyo")
+font = SubResource("FontVariation_signs")
 font_size = 64
 outline_size = 0
 

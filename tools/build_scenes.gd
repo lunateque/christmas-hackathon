@@ -713,7 +713,7 @@ func town_workshop_building(root: Node3D, o: Node) -> void:
 	pfb.material = gmat
 	pf.mesh = pfb
 	pf.position = Vector3(0, 4.22, oz + 0.04)
-	var font: Font = load("res://ui/fonts/YoungSerif-Regular.ttf") if ResourceLoader.exists("res://ui/fonts/YoungSerif-Regular.ttf") else null
+	var font: Font = sign_font()
 	var nm := sign_label(ext, o, "NameText", "Drosselmeyer's Workshop", Vector3(0, 4.22, oz + 0.14), 0.0, font, 3.3)
 	# hanging shop sign (real size: 1.95 m deep), mount on the wall at y 4.3; the board hangs below it
 	var hs := fit(ext, o, "env_hanging_sign", "HangingSign", 1.95, 2, Vector3(5.9, 3.17, oz + 0.98), 0.0)
@@ -748,9 +748,18 @@ func town_workshop_building(root: Node3D, o: Node) -> void:
 	smoke(ext, o, "ChimneySmoke", Vector3(-3.2, 9.45, -2.5), 1.0)
 
 
+func sign_font() -> Font:
+	var v := FontVariation.new()
+	v.base_font = load("res://ui/fonts/YoungSerif-Regular.ttf")
+	v.fallbacks = [load("res://ui/fonts/PTSerif-Bold.ttf")]   # Young Serif has no Cyrillic
+	return v
+
+
 func sign_label(parent: Node, owner: Node, nm: String, text: String, pos: Vector3, yaw: float, font: Font,
 		width_m: float) -> Label3D:
 	var l := Label3D.new()
+	l.set_script(load("res://scenes/art/sign_text.gd"))
+	l.set("max_width", width_m)
 	add(parent, l, owner, nm)
 	l.text = text
 	l.position = pos
@@ -1393,7 +1402,7 @@ func workshop_dressing(root: Node3D, o: Node) -> void:
 	box_mesh(sb, o, "Frame", Vector3(3.2, 0.88, 0.06), Vector3(0, 0, -0.04), gold)
 	for x in [-1.2, 1.2]:
 		box_mesh(sb, o, "Chain%d" % int(x * 10), Vector3(0.04, 0.32, 0.04), Vector3(x, 0.5, 0), brass)
-	var font: Font = load("res://ui/fonts/YoungSerif-Regular.ttf") if ResourceLoader.exists("res://ui/fonts/YoungSerif-Regular.ttf") else null
+	var font: Font = sign_font()
 	sign_label(sb, o, "Text", "Snow Receiver", Vector3(0, 0, 0.06), 0.0, font, 2.6)
 	fit(sb, o, "gear", "SignGear", 0.55, 0, Vector3(0, 0.36, 0.02), 0.0)
 

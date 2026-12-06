@@ -34,7 +34,7 @@ const BUCKET_CAPACITY := {"bucket_1": 100, "bucket_2": 200}
 
 const ITEMS := [
 	{"id": "shovel", "tab": "tools", "name": "Shovel", "price": 0,
-		"description": "A classic shovel for clearing snow."},
+		"description": "A plain old snow shovel."},
 	{"id": "scraper", "tab": "tools", "name": "Scraper", "price": 600,
 		"description": "A wide blade that pushes a big load of snow at once."},
 	{"id": "snowplow", "tab": "tools", "name": "Wind-up Snowplow", "price": 2000,
@@ -64,8 +64,15 @@ const FIREWORK := {"speed": 12.0, "fuse": 1.3, "radius": 3.5, "stun": 2.5, "mash
 static func item(id: String) -> Dictionary:
 	for it in ITEMS:
 		if it["id"] == id:
-			return it
+			return _localized(it)
 	return {}
+
+
+static func _localized(it: Dictionary) -> Dictionary:
+	var d: Dictionary = it.duplicate()
+	d["name"] = _t(it["name"])
+	d["description"] = _t(it["description"])
+	return d
 
 
 static func price(id: String) -> int:
@@ -89,35 +96,39 @@ static func icon_path(id: String) -> String:
 	return "res://assets/ui/icons/%s.png" % id
 
 
+static func _t(key: String) -> String:
+	return str(TranslationServer.translate(key))
+
+
 static func _fmt(v: float) -> String:
-	return str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else UiStyle.fmt_decimal(v)
 
 
 static func stats(id: String) -> Array:
 	if TOOLS.has(id):
 		var t: Dictionary = TOOLS[id]
 		return [
-			{"icon": "volume", "label": "Snow per swing", "value": _fmt(t["scoop"])},
-			{"icon": "speed", "label": "Swing time", "value": "%s s" % _fmt(t["swing"])},
-			{"icon": "capacity", "label": "Snow per second", "value": _fmt(t["scoop"] / t["swing"])},
+			{"icon": "volume", "label": _t("Snow per swing"), "value": _fmt(t["scoop"])},
+			{"icon": "speed", "label": _t("Swing time"), "value": _t("%s s") % _fmt(t["swing"])},
+			{"icon": "capacity", "label": _t("Snow per second"), "value": _fmt(t["scoop"] / t["swing"])},
 		]
 	if MACHINES.has(id):
 		var m: Dictionary = MACHINES[id]
 		return [
-			{"icon": "volume", "label": "Snow per second", "value": _fmt(m["rate"])},
-			{"icon": "speed", "label": "Speed", "value": "%s m/s" % _fmt(m["speed"])},
-			{"icon": "capacity", "label": "Hopper", "value": _fmt(m["hopper"])},
-			{"icon": "wind", "label": "Blade width", "value": "%s m" % _fmt(m["blade"])},
+			{"icon": "volume", "label": _t("Snow per second"), "value": _fmt(m["rate"])},
+			{"icon": "speed", "label": _t("Speed"), "value": _t("%s m/s") % _fmt(m["speed"])},
+			{"icon": "capacity", "label": _t("Hopper"), "value": _fmt(m["hopper"])},
+			{"icon": "wind", "label": _t("Blade width"), "value": _t("%s m") % _fmt(m["blade"])},
 		]
 	if id == "sled":
-		return [{"icon": "capacity", "label": "Extra capacity", "value": "+%d" % SLED_CAPACITY}]
+		return [{"icon": "capacity", "label": _t("Extra capacity"), "value": "+%d" % SLED_CAPACITY}]
 	if BUCKET_CAPACITY.has(id):
-		return [{"icon": "capacity", "label": "Bucket capacity", "value": str(BUCKET_CAPACITY[id])}]
+		return [{"icon": "capacity", "label": _t("Bucket capacity"), "value": str(BUCKET_CAPACITY[id])}]
 	if id == "firecracker":
-		return [{"icon": "wind", "label": "Daze radius", "value": "%s m" % _fmt(FIREWORK["radius"])},
-			{"icon": "speed", "label": "Daze time", "value": "%s s" % _fmt(FIREWORK["stun"])}]
+		return [{"icon": "wind", "label": _t("Daze radius"), "value": _t("%s m") % _fmt(FIREWORK["radius"])},
+			{"icon": "speed", "label": _t("Daze time"), "value": _t("%s s") % _fmt(FIREWORK["stun"])}]
 	if id == "earmuffs":
-		return [{"icon": "capacity", "label": "Bangs blocked", "value": "1"}]
+		return [{"icon": "capacity", "label": _t("Bangs blocked"), "value": "1"}]
 	return []
 
 
@@ -125,11 +136,11 @@ static func stats(id: String) -> Array:
 static func shop_items(stock: Dictionary = {}) -> Array:
 	var out := []
 	for it in ITEMS:
-		var d: Dictionary = it.duplicate()
+		var d := _localized(it)
 		d["icon"] = icon_path(it["id"])
 		d["stats"] = stats(it["id"])
 		if d.get("consumable", false):
-			d["stats"].append({"icon": "capacity", "label": "In your pocket",
+			d["stats"].append({"icon": "capacity", "label": _t("In your pocket"),
 				"value": "%d / %d" % [int(stock.get(it["id"], 0)), int(it.get("max", 1))]})
 		out.append(d)
 	return out

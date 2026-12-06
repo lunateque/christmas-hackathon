@@ -93,7 +93,7 @@ func start(id: String) -> void:
 		"blizzard":
 			_blizzard_t = 0.0
 			Audio.play("notify")
-			main.hud.show_notification("The Mouse King sends a blizzard. The snow falls fast!")
+			main.hud.show_notification(tr("The Mouse King sends a blizzard. The snow falls fast!"))
 		"avalanche":
 			_aval_rect = _pick_avalanche_rect()
 			_aval_t = 0.0
@@ -101,11 +101,11 @@ func start(id: String) -> void:
 			_aval_left = AVALANCHE_SHARE * (main.finale.start_volume if main.finale.start_volume > 0.0 else main.snow.start_volume)
 			Audio.play("avalanche")
 			main.shake = maxf(main.shake, 0.5)
-			main.hud.show_notification("The Mouse King shakes the mountain. Avalanche!")
+			main.hud.show_notification(tr("The Mouse King shakes the mountain. Avalanche!"))
 		"thieves":
 			_send_thieves()
 			Audio.play("squeak")
-			main.hud.show_notification("The Mouse King sends his thieves! Hit them with your shovel.")
+			main.hud.show_notification(tr("The Mouse King sends his thieves! Hit them with your shovel."))
 
 
 func blizzard_active() -> bool:
@@ -136,7 +136,7 @@ func _update_blizzard(delta: float) -> void:
 	_set_storm(smoothstep(0.0, 1.0, k))
 	if _blizzard_t >= BLIZZARD_LEN:
 		_blizzard_t = -1.0
-		main.hud.show_notification("The blizzard is over.")
+		main.hud.show_notification(tr("The blizzard is over."))
 
 
 func _set_storm(k: float) -> void:
@@ -345,9 +345,9 @@ func _steal(m: MouseThief) -> void:
 	m.home = Vector3(clampf(to.x, a.position.x + 1.0, a.end.x - 1.0), m.global_position.y, clampf(to.z, a.position.y + 1.0, a.end.y - 1.0))
 	Audio.play_at("squeak", m.global_position)
 	if m.loot_acorns > 0:
-		main.hud.show_notification("A mouse stole %d acorns! Catch it!" % m.loot_acorns, Catalog.icon_path("acorn"))
+		main.hud.show_notification(tr("A mouse stole %d acorns! Catch it!") % m.loot_acorns, Catalog.icon_path("acorn"))
 	elif m.loot_snow > 0.0:
-		main.hud.show_notification("A mouse stole your snow! Catch it!", Catalog.icon_path("bucket_1"))
+		main.hud.show_notification(tr("A mouse stole your snow! Catch it!"), Catalog.icon_path("bucket_1"))
 	_flee(m)
 
 
@@ -359,7 +359,7 @@ func _flee(m: MouseThief) -> void:
 
 func _escape(m: MouseThief) -> void:
 	if m.loot_acorns > 0:
-		main.hud.show_notification("A mouse ran off with %d acorns." % m.loot_acorns)
+		main.hud.show_notification(tr("A mouse ran off with %d acorns.") % m.loot_acorns)
 	_remove(m)
 
 
@@ -407,5 +407,5 @@ func knock_out(m: MouseThief) -> void:
 	Audio.play_at("mouse_bonk", m.global_position)
 	Audio.pay_out(back + bonus)
 	main.fx.burst(m.global_position + Vector3.UP * 0.6, Vector3.UP, 26)
-	main.hud.show_notification("Got it! +%d acorns" % (back + bonus), Catalog.icon_path("acorn"))
+	main.hud.show_notification(tr("Got it! +%d acorns") % (back + bonus), Catalog.icon_path("acorn"))
 	_remove(m)
