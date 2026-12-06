@@ -439,7 +439,7 @@ func _process(delta: float) -> void:
 	_update_clock_look(delta)
 	_update_camera(delta)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length() if mode == Mode.WALK else 0.0
-	viewmodel.update_pose(delta, player.bob_phase, speed)
+	viewmodel.update_pose(delta, player.bob_phase, speed, mode == Mode.WALK and player.sprinting, mode == Mode.WALK and player.is_on_floor())
 	fx.follow(cam.global_position, world.interior_box)
 	if sled != null:
 		sled.follow(player.global_position, delta)
@@ -832,7 +832,8 @@ func state_for_net() -> Dictionary:
 	var pos := driving.global_position if mode == Mode.DRIVE else player.global_position
 	return {"p": pos, "y": player.yaw, "i": item, "b": progress.bucket_look(),
 		"d": driving.id if mode == Mode.DRIVE else "", "m": ms,
-		"s": sled.global_position if sled != null else null, "z": fireworks.dazed() or snowballs.stunned()}
+		"s": sled.global_position if sled != null else null, "z": fireworks.dazed() or snowballs.stunned(),
+		"r": mode == Mode.WALK and player.sprinting}
 
 
 func _send_state(delta: float) -> void:
@@ -1003,6 +1004,7 @@ func _update_camera(delta: float) -> void:
 	t = juice.camera(t, delta)
 	if mode == Mode.WALK:
 		t = fireworks.wobble(t)
+		t = snowballs.camera(t)
 	cam.global_transform = t
 	vm_cam.global_transform = t
 	viewmodel.visible = mode == Mode.WALK and clock_blend <= 0.0
