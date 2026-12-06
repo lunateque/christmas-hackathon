@@ -43,6 +43,9 @@ var _base_y := 0.0
 var _base_z := 0.0
 var _jump_cool := 0.0
 var _dust_t := 0.0
+var _steer_t := 0.0
+var _steer_sign := 1.0
+var _phase_t := 0.0
 static var _fingers_cut := false
 const ANIM_STEP := 1.0 / 30.0         # crisp 30 Hz toy scurry (18 Hz far) without slow-mo glide
 const ANIM_STEP_FAR := 1.0 / 18.0
@@ -55,6 +58,7 @@ var _hop := 0.0
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 1 | 2           # the world and the snow: it runs over the snow and round the props
+	floor_max_angle = deg_to_rad(65.0)
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.25
@@ -231,6 +235,10 @@ func unpark(pos: Vector3) -> void:
 	raid_pile_t = 0.0
 	_jump_cool = 0.0
 	_dust_t = 0.0
+	_steer_t = 0.0
+	_steer_sign = 1.0
+	_phase_t = 0.0
+	collision_mask = 1 | 2
 	global_position = pos
 	velocity = Vector3.ZERO
 
@@ -243,6 +251,11 @@ func has_loot() -> bool:
 func step(delta: float, fx: SnowFx = null) -> void:
 	age += delta
 	_jump_cool = maxf(0.0, _jump_cool - delta)
+	_steer_t = maxf(0.0, _steer_t - delta)
+	if _phase_t > 0.0:
+		_phase_t = maxf(0.0, _phase_t - delta)
+		if _phase_t <= 0.0:
+			collision_mask = 1 | 2
 	var speed := 0.0
 	match state:
 		State.CHASE:
@@ -255,22 +268,39 @@ func step(delta: float, fx: SnowFx = null) -> void:
 	d.y = 0.0
 	var v := Vector3.ZERO
 	if speed > 0.0 and d.length() > 0.25:
-		v = d.normalized() * speed
+		var move_dir := d.normalized()
+		if _steer_t > 0.0 and _phase_t <= 0.0:
+			move_dir = move_dir.rotated(Vector3.UP, _steer_sign * 1.1)
+		v = move_dir * speed
 		var yaw := atan2(-v.x, -v.z)
 		rotation.y = lerp_angle(rotation.y, yaw, minf(1.0, delta * 9.0))
 	velocity.x = v.x
 	velocity.z = v.z
-	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
+	velocity.y = 0.0 if is_on_floor() or _phase_t > 0.0 else velocity.y - GRAVITY * delta
 	move_and_slide()
+	if _phase_t > 0.0 and global_position.y < 0.05:
+		global_position.y = 0.05
 	if global_position.y < -1.5:      # slipped through a gap in the floor: back on top
 		global_position.y = 0.6
 		velocity.y = 0.0
 	# hops over a low obstacle once in a while without pogo-spamming against fences
-	if is_on_floor() and is_on_wall() and v.length() > 0.1 and _jump_cool <= 0.0:
+	if is_on_floor() and is_on_wall() and v.length() > 0.1 and _jump_cool <= 0.0 and _phase_t <= 0.0:
 		velocity.y = 3.2
 		_jump_cool = 0.9
 	var moved := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 	stuck = stuck + delta if v.length() > 0.1 and moved < 0.4 else 0.0
+	if _phase_t <= 0.0 and stuck > 0.25 and _steer_t <= 0.0:
+		var wn := get_wall_normal()
+		if wn.length() > 0.1:
+			var tangent := Vector3(-wn.z, 0.0, wn.x)
+			_steer_sign = 1.0 if tangent.dot(d) >= 0.0 else -1.0
+		else:
+			_steer_sign = -_steer_sign
+		_steer_t = 0.55
+	if _phase_t <= 0.0 and stuck > 0.85:
+		_phase_t = 0.65
+		collision_mask = 2
+		stuck = 0.0
 	var running := v.length() > 0.1
 	_play("run" if running else "idle")
 	if _anim != null:

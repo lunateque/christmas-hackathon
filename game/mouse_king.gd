@@ -63,6 +63,11 @@ var _aura_light: OmniLight3D
 var _stagger_t := 0.0
 var _flash_t := 0.0
 var _step_t := 0.0
+var _stuck_t := 0.0
+var _steer_t := 0.0
+var _steer_sign := 1.0
+var _phase_t := 0.0
+var _jump_cool := 0.0
 var _flying_crowns: Array = []       # {node, vel, spin, t}
 var _flash_mat: StandardMaterial3D
 var _body_meshes: Array[MeshInstance3D] = []
@@ -72,9 +77,10 @@ const ANIM_STEP := 1.0 / 18.0
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 1 | 2
+	floor_max_angle = deg_to_rad(65.0)
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.55
+	capsule.radius = 0.34
 	capsule.height = HEIGHT
 	shape.shape = capsule
 	shape.position.y = HEIGHT * 0.5
@@ -400,6 +406,12 @@ func spawn_at(pos: Vector3, march_target: Vector3) -> void:
 	_stagger_t = 0.0
 	_flash_t = 0.0
 	_step_t = 0.0
+	_stuck_t = 0.0
+	_steer_t = 0.0
+	_steer_sign = 1.0
+	_phase_t = 0.0
+	_jump_cool = 0.0
+	collision_mask = 1 | 2
 	home = pos
 	target = march_target
 	global_position = pos
@@ -527,13 +539,19 @@ func _set_flash(on: bool) -> void:
 
 
 # ------------------------------------------------------------------ frame step
-func step(delta: float, fx: SnowFx = null) -> void:
+func step(delta: float, fx: SnowFx = null, snow: SnowField = null) -> void:
 	_step_flying_crowns(delta)
 	if state == State.GONE:
 		return
 	age += delta
 	hit_cool = maxf(0.0, hit_cool - delta)
 	machine_cool = maxf(0.0, machine_cool - delta)
+	_jump_cool = maxf(0.0, _jump_cool - delta)
+	_steer_t = maxf(0.0, _steer_t - delta)
+	if _phase_t > 0.0:
+		_phase_t = maxf(0.0, _phase_t - delta)
+		if _phase_t <= 0.0:
+			collision_mask = 1 | 2
 	if _flash_t > 0.0:
 		_flash_t = maxf(0.0, _flash_t - delta)
 		if _flash_t <= 0.0:
@@ -560,7 +578,10 @@ func step(delta: float, fx: SnowFx = null) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, delta * 10.0)
 	else:
 		if speed > 0.0 and d.length() > 0.35:
-			v = d.normalized() * speed
+			var move_dir := d.normalized()
+			if _steer_t > 0.0 and _phase_t <= 0.0:
+				move_dir = move_dir.rotated(Vector3.UP, _steer_sign * 1.12)
+			v = move_dir * speed
 			var yaw := atan2(-v.x, -v.z)
 			rotation.y = lerp_angle(rotation.y, yaw, minf(1.0, delta * 7.0))
 		elif state == State.BESIEGE_TREE and d.length() > 0.1:
@@ -569,15 +590,54 @@ func step(delta: float, fx: SnowFx = null) -> void:
 		velocity.x = v.x
 		velocity.z = v.z
 
-	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
-	move_and_slide()
-	if global_position.y < -1.5:
-		global_position.y = 0.8
-		velocity.y = 0.0
-	if is_on_floor() and is_on_wall() and v.length() > 0.1:
-		velocity.y = 4.6
+	if _phase_t > 0.0 and speed > 0.0 and d.length() > 0.35:
+		# Unstoppable royal vault/glide over blocking benches, stalls, or fences
+		var pdir := d.normalized()
+		global_position.x += pdir.x * speed * delta
+		global_position.z += pdir.z * speed * delta
+		var ground_y := snow.depth_at(global_position.x, global_position.z) if snow != null else 0.0
+		var arc := sin(clampf(_phase_t / 0.75, 0.0, 1.0) * PI) * 0.45
+		global_position.y = lerpf(global_position.y, maxf(0.0, ground_y) + arc, minf(1.0, delta * 14.0))
+		velocity = Vector3.ZERO
+	else:
+		velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
+		move_and_slide()
+		if global_position.y < -1.5:
+			global_position.y = 0.8
+			velocity.y = 0.0
+		if is_on_floor() and is_on_wall() and v.length() > 0.1 and _jump_cool <= 0.0:
+			velocity.y = 3.2
+			_jump_cool = 0.85
 
-	var moving := v.length() > 0.1
+	# Keep inside the playable snow square so knockback never traps the boss behind perimeter walls
+	if snow != null and snow.area.size.x > 4.0:
+		var inner := snow.area.grow(-1.2)
+		global_position.x = clampf(global_position.x, inner.position.x, inner.end.x)
+		global_position.z = clampf(global_position.z, inner.position.y, inner.end.y)
+
+	# 2-stage obstacle unstuck: first steer laterally around props, then phase-vault cleanly over
+	var moved := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	if _phase_t <= 0.0 and speed > 0.0 and d.length() > 0.5 and (is_on_wall() or moved < speed * 0.35):
+		_stuck_t += delta
+		if _stuck_t > 0.14 and _steer_t <= 0.0:
+			var wn := get_wall_normal()
+			if wn.length() > 0.1:
+				var tangent := Vector3(-wn.z, 0.0, wn.x)
+				_steer_sign = 1.0 if tangent.dot(d) >= 0.0 else -1.0
+			else:
+				_steer_sign = -_steer_sign
+			_steer_t = 0.55
+		if _stuck_t > 0.55:
+			_stuck_t = 0.0
+			_steer_t = 0.0
+			_phase_t = 0.75
+			collision_mask = 2
+			if fx != null:
+				fx.dust(global_position, 1.0)
+	else:
+		_stuck_t = maxf(0.0, _stuck_t - delta * 2.0)
+
+	var moving := v.length() > 0.1 or _phase_t > 0.0
 	_play("run" if moving or state == State.RETREAT else "idle")
 	if _anim != null:
 		_anim_acc += delta * (1.35 if state == State.RETREAT else 0.8)
