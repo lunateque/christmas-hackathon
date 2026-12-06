@@ -91,8 +91,12 @@ func _ready() -> void:
 
 ## The same diggable snow cover as in the game (it needs the town collision in the physics space first).
 func _build_snow() -> void:
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	for _i in 2:
+		if not is_inside_tree():
+			return
+		await get_tree().physics_frame
+	if not is_inside_tree() or not is_instance_valid(world):
+		return
 	var snow := SnowField.new()
 	snow.name = "Snow"
 	world.add_child(snow)

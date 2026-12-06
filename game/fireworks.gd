@@ -187,7 +187,7 @@ func _fly(r: Dictionary, delta: float) -> void:
 			if is_instance_valid(m) and _seg_dist(from, to, m.global_position + Vector3.UP * MouseThief.HEIGHT * 0.5) < HIT_THIEF:
 				_burst(r, to)
 				return
-	if ev != null and ev.boss_active():
+	if ev != null and owner == _me() and ev.boss_active():
 		var bc: Vector3 = ev.mouse_king.global_position + Vector3.UP * (MouseKing.HEIGHT * 0.5)
 		if _seg_dist(from, to, bc) < MouseKing.HIT_RADIUS + 0.25:
 			_burst(r, to)

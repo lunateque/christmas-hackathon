@@ -150,6 +150,8 @@ func _cheapest() -> String:
 	var best_price := 1 << 30
 	for it in Catalog.shop_items():
 		var id: String = it["id"]
+		if Catalog.is_consumable(id):
+			continue
 		var price := Catalog.price(id)
 		if price > 0 and price < best_price and not main.progress.has(id):
 			best = id
@@ -163,11 +165,11 @@ func _complete() -> void:
 
 
 func _on_stamped() -> void:
-	if not active:
+	if not active or not is_instance_valid(main) or not main.is_inside_tree():
 		return
 	var delay := 0.45 if (main.is_online() and main.is_blitz()) else NEXT_DELAY
 	await main.get_tree().create_timer(delay, true, false, true).timeout
-	if not active:
+	if not active or not is_instance_valid(main) or not is_instance_valid(_card):
 		return
 	_completing = false
 	step = (step + 1) as Step

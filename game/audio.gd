@@ -58,6 +58,8 @@ const SOUNDS := {
 	"avalanche": {"files": ["avalanche_rumble"], "db": -3.0, "pitch": 0.0, "bus": "SFX"},
 	"squeak": {"files": ["mouse_squeak_0", "mouse_squeak_1"], "db": -10.0, "pitch": 0.1, "range": 22.0},
 	"mouse_bonk": {"files": ["mouse_bonk"], "db": -5.0, "pitch": 0.08},
+	"raid_alarm": {"files": ["raid_alarm"], "db": -5.0, "pitch": 0.0, "bus": "SFX"},
+	"boss_arrive": {"files": ["boss_arrive"], "db": -3.0, "pitch": 0.0, "bus": "SFX"},
 	# Firework pranks (game/fireworks.gd; the whistle plays on the rocket itself). Made in code: .wav
 	"fw_bang": {"files": ["fw_bang"], "db": -2.0, "pitch": 0.08, "range": 40.0},
 	"fw_ring": {"files": ["fw_ring"], "db": -10.0, "pitch": 0.0, "bus": "UI"},

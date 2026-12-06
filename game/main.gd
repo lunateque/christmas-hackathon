@@ -97,6 +97,20 @@ var clock_looking := false
 var result: ResultScreen
 var _clock_view := Transform3D.IDENTITY
 var _clock_forced := false       # the session ended: the camera goes to the clock on its own
+var cinematics_enabled := false  # dramatic camera spotlight on Mouse Raid / Mouse King (on in real games)
+var _spot_t := 0.0
+var _spot_hold := 1.4
+var _spot_in := 0.36
+var _spot_out := 0.36
+var _spot_blend := 0.0
+var _spot_node: Node3D
+var _spot_fallback := Vector3.ZERO
+var _spot_focus_y := 1.5
+var _spot_dist := 5.5
+var _spot_cam_y := 1.9
+var _spot_fov := 52.0
+var _spot_base_fov := 70.0
+var _spot_face_target := true
 var remotes: RemotePlayers       # the other players (online only)
 var juice: Juice
 var _state_t := 0.0
@@ -108,7 +122,7 @@ const MENU_SCENE := "res://scenes/menu.tscn"
 func _ready() -> void:
 	if GameSettings.values.is_empty():
 		GameSettings.load_and_apply()
-	if OS.get_cmdline_user_args().has("--bench"):
+	if OS.get_cmdline_user_args().has("--bench") and ResourceLoader.exists("res://game/tests/perf_probe.gd"):
 		var probe: Node = load("res://game/tests/perf_probe.gd").new()
 		probe.main = self
 		add_child.call_deferred(probe)
@@ -194,6 +208,8 @@ func _ready() -> void:
 	tutorial = Tutorial.new(self)
 	machine_tips = MachineTips.new(self)
 	tips_enabled = Intro.wanted()
+	cinematics_enabled = Intro.wanted()
+	_spot_base_fov = cam.fov if cam != null else 70.0
 	# First steps: runs for new players and at the start of every Blitz Co-op match (never in headless tests).
 	if Intro.wanted() and should_start_tutorial():
 		tutorial.start(0.2 if (Net.online and finale.is_blitz) else Tutorial.START_DELAY)
@@ -401,7 +417,11 @@ func _sync_web_mouse(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not ready_done:
 		return
-	if event is InputEventMouseMotion and mouse_captured and not clock_looking and clock_blend <= 0.0:
+	if event is InputEventKey and event.pressed and not event.echo and spotlight_active():
+		if event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
+			_skip_spotlight()
+			return
+	if event is InputEventMouseMotion and mouse_captured and not clock_looking and clock_blend <= 0.0 and not spotlight_active():
 		var rel := (event as InputEventMouseMotion).screen_relative
 		if mode == Mode.WALK:
 			player.look(rel)
@@ -458,6 +478,7 @@ func _process(delta: float) -> void:
 	fireworks.update(delta)
 	snowballs.update(delta)
 	npcs.update(delta)
+	_update_spotlight(delta)
 	_update_clock_look(delta)
 	_update_camera(delta)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length() if mode == Mode.WALK else 0.0
@@ -499,7 +520,7 @@ func _map_input(event: InputEvent) -> bool:
 # --- Walking: dig, drop, carry, interact -------------------------------------------------
 
 func _walk(delta: float) -> void:
-	if snow_map.is_open() or clock_looking or clock_blend > 0.0:
+	if snow_map.is_open() or clock_looking or clock_blend > 0.0 or spotlight_active():
 		aim = {"hit": false}
 		actions = []
 		return
@@ -713,13 +734,6 @@ func _place_bucket() -> void:
 	tutorial.on_bucket_placed()
 
 
-func _unload_sled() -> void:
-	var units := progress.sled
-	progress.sled = 0.0
-	_feed(units)
-	Audio.play("unload")
-
-
 ## Online the furnace pays every bucket on every screen; each player takes only its own.
 func _owner_id() -> int:
 	return Net.my_id() if Net.online else 0
@@ -851,8 +865,8 @@ func _join_online() -> void:
 	snow.edited.connect(Net.send_snow)
 	Net.snow_op.connect(snow.apply_remote)
 	Net.snow_rows.connect(snow.decode_rows)
-	Net.belt_bucket.connect(func(owner: int, units: float, look: String): receiver.place_bucket(units, look, owner))
-	Net.belt_feed.connect(func(owner: int, units: float): receiver.feed(units, owner))
+	Net.belt_bucket.connect(_on_net_belt_bucket)
+	Net.belt_feed.connect(_on_net_belt_feed)
 	Net.player_state.connect(remotes.apply)
 	Net.firework.connect(fireworks.launch)
 	Net.dazed_report.connect(fireworks.on_dazed_report)
@@ -866,6 +880,41 @@ func _join_online() -> void:
 	spawn.origin += spawn.basis.x * (float(slot % 4) - 1.5) * 1.2 + spawn.basis.z * float(slot / 4) * 1.2
 	player.place(spawn)
 	Net.send_ready()
+
+
+func _on_net_belt_bucket(owner: int, units: float, look: String) -> void:
+	if is_instance_valid(receiver):
+		receiver.place_bucket(units, look, owner)
+
+
+func _on_net_belt_feed(owner: int, units: float) -> void:
+	if is_instance_valid(receiver):
+		receiver.feed(units, owner)
+
+
+func _exit_tree() -> void:
+	if snow != null and Net.snow_op.is_connected(snow.apply_remote):
+		Net.snow_op.disconnect(snow.apply_remote)
+	if snow != null and Net.snow_rows.is_connected(snow.decode_rows):
+		Net.snow_rows.disconnect(snow.decode_rows)
+	if Net.belt_bucket.is_connected(_on_net_belt_bucket):
+		Net.belt_bucket.disconnect(_on_net_belt_bucket)
+	if Net.belt_feed.is_connected(_on_net_belt_feed):
+		Net.belt_feed.disconnect(_on_net_belt_feed)
+	if remotes != null and Net.player_state.is_connected(remotes.apply):
+		Net.player_state.disconnect(remotes.apply)
+	if remotes != null and Net.player_left.is_connected(remotes.remove):
+		Net.player_left.disconnect(remotes.remove)
+	if fireworks != null and Net.firework.is_connected(fireworks.launch):
+		Net.firework.disconnect(fireworks.launch)
+	if fireworks != null and Net.dazed_report.is_connected(fireworks.on_dazed_report):
+		Net.dazed_report.disconnect(fireworks.on_dazed_report)
+	if snowballs != null and Net.snowball.is_connected(snowballs.launch):
+		Net.snowball.disconnect(snowballs.launch)
+	if snowballs != null and Net.snowball_hit.is_connected(snowballs.on_hit_report):
+		Net.snowball_hit.disconnect(snowballs.on_hit_report)
+	if Net.session_ended.is_connected(_on_session_ended):
+		Net.session_ended.disconnect(_on_session_ended)
 
 
 ## What the other players need to draw this one (see RemotePlayers).
@@ -1007,6 +1056,9 @@ func _free_spot_beside(m: Machine) -> Vector3:
 
 
 func _drive() -> void:
+	if spotlight_active():
+		actions = []
+		return
 	var m := driving
 	if m.is_full() and not _hopper_full_told:
 		_hopper_full_told = true
@@ -1063,18 +1115,22 @@ func _update_camera(delta: float) -> void:
 		t = _cam_from.interpolate_with(target, ease(_cam_blend, -2.0))
 	if clock_blend > 0.0:
 		t = t.interpolate_with(_look_view(), smoothstep(0.0, 1.0, clock_blend))
+	elif _spot_blend > 0.0:
+		t = t.interpolate_with(_spotlight_view(), smoothstep(0.0, 1.0, _spot_blend))
 	if shake > 0.0:
 		shake = maxf(0.0, shake - delta * 0.8)
 		var a := shake * shake * 0.18 if Juice.shake_on() else 0.0
 		t.origin += Vector3(randf_range(-a, a), randf_range(-a, a) * 0.6, randf_range(-a, a))
 		t.basis = t.basis.rotated(t.basis.z.normalized(), randf_range(-a, a) * 0.15)
 	t = juice.camera(t, delta)
-	if mode == Mode.WALK:
+	if mode == Mode.WALK and _spot_blend <= 0.01:
 		t = fireworks.wobble(t)
 		t = snowballs.camera(t)
 	cam.global_transform = t
+	cam.fov = lerpf(_spot_base_fov, _spot_fov, smoothstep(0.0, 1.0, _spot_blend))
 	vm_cam.global_transform = t
-	viewmodel.visible = mode == Mode.WALK and clock_blend <= 0.0
+	vm_cam.fov = cam.fov
+	viewmodel.visible = mode == Mode.WALK and clock_blend <= 0.0 and _spot_blend < 0.15
 
 
 func _update_hud(inside: bool) -> void:
@@ -1125,7 +1181,7 @@ func _update_hud(inside: bool) -> void:
 	var target_hit: bool = events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null \
 			or events.boss_in_reach(cam.global_position, -cam.global_basis.z, REACH)
 	var highlight: bool = aim.get("snow", false) or target_hit or actions.any(func(a): return "E" in a["keys"])
-	hud.set_crosshair(mode == Mode.WALK and clock_blend <= 0.0 and not snow_map.is_open(), mode == Mode.WALK and highlight)
+	hud.set_crosshair(mode == Mode.WALK and clock_blend <= 0.0 and _spot_blend <= 0.05 and not snow_map.is_open(), mode == Mode.WALK and highlight)
 
 	var viewer_pos: Vector3 = driving.global_position if mode == Mode.DRIVE and driving != null else player.global_position
 	var marker_at = null
@@ -1159,7 +1215,7 @@ func _update_hud(inside: bool) -> void:
 		icon = Catalog.icon_path(driving.id)
 	if snow_map.is_open():
 		marker_at = null
-	if marker_at != null and (not cam.is_position_behind(marker_at) or marker_urgent):
+	if marker_at != null and world_view.size.x > 0 and world_view.size.y > 0 and (not cam.is_position_behind(marker_at) or marker_urgent):
 		var screen_pos: Vector2
 		if not cam.is_position_behind(marker_at):
 			var scale := screen.size / Vector2(world_view.size)
@@ -1250,6 +1306,108 @@ func _make_clock_view() -> Transform3D:
 	return Transform3D(Basis.looking_at(p - eye, Vector3.UP), eye)
 
 
+func spotlight_active() -> bool:
+	return _spot_t > 0.0 or _spot_blend > 0.01
+
+
+## Brief dramatic camera zoom & letterbox banner for Tree Raid and Mouse King arrival.
+func start_spotlight(target_node: Node3D, fallback_pos: Vector3, focus_y: float, dist: float, cam_y: float,
+		hold_sec: float, title: String, subtitle: String, gold_accent: bool = false, fov_target: float = 52.0,
+		force: bool = false) -> void:
+	if not force and not cinematics_enabled:
+		return
+	if finale.done or mode == Mode.SHOP or snow_map.is_open() or _clock_forced or clock_looking:
+		return
+	_spot_node = target_node
+	_spot_fallback = fallback_pos
+	_spot_focus_y = focus_y
+	_spot_dist = dist
+	_spot_cam_y = cam_y
+	_spot_hold = maxf(0.4, hold_sec)
+	_spot_fov = fov_target
+	_spot_face_target = target_node is MouseKing
+	_spot_t = _spot_in + _spot_hold + _spot_out
+	snowballs.cancel_charge(false)
+	if mode == Mode.WALK:
+		player.controls_enabled = false
+		player.velocity.x = 0.0
+		player.velocity.z = 0.0
+	elif mode == Mode.DRIVE and driving != null:
+		driving._speed = 0.0
+	hud.set_cinema_banner(true, title, subtitle, gold_accent)
+
+
+func _skip_spotlight() -> void:
+	if _spot_t > _spot_out:
+		_spot_t = _spot_out
+
+
+func _cancel_spotlight() -> void:
+	if _spot_t <= 0.0 and _spot_blend <= 0.0:
+		return
+	_spot_t = 0.0
+	_spot_blend = 0.0
+	_spot_node = null
+	hud.set_cinema_banner(false)
+	if mode == Mode.WALK and not finale.done and not snow_map.is_open() and not clock_looking:
+		player.controls_enabled = true
+
+
+func _update_spotlight(delta: float) -> void:
+	if _spot_t <= 0.0:
+		if _spot_blend > 0.0:
+			_spot_blend = 0.0
+			hud.set_cinema_banner(false)
+		return
+	if mode == Mode.SHOP or snow_map.is_open() or finale.done or _clock_forced:
+		_cancel_spotlight()
+		return
+	_spot_t = maxf(0.0, _spot_t - delta)
+	var total := _spot_in + _spot_hold + _spot_out
+	var elapsed := total - _spot_t
+	if elapsed < _spot_in:
+		_spot_blend = clampf(elapsed / _spot_in, 0.0, 1.0)
+	elif _spot_t < _spot_out:
+		_spot_blend = clampf(_spot_t / _spot_out, 0.0, 1.0)
+		hud.set_cinema_banner(false)
+	else:
+		_spot_blend = 1.0
+	if _spot_t <= 0.0:
+		_spot_blend = 0.0
+		_spot_node = null
+		hud.set_cinema_banner(false)
+		if mode == Mode.WALK and not finale.done and not snow_map.is_open() and not clock_looking:
+			player.controls_enabled = true
+
+
+func _spotlight_view() -> Transform3D:
+	var base_pos := _spot_fallback
+	var forward := Vector3(0.45, 0.0, 0.89).normalized()
+	if _spot_node != null and is_instance_valid(_spot_node) and _spot_node.visible:
+		if _spot_face_target:
+			base_pos = _spot_node.global_position
+			# Heroic front-3/4 angle facing the Mouse King so his face, saber, and 5 crowns fill the shot
+			var king_fwd := -_spot_node.global_basis.z
+			king_fwd.y = 0.0
+			if king_fwd.length() > 0.1:
+				forward = king_fwd.normalized().rotated(Vector3.UP, 0.34)
+		else:
+			# Frame both the Great Christmas Tree and the rushing raiders together
+			var mid := _spot_fallback.lerp(_spot_node.global_position, 0.38)
+			base_pos = mid
+			var to_raider := _spot_node.global_position - _spot_fallback
+			to_raider.y = 0.0
+			if to_raider.length() > 0.2:
+				forward = to_raider.normalized().rotated(Vector3.UP, 0.38)
+	var focus := base_pos + Vector3.UP * _spot_focus_y
+	var eye := base_pos + forward * _spot_dist + Vector3.UP * _spot_cam_y
+	if snow != null:
+		eye.y = maxf(eye.y, snow.depth_at(eye.x, eye.z) + 1.1)
+	if eye.distance_to(focus) < 0.25:
+		eye = focus + Vector3(0.0, 1.5, 4.0)
+	return Transform3D(Basis.looking_at(focus - eye, Vector3.UP), eye)
+
+
 func _update_clock_look(delta: float) -> void:
 	if board_looking and (mode != Mode.WALK or finale.done or snow_map.is_open()):
 		board_looking = false
@@ -1299,11 +1457,13 @@ func _update_race() -> void:
 
 
 func _on_finale_ended(won: bool) -> void:
+	_cancel_spotlight()
 	snowballs.cancel_charge(false)
 	actions = []           # _walk/_drive stop: their last prompts would stay up doing nothing
 	player.controls_enabled = false
 	if driving != null:
 		driving.driven = false
+		driving._speed = 0.0
 	_clock_forced = _clock_view != Transform3D.IDENTITY
 	hud.show_notification(tr("Christmas is saved!") if won else tr("Midnight. The clock strikes twelve."))
 	var machines_bought := 0

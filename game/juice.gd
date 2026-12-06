@@ -109,6 +109,11 @@ func hit_stop(sec: float) -> void:
 			Engine.time_scale = 1.0)
 
 
+func _exit_tree() -> void:
+	if Engine.time_scale < 0.99:
+		Engine.time_scale = 1.0
+
+
 func flash(alpha: float) -> void:
 	_flash.color.a = alpha
 	var t := create_tween().set_ignore_time_scale(true)
@@ -154,7 +159,7 @@ func _fly(from: Vector2, to: Vector2, delay: float, hud: Hud) -> void:
 func _screen_point(world_pos: Vector3) -> Vector2:
 	var cam: Camera3D = main.cam
 	var size := _root.size
-	if cam == null or cam.is_position_behind(world_pos):
+	if cam == null or main.world_view.size.x <= 0 or main.world_view.size.y <= 0 or cam.is_position_behind(world_pos):
 		return Vector2(size.x * 0.5, size.y * 0.72)
 	var p := cam.unproject_position(world_pos) * size / Vector2(main.world_view.size)
 	if not Rect2(Vector2.ZERO, size).has_point(p):

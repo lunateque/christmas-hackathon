@@ -7,12 +7,13 @@ extends CharacterBody3D
 
 const MODEL := "res://assets/models/mouse_thief.glb"
 const ACORN := "res://assets/models/acorn.glb"
-const HEIGHT := 0.95                 # metres, about half the nutcracker
+const HEIGHT := 1.12                 # metres, clearly visible above snowdrifts (about half the Mouse King)
 const CHASE_SPEED := 3.6             # the player walks 4.8: you can always catch one
 const FLEE_SPEED := 3.0             # slowed by the bucket and the acorns: a chase you win
 const GRAB_RANGE := 1.4
 const GRAVITY := 15.0
 const FEET_X := 0.15                 # model units: the middle of the feet along the model's +X
+const RUN_HIPS_SHIFT := 0.388        # model units: run clip shifts mixamorig:Hips +X relative to idle
 
 enum State { CHASE, FLEE, WAIT, GONE, RAID_TREE }
 
@@ -37,10 +38,16 @@ var _hand_r := -1
 var _hand_l := -1
 var _anim_now := ""
 var _anim_acc := 0.0
+var _model_scale := 1.0
+var _base_y := 0.0
+var _base_z := 0.0
+var _jump_cool := 0.0
+var _dust_t := 0.0
 static var _fingers_cut := false
-const ANIM_STEP := 1.0 / 15.0         # the skeleton is posed 15 times a second (8 when far): a toy's jerky run,
-const ANIM_STEP_FAR := 1.0 / 8.0      # and a third of the cost (3 skinned mice took ~5 ms a frame at 60 Hz)
-const FAR := 18.0
+const ANIM_STEP := 1.0 / 30.0         # crisp 30 Hz toy scurry (18 Hz far) without slow-mo glide
+const ANIM_STEP_FAR := 1.0 / 18.0
+const RUN_ANIM_RATE := 1.95           # matches the 1.27 s run cycle to the 3.6 m/s scurry speed
+const FAR := 20.0
 const FINGER_BONES := ["Thumb", "Index", "Middle", "Ring", "Pinky"]
 var _hop := 0.0
 
@@ -99,12 +106,15 @@ func _load_model() -> Node3D:
 		var m: Node3D = (load(MODEL) as PackedScene).instantiate()
 		var aabb := _aabb(m)
 		var s := HEIGHT / maxf(aabb.size.y, 0.01)
+		_model_scale = s
 		m.scale = Vector3.ONE * s
-		m.position.y = -aabb.position.y * s
+		_base_y = -aabb.position.y * s
+		m.position.y = _base_y
 		# Tripo's mouse faces +X (its tail points to -X, the arms of the T pose lie along Z) and stands
 		# 0.15 m (model units) forward of its origin: turn it to face -Z and put its feet on the origin
 		m.rotation.y = PI * 0.5
-		m.position.z += FEET_X * s
+		_base_z = FEET_X * s
+		m.position.z = _base_z
 		return m
 	# a stand-in until the model is there: a grey block with a crimson cap
 	var root := Node3D.new()
@@ -219,6 +229,8 @@ func unpark(pos: Vector3) -> void:
 	raider = false
 	raid_slot = 0
 	raid_pile_t = 0.0
+	_jump_cool = 0.0
+	_dust_t = 0.0
 	global_position = pos
 	velocity = Vector3.ZERO
 
@@ -228,8 +240,9 @@ func has_loot() -> bool:
 
 
 ## Moves towards `target` at its speed; the caller (Events) decides where that is.
-func step(delta: float) -> void:
+func step(delta: float, fx: SnowFx = null) -> void:
 	age += delta
+	_jump_cool = maxf(0.0, _jump_cool - delta)
 	var speed := 0.0
 	match state:
 		State.CHASE:
@@ -241,10 +254,10 @@ func step(delta: float) -> void:
 	var d := target - global_position
 	d.y = 0.0
 	var v := Vector3.ZERO
-	if speed > 0.0 and d.length() > 0.2:
+	if speed > 0.0 and d.length() > 0.25:
 		v = d.normalized() * speed
 		var yaw := atan2(-v.x, -v.z)
-		rotation.y = lerp_angle(rotation.y, yaw, minf(1.0, delta * 10.0))
+		rotation.y = lerp_angle(rotation.y, yaw, minf(1.0, delta * 9.0))
 	velocity.x = v.x
 	velocity.z = v.z
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
@@ -252,20 +265,39 @@ func step(delta: float) -> void:
 	if global_position.y < -1.5:      # slipped through a gap in the floor: back on top
 		global_position.y = 0.6
 		velocity.y = 0.0
-	# jumps over what it bumps into, like a toy on a spring
-	if is_on_floor() and is_on_wall() and v.length() > 0.1:
-		velocity.y = 4.2
+	# hops over a low obstacle once in a while without pogo-spamming against fences
+	if is_on_floor() and is_on_wall() and v.length() > 0.1 and _jump_cool <= 0.0:
+		velocity.y = 3.2
+		_jump_cool = 0.9
 	var moved := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 	stuck = stuck + delta if v.length() > 0.1 and moved < 0.4 else 0.0
-	_play("run" if v.length() > 0.1 else "idle")
+	var running := v.length() > 0.1
+	_play("run" if running else "idle")
 	if _anim != null:
-		_anim_acc += delta
+		var rate := RUN_ANIM_RATE if running else 1.15
+		_anim_acc += delta * rate
 		var cam := get_viewport().get_camera_3d()
 		var far := cam != null and cam.global_position.distance_to(global_position) > FAR
 		if _anim_acc >= (ANIM_STEP_FAR if far else ANIM_STEP):
 			_anim.advance(_anim_acc)
 			_anim_acc = 0.0
-	if _anim == null and _model != null:
-		_hop += delta * 14.0 * (1.0 if v.length() > 0.1 else 0.0)
-		_model.position.y = absf(sin(_hop)) * 0.08
+	if _model != null:
+		# Compensate the run/idle Hips X shift smoothly and add an energetic toy-mouse scurry waddle
+		var want_z := _base_z + (RUN_HIPS_SHIFT * _model_scale if _anim_now == "run" else 0.0)
+		_model.position.z = lerpf(_model.position.z, want_z, minf(1.0, delta * 14.0))
+		if running:
+			_hop += delta * 15.0
+			_model.position.y = _base_y + absf(sin(_hop)) * 0.055
+			# Model is rotated +90 deg around Y: local Z is pitch (forward lean), local X is roll (scurry waddle)
+			_model.rotation.z = lerpf(_model.rotation.z, -0.10, minf(1.0, delta * 10.0))
+			_model.rotation.x = lerpf(_model.rotation.x, sin(_hop) * 0.08, minf(1.0, delta * 14.0))
+		else:
+			_model.position.y = lerpf(_model.position.y, _base_y, minf(1.0, delta * 10.0))
+			_model.rotation.x = lerpf(_model.rotation.x, 0.0, minf(1.0, delta * 10.0))
+			_model.rotation.z = lerpf(_model.rotation.z, 0.0, minf(1.0, delta * 10.0))
+	if fx != null and running and is_on_floor():
+		_dust_t += delta
+		if _dust_t >= 0.32:
+			_dust_t = 0.0
+			fx.dust(global_position, 0.45)
 	_hold_in_hands()

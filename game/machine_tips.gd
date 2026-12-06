@@ -111,10 +111,10 @@ func _complete() -> void:
 
 
 func _on_stamped() -> void:
-	if not active:
+	if not active or not is_instance_valid(main) or not main.is_inside_tree():
 		return
 	await main.get_tree().create_timer(NEXT_DELAY, true, false, true).timeout
-	if not active:
+	if not active or not is_instance_valid(main) or not is_instance_valid(_card):
 		return
 	_completing = false
 	step = (step + 1) as Step

@@ -76,5 +76,6 @@ Freesound sounds were taken from the high-quality preview of the page.
 | fw_whistle, fw_bang, fw_ring, fw_muffled | made in code by `tools/audio/make_firework_sounds.py` (a rising sine whistle with hiss; a noise thump, crack and spark clicks; an ear ring with bird chirps; a low-passed thump), released as CC0 | the team | mono, 22 kHz, WAV (no encoder at hand; Audio loads .wav when there is no .ogg); the firework pranks |
 | belt_ding | made in code by `tools/audio/make_belt_ding.py` (two small bell tones a fifth apart with a tick), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3 (ffmpeg libvorbis); a bucket set on the belt |
 | close_call | made in code by `tools/audio/make_close_call.py` (four rising bell strokes over a sleigh-bell shimmer), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3; a win in the last half minute before midnight |
+| raid_alarm, boss_arrive | made in code by `tools/audio/make_boss_sounds.py` (urgent toy-woodwind minor motif with mouse chirps; deep royal brass chord, cathedral bell and snare roll), released as CC0 | the team | mono, 22 kHz, WAV; the Tree Raid and Mouse King arrival fanfares |
 
 The win fanfare (`bells_win` in `game/audio.gd`) reuses `town_bells` above, played louder.

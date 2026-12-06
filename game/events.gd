@@ -194,19 +194,29 @@ func start(id: String) -> void:
 			main.hud.show_notification(tr("The Mouse King shakes the mountain. Avalanche!"))
 		"thieves":
 			_send_thieves()
+			Audio.play("raid_alarm")
 			Audio.play("squeak")
+			main.shake = maxf(main.shake, 0.22)
 			main.hud.show_notification(tr("The Mouse King sends his thieves! Hit them with your shovel."))
 		"tree_raid":
 			_send_tree_raid()
+			Audio.play("raid_alarm")
 			Audio.play("squeak")
+			main.shake = maxf(main.shake, 0.30)
 			_raid_alert_cool = 5.0
 			main.hud.show_notification(tr("Mice are raiding the Tree!"))
+			var lead: Node3D = thieves[0] if not thieves.is_empty() else null
+			main.start_spotlight(lead, _tree_pos, 2.0, 10.2, 3.3, 1.15,
+				tr("RAID ON THE TREE!"), tr("Mice are dimming the lights! Hit them with LMB or F"), false, 56.0)
 		"mouse_king":
 			_spawn_mouse_king()
+			Audio.play("boss_arrive")
 			Audio.play("clock_strike")
 			Audio.play_pitched("squeak", 0.65)
-			main.shake = maxf(main.shake, 0.45)
+			main.shake = maxf(main.shake, 0.58)
 			main.hud.show_notification(tr("The Mouse King marches on the Great Christmas Tree!"))
+			main.start_spotlight(mouse_king, mouse_king.global_position, 1.62, 3.8, 1.18, 1.65,
+				tr("THE MOUSE KING!"), tr("Knock off all 5 golden crowns with LMB, F or G"), true, 52.0)
 
 
 func blizzard_active() -> bool:
@@ -393,9 +403,9 @@ func _send_tree_raid() -> void:
 	var a: Rect2 = main.snow.area
 	var tp := _tree_pos
 	var spawns := [
-		Vector3(tp.x - 8.5, 0.0, tp.z + 12.5),
-		Vector3(tp.x - 2.0, 0.0, tp.z + 13.5),
-		Vector3(tp.x + 5.0, 0.0, tp.z + 12.5),
+		Vector3(tp.x + 7.2, 0.0, tp.z + 8.6),
+		Vector3(tp.x + 2.8, 0.0, tp.z + 10.4),
+		Vector3(tp.x - 2.4, 0.0, tp.z + 10.0),
 	]
 	for i in RAID_COUNT:
 		var m: MouseThief = _pool.pop_back() if not _pool.is_empty() else MouseThief.new()
@@ -454,7 +464,8 @@ func _update_thieves(delta: float) -> void:
 				else:
 					var dt_tree := Vector2(m.global_position.x - _tree_pos.x, m.global_position.z - _tree_pos.z).length()
 					var at_tree := dt_tree < TREE_RAID_RADIUS
-					m.target = _tree_spot(m.raid_slot, sin(m.age * 1.4) * 0.45 if at_tree else 0.0)
+					var orbit := m.age * 0.72 * (1.0 if m.raid_slot % 2 == 0 else -1.0)
+					m.target = _tree_spot(m.raid_slot, orbit if at_tree else 0.0)
 					if at_tree:
 						m.raid_pile_t += delta
 						if m.raid_pile_t >= 0.9:
@@ -488,7 +499,7 @@ func _update_thieves(delta: float) -> void:
 					knock_out(m)
 					continue
 		if is_instance_valid(m):
-			m.step(delta)
+			m.step(delta, main.fx)
 
 
 func _steal(m: MouseThief) -> void:
