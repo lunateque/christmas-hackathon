@@ -35,8 +35,8 @@ const THIEF_ESCAPE := 30.0          # seconds a mouse with loot runs before it i
 const THIEF_RUN := 18.0             # metres a mouse with loot runs from the player before it is gone
 const THIEF_HIT_RADIUS := 0.75      # metres from the aim line a swing still hits
 const MACHINE_HIT := 2.4            # metres from a moving machine that knock a mouse out
-const TREE_STAND_RADIUS := 4.8      # metres from the tree trunk where raiders dance and pile snow
-const TREE_RAID_RADIUS := 6.0       # metres from the tree centre that counts as raiding it
+const TREE_STAND_RADIUS := 5.5      # metres from the tree trunk (cleanly outside the 4.6 m picket fence)
+const TREE_RAID_RADIUS := 6.5       # metres from the tree centre that counts as raiding it
 const RAID_MAX_SNOW := 1.6          # m3 of snow raiders can pile back around the tree in one wave
 const BOSS_HIT_ACORNS := 120        # acorns awarded for each golden crown knocked off
 const BOSS_DEFEAT_ACORNS := 500     # bonus acorns burst when the Mouse King is defeated
@@ -649,11 +649,12 @@ func _spawn_mouse_king() -> void:
 		mouse_king.name = "MouseKingBoss"
 		main.world.add_child(mouse_king)
 	var a: Rect2 = main.snow.area
-	var hatch_z: float = main.world.marker("IntakeHatch").origin.z
-	var edge_z := a.end.y - 2.0 if hatch_z < a.get_center().y else a.position.y + 2.0
-	var sx := clampf(_tree_pos.x + 5.0, a.position.x + 3.0, a.end.x - 3.0)
-	var spawn := Vector3(sx, main.snow.depth_at(sx, edge_z) + 0.2, edge_z)
-	var stop_at := _tree_pos + Vector3(2.8, 0.0, 3.6)
+	# Spawn in the wide-open south-east plaza (clear of stalls, benches, and fences) marching cleanly to the Tree
+	var sx := clampf(4.0, a.position.x + 4.0, a.end.x - 4.0)
+	var sz := clampf(16.0, a.position.y + 4.0, a.end.y - 4.0)
+	var spawn := Vector3(sx, main.snow.depth_at(sx, sz) + 0.2, sz)
+	# Stop cleanly outside the 4.6 m picket fence ring (TreeFence0..7) facing the plaza
+	var stop_at := _tree_pos + Vector3(4.0, 0.0, 4.4)
 	stop_at.y = main.snow.depth_at(stop_at.x, stop_at.z)
 	mouse_king.spawn_at(spawn, stop_at)
 
@@ -662,7 +663,7 @@ func _update_boss(delta: float) -> void:
 	if mouse_king == null:
 		return
 	if mouse_king.state == MouseKing.State.GONE:
-		mouse_king.step(delta, main.fx)
+		mouse_king.step(delta, main.fx, main.snow)
 		return
 	if mouse_king.is_active():
 		var boss_limit := maxf(32.0, BOSS_GIVE_UP * _time_ratio())
@@ -680,7 +681,7 @@ func _update_boss(delta: float) -> void:
 				mouse_king.global_position.z - mouse_king.target.z).length()
 			var d_tree := Vector2(mouse_king.global_position.x - _tree_pos.x,
 				mouse_king.global_position.z - _tree_pos.z).length()
-			if dt < 1.5 or d_tree < TREE_RAID_RADIUS - 0.5:
+			if dt < 1.6 or d_tree < TREE_RAID_RADIUS - 0.3:
 				mouse_king.reached_tree = true
 				mouse_king.state = MouseKing.State.BESIEGE_TREE
 				mouse_king.target = _tree_pos
@@ -699,10 +700,10 @@ func _update_boss(delta: float) -> void:
 	elif mouse_king.state == MouseKing.State.RETREAT:
 		var dh := Vector2(mouse_king.home.x - mouse_king.global_position.x,
 			mouse_king.home.z - mouse_king.global_position.z).length()
-		if dh < 1.8 or mouse_king.age > 6.5:
+		if dh < 2.0 or mouse_king.age > 6.5:
 			mouse_king.park()
 			return
-	mouse_king.step(delta, main.fx)
+	mouse_king.step(delta, main.fx, main.snow)
 
 
 ## Strikes the Mouse King boss from `hit_pos` (shovel, scraper, snowball, machine, or firework).
