@@ -36,6 +36,7 @@ var _equipped := ""
 var _tab := 0
 var _sel := 0
 var _hover := -1
+var _warming := false
 var _opened_us := 0   # real time (Time.get_ticks_usec ignores pause and time_scale)
 var _shown_currency := 0.0
 var _count_tween: Tween
@@ -104,13 +105,14 @@ func open(catalog: Array, currency: int, owned: Dictionary, equipped: String) ->
 			_sel = i
 	_open = true
 	visible = true
-	Audio.play("shop_open")
+	if not _warming:
+		Audio.play("shop_open")
 	_opened_us = Time.get_ticks_usec()
 	_rebuild_tabs()
 	_rebuild_list()
 	_update_detail(false)
 	_next_speech(false)
-	if is_inside_tree():
+	if is_inside_tree() and not _warming:
 		_root.modulate.a = 0.0
 		_col.position.x = 18.0
 		var t := create_tween().set_parallel()
@@ -118,6 +120,19 @@ func open(catalog: Array, currency: int, owned: Dictionary, equipped: String) ->
 		t.tween_property(_col, "position:x", 0.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else:
 		_root.modulate.a = 1.0
+
+
+## Lays out and draws the shop once, nearly transparent, at the start: the first open froze a browser for ~150 ms.
+func prewarm(catalog: Array, currency: int, owned: Dictionary, equipped: String) -> void:
+	_warming = true
+	open(catalog, currency, owned, equipped)
+	_warming = false
+	_open = false
+	_root.modulate.a = 0.01
+	for i in 2:
+		await get_tree().process_frame
+	if not _open:
+		visible = false
 
 
 ## catalog: a new item list (the pranks show how many are in the pocket); empty keeps the one from open().

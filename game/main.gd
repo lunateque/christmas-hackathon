@@ -103,6 +103,10 @@ const MENU_SCENE := "res://scenes/menu.tscn"
 func _ready() -> void:
 	if GameSettings.values.is_empty():
 		GameSettings.load_and_apply()
+	if OS.get_cmdline_user_args().has("--bench"):
+		var probe: Node = load("res://game/tests/perf_probe.gd").new()
+		probe.main = self
+		add_child.call_deferred(probe)
 	_build_screen()
 	world = World.new()
 	world.name = "World"
@@ -136,6 +140,8 @@ func _ready() -> void:
 	vm_view.add_child(vm_cam)
 	vm_cam.make_current()
 	_setup_lighting()
+	apply_quality()
+	add_child(PerfHud.new())
 	fx = SnowFx.new()
 	world.add_child(fx)
 
@@ -310,6 +316,15 @@ func _setup_lighting() -> void:
 	_hands_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_hands_env.tonemap_exposure = 1.1
 	vm_cam.environment = _hands_env
+
+
+## Low (Settings), for laptops without a graphics card: no moon shadows, the town drawn at a third of the
+## window size.
+func apply_quality() -> void:
+	var low := GameSettings.quality() == "low"
+	screen.stretch_shrink = RENDER_SHRINK + 1 if low else RENDER_SHRINK
+	if _moon != null:
+		_moon.shadow_enabled = not low
 
 
 ## 0 = outdoors at night, 1 = inside the warm workshop.

@@ -292,6 +292,9 @@ func _loop(id: String, at: Node, parent: Node = null) -> Node:
 	p.stream = stream
 	p.bus = l["bus"]
 	p.volume_db = SILENT_DB
+	# the first play of a stream reads it through (~50 ms on a slow laptop browser): pay that now, not mid game
+	p.play()
+	p.stop()
 	_all.append(p)
 	_loops[id] = p
 	return p

@@ -46,6 +46,7 @@ var _snow_img: Image
 var _snow_tex: ImageTexture
 var _bytes := PackedByteArray()
 var _levels := PackedByteArray()
+var _drawn_spots := PackedVector3Array()
 var _col_idx := PackedInt32Array()
 var _span := 1.0
 var _icons := {}
@@ -75,6 +76,16 @@ func setup(game: Node) -> void:
 	_build_view()
 	_town.texture = _view.get_texture()
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE   # drawn once at the start: its first draw compiles shaders (a freeze if done when M is pressed)
+	_drawn_spots = _machine_spots()
+
+
+func _machine_spots() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for id in main.machines:
+		out.append((main.machines[id] as Node3D).global_position.snappedf(0.5))
+	if main.sled != null:
+		out.append((main.sled as Node3D).global_position.snappedf(0.5))
+	return out
 
 
 func is_open() -> bool:
@@ -87,7 +98,10 @@ func open() -> void:
 	_open = true
 	main.hud.set_map_open(true)
 	visible = true
-	_view.render_target_update_mode = SubViewport.UPDATE_ONCE   # a fresh picture of the town (machines move)
+	var spots := _machine_spots()
+	if spots != _drawn_spots:     # a fresh picture of the town only if a machine moved: the render stalls a browser
+		_drawn_spots = spots
+		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_refresh()
 	_timer = REFRESH
 	if is_inside_tree():
@@ -169,6 +183,10 @@ func _paint_snow() -> void:
 	# level -> colour; clean cells next to snow get a dark rim so every patch reads on the town
 	var cols := [C_SNOW_EDGE, C_SNOW_THIN, C_SNOW_MID, C_SNOW_DEEP]
 	var alphas := [0.8, 0.8, 0.92, 1.0]
+	var pal := PackedByteArray()
+	for i in 4:
+		var c: Color = cols[i]
+		pal.append_array([c.r8, c.g8, c.b8, int(alphas[i] * 255.0)])
 	for v in GRID:
 		for u in GRID:
 			var k := v * GRID + u
@@ -183,11 +201,11 @@ func _paint_snow() -> void:
 			if ci < 0:
 				_bytes[o + 3] = 0
 				continue
-			var c: Color = cols[ci]
-			_bytes[o] = c.r8
-			_bytes[o + 1] = c.g8
-			_bytes[o + 2] = c.b8
-			_bytes[o + 3] = int(alphas[ci] * 255.0)
+			var q := ci * 4
+			_bytes[o] = pal[q]
+			_bytes[o + 1] = pal[q + 1]
+			_bytes[o + 2] = pal[q + 2]
+			_bytes[o + 3] = pal[q + 3]
 	_snow_img.set_data(GRID, GRID, false, Image.FORMAT_RGBA8, _bytes)
 	_snow_tex.update(_snow_img)
 

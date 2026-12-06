@@ -33,6 +33,12 @@ var _rooms: Array = []       # last list from the lobby service
 func _ready() -> void:
 	if Net.is_server_process():
 		return   # the lobby and room servers switch to their own scene
+	if OS.get_cmdline_user_args().has("--bench"):
+		GameSettings.load_and_apply()
+		if OS.get_cmdline_user_args().has("--low"):
+			GameSettings.values["quality"] = "low"
+		get_tree().change_scene_to_file.call_deferred(GAME_SCENE)
+		return
 	GameSettings.load_and_apply()
 	var back := MenuBackdrop.new()
 	back.name = "Backdrop"
@@ -211,6 +217,7 @@ func show_screen(id: String) -> void:
 				{"label": "Sound", "kind": "percent", "key": "sound"},
 				{"label": "Language", "kind": "choice", "key": "language"},
 				{"label": "Camera shake", "kind": "toggle", "key": "camera_shake"},
+				{"label": "Graphics", "kind": "choice", "key": "quality"},
 			]
 			if not OS.has_feature("web"):
 				s.append({"label": "Fullscreen", "kind": "toggle", "key": "fullscreen"})
@@ -320,7 +327,10 @@ func _refresh() -> void:
 				(r["value"] as Label).text = "<  %s  >" % (tr("Blitz (2 min)") if _toggle_value(r) else tr("Normal (8 min)"))
 				row.reset_size()
 			"choice":
-				(r["value"] as Label).text = "<  %s  >" % GameSettings.LANGUAGE_NAMES[GameSettings.language()]
+				if r["key"] == "quality":
+					(r["value"] as Label).text = "<  %s  >" % tr(GameSettings.quality_name())
+				else:
+					(r["value"] as Label).text = "<  %s  >" % GameSettings.LANGUAGE_NAMES[GameSettings.language()]
 	if _sel >= 0 and _sel < _rows.size():
 		_arrow.visible = true
 		_arrow.position = Vector2(0, _sel * ROW_H + (ROW_H - 8) * 0.5 - 10)
@@ -411,8 +421,12 @@ func _change(dir: int) -> void:
 			else:
 				GameSettings.set_value(r["key"], not GameSettings.get_value(r["key"]))
 		"choice":
-			var langs: Array = GameSettings.LANGUAGES
-			GameSettings.set_value("language", langs[posmod(langs.find(GameSettings.language()) + dir, langs.size())])
+			if r["key"] == "quality":
+				var q: Array = GameSettings.QUALITIES
+				GameSettings.set_value("quality", q[posmod(q.find(GameSettings.quality()) + dir, q.size())])
+			else:
+				var langs: Array = GameSettings.LANGUAGES
+				GameSettings.set_value("language", langs[posmod(langs.find(GameSettings.language()) + dir, langs.size())])
 			_sfx("move")
 			var keep := _sel
 			show_screen("settings")

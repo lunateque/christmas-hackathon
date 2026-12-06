@@ -139,7 +139,8 @@ func _build_collision() -> void:
 	_shape.map_depth = n
 	_shape_node = CollisionShape3D.new()
 	_shape_node.shape = _shape
-	_shape_node.scale = Vector3.ONE * cell
+	# heights go in as they are, in metres: only the grid spacing is scaled
+	_shape_node.scale = Vector3(cell, 1.0, cell)
 	body.add_child(_shape_node)
 	add_child(body)
 
@@ -429,9 +430,4 @@ func _flush(force: bool) -> void:
 	if _shape_dirty and (force or _shape_timer >= COLLISION_REFRESH):
 		_shape_dirty = false
 		_shape_timer = 0.0
-		var data := PackedFloat32Array()
-		data.resize(n * n)
-		var inv := 1.0 / cell
-		for k in n * n:
-			data[k] = heights[k] * inv
-		_shape.map_data = data
+		_shape.map_data = heights
