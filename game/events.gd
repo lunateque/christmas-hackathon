@@ -82,6 +82,7 @@ var _tree_was_dimmed := false
 var _tree_defended_hits := 0
 var _raid_snow_piled := 0.0
 var _raid_alert_cool := 0.0
+var _boss_attack_cool := 0.0
 var _tree_dirty := false
 
 
@@ -524,6 +525,7 @@ func _steal(m: MouseThief) -> void:
 	var to := m.global_position + away.normalized() * THIEF_RUN
 	m.home = Vector3(clampf(to.x, a.position.x + 1.0, a.end.x - 1.0), m.global_position.y, clampf(to.z, a.position.y + 1.0, a.end.y - 1.0))
 	Audio.play_at("squeak", m.global_position)
+	main.damage_player(1, m.global_position, false)
 	if m.loot_acorns > 0:
 		main.hud.show_notification(tr("A mouse stole %d acorns! Catch it!") % m.loot_acorns, Catalog.icon_path("acorn"))
 	elif m.loot_snow > 0.0:
@@ -662,6 +664,7 @@ func _spawn_mouse_king() -> void:
 func _update_boss(delta: float) -> void:
 	if mouse_king == null:
 		return
+	_boss_attack_cool = maxf(0.0, _boss_attack_cool - delta)
 	if mouse_king.state == MouseKing.State.GONE:
 		mouse_king.step(delta, main.fx, main.snow)
 		return
@@ -676,6 +679,14 @@ func _update_boss(delta: float) -> void:
 				main.driving.global_position.z - mouse_king.global_position.z).length()
 			if dm < MACHINE_HIT + 0.9:
 				hit_boss("machine", main.driving.global_position)
+		elif mouse_king.state != MouseKing.State.STAGGER and _boss_attack_cool <= 0.0 \
+				and main.mode == main.Mode.WALK and not main.world.is_inside(main.player.global_position):
+			var dp := Vector2(main.player.global_position.x - mouse_king.global_position.x,
+				main.player.global_position.z - mouse_king.global_position.z).length()
+			if dp < 2.25:
+				if main.damage_player(1, mouse_king.global_position, true):
+					Audio.play_pitched("squeak", 0.65)
+					_boss_attack_cool = 1.65
 		if mouse_king.state == MouseKing.State.MARCH:
 			var dt := Vector2(mouse_king.global_position.x - mouse_king.target.x,
 				mouse_king.global_position.z - mouse_king.target.z).length()

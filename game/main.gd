@@ -14,6 +14,9 @@ const SLED_RANGE := 9.0
 const DROP_UNITS := 2.0
 const DROP_INTERVAL := 0.18
 const CAMERA_BLEND := 0.45
+const MAX_HP := 5
+const HIT_INVULN := 1.6
+const HEAL_INTERVAL := 2.4
 const CLOCK_BLEND := 0.8           # seconds for the camera to fly to the tower clock (T) and back
 const CLOCK_VIEW_DIST := 15.0      # metres in front of the dial
 const RESULT_DELAY := 2.8          # seconds of looking at the clock before the result screen
@@ -92,6 +95,9 @@ const STORM_FOG_END := 26.0
 ## Camera shake, 0..1 (the avalanche); fades by itself.
 var shake := 0.0
 var _storm := 0.0
+var hp := MAX_HP
+var _invuln_t := 0.0
+var _heal_t := 0.0
 var clock_blend := 0.0           # 0 = first-person view, 1 = looking at the tower clock
 var clock_looking := false
 var result: ResultScreen
@@ -488,6 +494,7 @@ func _process(delta: float) -> void:
 		sled.follow(player.global_position, delta)
 		sled.set_fill(progress.sled / float(Catalog.SLED_CAPACITY))
 	var inside := world.is_inside(cam.global_position - Vector3.UP * 0.5)
+	_update_hp(delta, inside)
 	var w := move_toward(_warmth, 1.0 if inside else 0.0, delta * 1.5)
 	if w != _warmth:
 		_apply_warmth(smoothstep(0.0, 1.0, w))
@@ -1176,6 +1183,7 @@ func _update_hud(inside: bool) -> void:
 
 	hud.set_clock(finale.enabled and clock_known, finale.hours(), finale.goal_progress(), drama.active())
 	_update_race()
+	hud.set_hp(hp, MAX_HP, _invuln_t > 0.0)
 	hud.set_boss(events.boss_active(), tr("Mouse King"), events.boss_crowns(), MouseKing.MAX_CROWNS)
 	hud.set_raid_alert(not events.boss_active() and (events.tree_under_raid() or events.tree_raiders_active()), tr("Mice are raiding the Tree!"))
 	var target_hit: bool = events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null \
@@ -1456,6 +1464,54 @@ func _update_race() -> void:
 	_race_place = p
 
 
+## Deals damage to the player on foot from mice or the Mouse King's saber.
+func damage_player(amount: int, from_pos: Vector3, is_boss: bool = false) -> bool:
+	if amount <= 0 or finale.done or mode != Mode.WALK or spotlight_active() or _invuln_t > 0.0:
+		return false
+	if world.is_inside(player.global_position):
+		return false
+	hp = maxi(0, hp - amount)
+	_invuln_t = HIT_INVULN
+	_heal_t = 0.0
+	shake = maxf(shake, 0.52 if is_boss else 0.30)
+	hud.flash_damage(is_boss)
+	Audio.play("mouse_bonk")
+	var push := player.global_position - from_pos
+	push.y = 0.0
+	if push.length() < 0.05:
+		push = -player.flat_forward()
+	push = push.normalized()
+	player.velocity.x = push.x * (6.2 if is_boss else 4.0)
+	player.velocity.z = push.z * (6.2 if is_boss else 4.0)
+	player.velocity.y = maxf(player.velocity.y, 2.2)
+	if hp <= 0:
+		if Net.online:
+			# In co-op, drop half your bucket snow and get knocked down briefly instead of ending the room for everyone
+			progress.bucket = maxf(0.0, progress.bucket * 0.5)
+			hp = MAX_HP
+			_invuln_t = 3.2
+			hud.show_notification(tr("The Mouse King knocked you down!") if is_boss else tr("The mice overwhelmed you!"))
+		else:
+			if finale.enabled:
+				finale.fail_by_defeat()
+	elif is_boss:
+		hud.show_notification(tr("The Mouse King struck you! Retreat to the workshop to recover."))
+	return true
+
+
+func _update_hp(delta: float, inside: bool) -> void:
+	if _invuln_t > 0.0:
+		_invuln_t = maxf(0.0, _invuln_t - delta)
+	if inside and hp < MAX_HP and not finale.done:
+		_heal_t += delta
+		if _heal_t >= HEAL_INTERVAL:
+			_heal_t = 0.0
+			hp = mini(MAX_HP, hp + 1)
+			Audio.play("notify")
+	else:
+		_heal_t = 0.0
+
+
 func _on_finale_ended(won: bool) -> void:
 	_cancel_spotlight()
 	snowballs.cancel_charge(false)
@@ -1465,14 +1521,16 @@ func _on_finale_ended(won: bool) -> void:
 		driving.driven = false
 		driving._speed = 0.0
 	_clock_forced = _clock_view != Transform3D.IDENTITY
-	hud.show_notification(tr("Christmas is saved!") if won else tr("Midnight. The clock strikes twelve."))
+	var end_msg := tr("Christmas is saved!") if won else (
+		tr("Defeated by the Mouse King!") if finale.defeated_by_mice else tr("Midnight. The clock strikes twelve."))
+	hud.show_notification(end_msg)
 	var machines_bought := 0
 	for id in progress.owned:
 		if Catalog.is_machine(id):
 			machines_bought += 1
 	var stats := {"hours": finale.end_hours, "melted": finale.melted, "earned": finale.earned,
 		"cleared": finale.goal_progress(), "mice": events.mice_caught, "machines": machines_bought,
-		"close_call": MidnightDrama.is_close_call(finale)}
+		"close_call": MidnightDrama.is_close_call(finale), "defeated_by_mice": finale.defeated_by_mice}
 	if stats["close_call"]:
 		Audio.play("close_call")
 	if Net.online:

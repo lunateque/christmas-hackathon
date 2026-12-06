@@ -68,8 +68,10 @@ func _build() -> void:
 	title.name = "Title"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
+	var lose_sub := tr("The Mouse King and his mice broke the Nutcracker.") if stats.get("defeated_by_mice", false) \
+		else tr("The clock struck twelve and the square is still under snow.")
 	var sub := UiStyle.label(tr("The square was cleared before midnight. Konfetenburg can celebrate.") if won
-		else tr("The clock struck twelve and the square is still under snow."), UiStyle.text("medium"), 22, UiStyle.C_DIM)
+		else lose_sub, UiStyle.text("medium"), 22, UiStyle.C_DIM)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 	col.add_child(_centered(_flourish(false)))
