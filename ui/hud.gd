@@ -37,6 +37,7 @@ var _boss_count: Label
 var _boss_bar: Control
 var _raid_box: PanelContainer
 var _raid_label: Label
+var _cine_root: Control       # its own pixel view: the HUD's fades out under a cinematic, the banner must not
 var _cine_top: ColorRect
 var _cine_bot: ColorRect
 var _cine_banner: PanelContainer
@@ -406,10 +407,7 @@ func set_cinema_banner(visible_: bool, title: String = "", subtitle: String = ""
 		_cine_title.text = title
 		_cine_sub.text = subtitle
 		_cine_sub.visible = subtitle.strip_edges() != ""
-		UiStyle.set_label_color(_cine_title, UiStyle.C_BRASS_HI if gold_accent else Color("ff7a70"))
-		var sb := _cine_banner.get_theme_stylebox("panel") as StyleBoxFlat
-		if sb != null:
-			sb.border_color = UiStyle.C_BRASS_HI if gold_accent else UiStyle.C_RED
+		UiStyle.set_label_color(_cine_title, UiStyle.C_BRASS_HI if gold_accent else UiStyle.C_RED)
 		_cine_top.visible = true
 		_cine_bot.visible = true
 		_cine_banner.visible = true
@@ -882,7 +880,9 @@ func _build() -> void:
 	arrow.size = Vector2(18, 12)
 	mk.add_child(arrow)
 
-	# ---- cinematic event spotlight (widescreen bars + lower-third storybook drama banner)
+	# ---- cinematic event spotlight (widescreen bars + lower-third storybook drama banner), drawn on the same
+	# chunky pixel grid as the rest of the UI and framed with the game's brass panel
+	_cine_root = UiStyle.pixel_root(self, Control.MOUSE_FILTER_IGNORE)
 	_cine_top = ColorRect.new()
 	_cine_top.name = "CinemaTop"
 	_cine_top.color = Color(0.05, 0.04, 0.09, 0.92)
@@ -892,7 +892,7 @@ func _build() -> void:
 	_cine_top.offset_top = 0
 	_cine_top.offset_bottom = 42
 	_cine_top.visible = false
-	add_child(_cine_top)
+	_cine_root.add_child(_cine_top)
 	var top_trim := ColorRect.new()
 	top_trim.color = Color(UiStyle.C_BRASS, 0.65)
 	top_trim.anchor_left = 0.0
@@ -915,7 +915,7 @@ func _build() -> void:
 	_cine_bot.offset_top = -42
 	_cine_bot.offset_bottom = 0
 	_cine_bot.visible = false
-	add_child(_cine_bot)
+	_cine_root.add_child(_cine_bot)
 	var bot_trim := ColorRect.new()
 	bot_trim.color = Color(UiStyle.C_BRASS, 0.65)
 	bot_trim.anchor_left = 0.0
@@ -927,15 +927,7 @@ func _build() -> void:
 
 	_cine_banner = PanelContainer.new()
 	_cine_banner.name = "CinemaBanner"
-	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color(0.09, 0.06, 0.12, 0.92)
-	csb.border_color = UiStyle.C_BRASS_HI
-	csb.set_border_width_all(2)
-	csb.content_margin_left = 30
-	csb.content_margin_right = 30
-	csb.content_margin_top = 12
-	csb.content_margin_bottom = 14
-	_cine_banner.add_theme_stylebox_override("panel", csb)
+	_cine_banner.add_theme_stylebox_override("panel", UiStyle.box("panel", 26, Vector4(40, 16, 40, 20)))
 	_cine_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cine_banner.anchor_left = 0.5
 	_cine_banner.anchor_right = 0.5
@@ -946,15 +938,22 @@ func _build() -> void:
 	_cine_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_cine_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_cine_banner.visible = false
-	add_child(_cine_banner)
+	_cine_root.add_child(_cine_banner)
 	var cvb := VBoxContainer.new()
 	cvb.add_theme_constant_override("separation", 4)
 	cvb.alignment = BoxContainer.ALIGNMENT_CENTER
 	cvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cine_banner.add_child(cvb)
+	var ctitle := HBoxContainer.new()
+	ctitle.add_theme_constant_override("separation", 16)
+	ctitle.alignment = BoxContainer.ALIGNMENT_CENTER
+	ctitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cvb.add_child(ctitle)
+	ctitle.add_child(_rule(false))
 	_cine_title = UiStyle.label("", UiStyle.display(), 40, UiStyle.C_BRASS_HI)
 	_cine_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cvb.add_child(_cine_title)
+	ctitle.add_child(_cine_title)
+	ctitle.add_child(_rule(true))
 	_cine_sub = UiStyle.label("", UiStyle.text("bold"), 20, UiStyle.C_TEXT)
 	_cine_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cvb.add_child(_cine_sub)
