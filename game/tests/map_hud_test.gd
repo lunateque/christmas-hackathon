@@ -1,9 +1,8 @@
 extends "res://game/tests/play_test.gd"
-## Bug hunt: the map (M) and the HUD state, headless:
-##   godot --headless --fixed-fps 60 -s res://game/tests/hunt_map_hud.gd
-## Each check states the CORRECT behaviour; a FAIL is a confirmed bug.
+## The map (M) and the HUD state. Headless:
+##   godot --headless --fixed-fps 60 -s res://game/tests/map_hud_test.gd
 
-const TEST_SAVE := "user://hunt_map_hud_tutorial.cfg"
+const TEST_SAVE := "user://map_hud_test_tutorial.cfg"
 
 
 func _run() -> void:

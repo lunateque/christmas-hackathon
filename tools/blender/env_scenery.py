@@ -1,4 +1,4 @@
-"""Scenery for the town (environment agent): snowy firs, mountain rings, far houses with lit windows,
+"""Scenery for the town: snowy firs, mountain rings, far houses with lit windows,
 snowman, market stall, wreath, tree star, sack, hanging shop sign.
 
     Blender -b -P tools/blender/env_scenery.py -- <name> [<name> ...]     (or: all)

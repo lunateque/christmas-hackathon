@@ -1,7 +1,7 @@
 extends SceneTree
-## Bug hunt: main menu, intro, result screen, Play again / Main menu, state between sessions. Real scene changes
+## Main menu, intro, result screen, Play again / Main menu, state between sessions. Real scene changes
 ## (the menu is the current scene, like in the game).
-##   godot --headless --fixed-fps 60 -s res://game/tests/hunt_session.gd
+##   godot --headless --fixed-fps 60 -s res://game/tests/session_test.gd
 
 var fails := 0
 var checks := 0
