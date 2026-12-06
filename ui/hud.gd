@@ -37,6 +37,11 @@ var _boss_count: Label
 var _boss_bar: Control
 var _raid_box: PanelContainer
 var _raid_label: Label
+var _race_box: PanelContainer
+var _race_place: Label
+var _race_gap: Label
+var _race_key := ""
+var _race_place_n := 0
 
 var _bar_value := 0.0      # shown fraction (eases toward target)
 var _bar_target := 0.0
@@ -292,6 +297,32 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0, urgent: b
 	UiStyle.set_label_color(_clock_pct, UiStyle.C_BRASS_HI if pct >= 100 else UiStyle.C_TEXT)
 
 
+## The party race, top right under the acorns (co-op only): "Place 2 of 4" and the gap to the next one.
+## The plate bumps when the place changes, brass when it is first.
+func set_race(visible_: bool, place: int = 0, total: int = 0, gap: String = "") -> void:
+	_build()
+	_race_box.visible = visible_ and not _map_open
+	if not visible_:
+		_race_key = ""
+		_race_place_n = 0
+		return
+	var key := "%d|%d|%s" % [place, total, gap]
+	if key == _race_key:
+		return
+	_race_key = key
+	_race_place.text = tr("Place %d of %d") % [place, total]
+	UiStyle.set_label_color(_race_place, UiStyle.C_BRASS_HI if place == 1 else UiStyle.C_TEXT)
+	_race_gap.text = gap
+	_race_gap.visible = gap != ""
+	if _race_place_n != 0 and place != _race_place_n:
+		_pulse(_race_box, 1.12 if place < _race_place_n else 1.05)
+	_race_place_n = place
+
+
+func race_visible() -> bool:
+	return _race_box != null and _race_box.visible
+
+
 ## While the map is open the note and the notifications step aside (they would cover the map's corner).
 ## One beat of the clock in the last minute before midnight; `strong` in the last ten seconds.
 func beat_clock(strong: bool) -> void:
@@ -372,6 +403,8 @@ func set_map_open(open: bool) -> void:
 	_tutorial.hidden_by_map = open
 	_tutorial.modulate.a = 0.0 if open else 1.0
 	_toasts.visible = not open
+	if _race_box != null and _race_key != "":
+		_race_box.visible = not open
 	_sync_top_alerts()
 
 
@@ -457,6 +490,8 @@ func _marker_zones() -> Array[Rect2]:
 	if _tutorial.visible:
 		zones.append(_tutorial.card_rect())
 	zones.append(_plate.get_rect())
+	if _race_box != null and _race_box.visible:
+		zones.append(_race_box.get_rect())
 	if _clock_box.visible:
 		zones.append(_clock_box.get_rect())
 	if _boss_box != null and _boss_box.visible:
@@ -575,6 +610,32 @@ func _build() -> void:
 	_plate_delta.size = Vector2(182, 26)
 	_plate_delta.modulate.a = 0.0
 	delta_holder.add_child(_plate_delta)
+
+	# ---- the party race, top right under the acorns (co-op only)
+	_race_box = PanelContainer.new()
+	_race_box.name = "Race"
+	_race_box.add_theme_stylebox_override("panel", _plate_box())
+	_race_box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_race_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_race_box.anchor_left = 1.0
+	_race_box.anchor_right = 1.0
+	_race_box.offset_right = -MARGIN.x
+	_race_box.offset_left = -MARGIN.x - 170
+	_race_box.offset_top = MARGIN.y + 76
+	_race_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_race_box.visible = false
+	_root.add_child(_race_box)
+	var rvb := VBoxContainer.new()
+	rvb.add_theme_constant_override("separation", 0)
+	rvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_race_box.add_child(rvb)
+	_race_place = UiStyle.label("", UiStyle.display(), 24)
+	_race_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rvb.add_child(_race_place)
+	_race_gap = UiStyle.label("", UiStyle.text("bold"), 16, UiStyle.C_DIM)
+	_race_gap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_race_gap.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED     # carries a player's name
+	rvb.add_child(_race_gap)
 
 	# ---- key prompts, bottom-left
 	_prompts = HBoxContainer.new()

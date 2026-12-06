@@ -128,6 +128,9 @@ func _valid_entry(e) -> Variant:
 		"hours": hours, "cleared": cleared, "date": str(e.get("date", "")).substr(0, 10)}
 	for k in ["melted", "earned", "mice", "machines"]:
 		out[k] = maxf(0.0, float(e.get(k, 0.0)))
+	var party := clampi(int(e.get("party", 0)), 0, 16)     # a party's run: how many played (the race winner's name)
+	if party > 1:
+		out["party"] = party
 	return out
 
 

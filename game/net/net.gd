@@ -33,6 +33,7 @@ var blitz := false
 var session_seconds := Catalog.MIDNIGHT_SECONDS
 var last_error := ""
 var session_stats := {}       # id -> {snow, hits, taken, stolen}, kept by the room
+var stats_count := 0          # bumped on every session_stats from the room (the party race redraws on it)
 var _clock := 0.0             # the room's session time at _clock_at
 var _clock_at := -1.0
 var host: Node                # RoomHost in the room role
@@ -369,5 +370,6 @@ func sb_hits(victim: int, thrower: int, spilled: float) -> void:
 @rpc("authority", "reliable")
 func stats(clock: float, data: Dictionary) -> void:
 	session_stats = data
+	stats_count += 1
 	_clock = clock
 	_clock_at = Time.get_ticks_msec() / 1000.0
