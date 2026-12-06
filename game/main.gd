@@ -200,8 +200,8 @@ func _ready() -> void:
 		warm.name = "Warmup"
 		add_child(warm)
 		warm.setup(self)
-	# the test scripts play longer than a session and turn it on themselves; online has no shared timer yet
-	finale.enabled = Intro.wanted() and not Net.online
+	# the test scripts play longer than a session and turn it on themselves
+	finale.enabled = Intro.wanted()
 	finale.ended.connect(_on_finale_ended)
 	_clock_view = _make_clock_view()
 	audio = Audio.new()
@@ -1162,6 +1162,15 @@ func _on_finale_ended(won: bool) -> void:
 			machines_bought += 1
 	var stats := {"hours": finale.end_hours, "melted": finale.melted, "earned": finale.earned,
 		"cleared": finale.goal_progress(), "mice": events.mice_caught, "machines": machines_bought}
+	if Net.online:
+		var names := {}
+		for id in Net.players:
+			names[int(id)] = str(Net.players[id]["name"])
+		stats["titles"] = Titles.coop(Net.session_stats, names)
+		stats["online"] = true
+	else:
+		stats["titles"] = Titles.solo({"won": won, "cleared": finale.goal_progress(), "melted": finale.melted,
+			"stolen": events.stolen, "hits": snowballs.hits, "thrown": snowballs.thrown}, Net.player_name())
 	# a solo session goes on the records board by the workshop door (online has no shared clock yet)
 	if not Net.online:
 		var e := stats.duplicate()
