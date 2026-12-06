@@ -22,6 +22,7 @@ var session_seconds := Catalog.MIDNIGHT_SECONDS
 var time := 0.0                # seconds of play counted so far
 var done := false
 var won := false
+var defeated_by_mice := false
 var start_volume := 0.0        # m3 of snow in the SnowArea at the start
 var cleared := 0.0             # share of start_volume gone, 0..1
 var melted := 0.0              # snow units this player brought to the furnace
@@ -149,13 +150,22 @@ func _on_paid(acorns: int, units: float, owner: int) -> void:
 	earned += maxi(acorns, 0)
 
 
+func fail_by_defeat() -> void:
+	if done or not enabled:
+		return
+	defeated_by_mice = true
+	Audio.play("boss_arrive")
+	Audio.play("mouse_bonk")
+	_end(false)
+
+
 func _end(win: bool) -> void:
 	done = true
 	won = win
 	end_hours = hours()
 	if win:
 		Audio.play("bells_win")
-	else:
+	elif not defeated_by_mice:
 		# the strokes belong to this node: they stop with the session (Play again, Main menu)
 		var t := Timer.new()
 		t.wait_time = TOLL_GAP

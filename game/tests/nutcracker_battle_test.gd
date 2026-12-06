@@ -8,7 +8,7 @@ func _run() -> void:
 	while not main.ready_done:
 		await process_frame
 	await bot.frames(10)
-	for step in [_tree_raid_and_defense, _mouse_king_boss, _schedule_and_story]:
+	for step in [_tree_raid_and_defense, _mouse_king_boss, _schedule_and_story, _hp_and_defeat]:
 		print("\n== ", step.get_method())
 		await step.call()
 	print("\nchecks: %d, failures: %d" % [bot.checks, bot.failures.size()])
@@ -333,3 +333,44 @@ func _schedule_and_story() -> void:
 		var alert := TranslationServer.translate("Mice are raiding the Tree!")
 		bot.check(alert != "" and (lang == "en" or alert != "Mice are raiding the Tree!"), "%s tree raid alert translated (%s)" % [lang, alert])
 	TranslationServer.set_locale("en")
+
+
+func _hp_and_defeat() -> void:
+	main.hp = main.MAX_HP
+	main._invuln_t = 0.0
+	var out_spot: Vector3 = main.world.marker("PlayerSpawn").origin + Vector3.UP * 0.2
+	bot.player().place(Transform3D(Basis.IDENTITY, out_spot))
+	await bot.frames(2)
+	bot.check(main.damage_player(1, out_spot + Vector3(0, 0, -1.5), true), "boss hit damages player on foot")
+	bot.check(main.hp == main.MAX_HP - 1, "hp decremented to %d" % main.hp)
+	bot.check(not main.damage_player(1, out_spot + Vector3(0, 0, -1.5), true), "invuln blocks immediate repeat hit")
+
+	# No damage indoors + workshop recovers hearts
+	var in_spot: Vector3 = main.world.marker("ShopCounter").origin + Vector3(0, 0.2, 1.4)
+	bot.player().place(Transform3D(Basis.IDENTITY, in_spot))
+	main._invuln_t = 0.0
+	await bot.frames(2)
+	bot.check(not main.damage_player(1, in_spot + Vector3(0, 0, -1), false), "player is safe inside workshop")
+	main._update_hp(main.HEAL_INTERVAL + 0.1, true)
+	bot.check(main.hp == main.MAX_HP, "workshop restores hp back to %d" % main.hp)
+
+	# Co-op reaching 0 HP knocks down & spills half bucket without ending the shared room
+	bot.player().place(Transform3D(Basis.IDENTITY, out_spot))
+	await bot.frames(2)
+	root.get_node("Net").online = true
+	main.progress.bucket = 20.0
+	main.hp = 1
+	main._invuln_t = 0.0
+	main.damage_player(1, out_spot + Vector3(0, 0, -1.5), true)
+	bot.check(not main.finale.done and main.hp == main.MAX_HP and main.progress.bucket <= 10.1,
+		"co-op 0 hp spills half bucket and recovers without ending room")
+	root.get_node("Net").online = false
+
+	# Solo reaching 0 HP triggers defeat-by-mice finale
+	main.finale.enabled = true
+	main.hp = 1
+	main._invuln_t = 0.0
+	main.damage_player(1, out_spot + Vector3(0, 0, -1.5), true)
+	bot.check(main.finale.done and not main.finale.won and main.finale.defeated_by_mice,
+		"solo 0 hp ends session as defeated_by_mice")
+	main.finale.enabled = false

@@ -49,6 +49,13 @@ var _race_place: Label
 var _race_gap: Label
 var _race_key := ""
 var _race_place_n := 0
+var _hp_box: PanelContainer
+var _hp_draw: Control
+var _hp_cur := 5
+var _hp_max := 5
+var _hp_hurt := false
+var _dmg_flash: ColorRect
+var _dmg_tween: Tween
 
 var _bar_value := 0.0      # shown fraction (eases toward target)
 var _bar_target := 0.0
@@ -335,6 +342,36 @@ func race_visible() -> bool:
 	return _race_box != null and _race_box.visible
 
 
+func set_hp(cur: int, max_hp: int = 5, hurt: bool = false) -> void:
+	_build()
+	var prev := _hp_cur
+	_hp_max = maxi(1, max_hp)
+	_hp_cur = clampi(cur, 0, _hp_max)
+	_hp_hurt = hurt
+	if _hp_box != null:
+		_hp_box.visible = not _map_open
+	if _hp_draw != null:
+		_hp_draw.queue_redraw()
+	if _hp_cur < prev and _hp_box != null:
+		_pulse(_hp_box, 1.14)
+
+
+func flash_damage(heavy: bool = false) -> void:
+	_build()
+	if _dmg_flash == null:
+		return
+	if _dmg_tween != null:
+		_dmg_tween.kill()
+	_dmg_flash.color = Color(0.78, 0.07, 0.12, 0.44 if heavy else 0.28)
+	_dmg_flash.visible = true
+	if is_inside_tree():
+		_dmg_tween = create_tween()
+		_dmg_tween.tween_property(_dmg_flash, "color:a", 0.0, 0.36 if heavy else 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_dmg_tween.tween_callback(func(): _dmg_flash.visible = false)
+	else:
+		_dmg_flash.visible = false
+
+
 ## While the map is open the note and the notifications step aside (they would cover the map's corner).
 ## One beat of the clock in the last minute before midnight; `strong` in the last ten seconds.
 func beat_clock(strong: bool) -> void:
@@ -477,6 +514,8 @@ func set_map_open(open: bool) -> void:
 	_toasts.visible = not open
 	if _race_box != null and _race_key != "":
 		_race_box.visible = not open
+	if _hp_box != null:
+		_hp_box.visible = not open
 	_sync_top_alerts()
 
 
@@ -721,6 +760,45 @@ func _build() -> void:
 	_prompts.offset_top = -MARGIN.y - 4 - 32
 	_prompts.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_root.add_child(_prompts)
+
+	# ---- player health hearts, bottom-right (clear of acorns, race box, and prompts)
+	_hp_box = PanelContainer.new()
+	_hp_box.name = "Health"
+	var hsb := StyleBoxFlat.new()
+	hsb.bg_color = Color(0.08, 0.05, 0.11, 0.80)
+	hsb.border_color = Color(UiStyle.C_BRASS, 0.72)
+	hsb.set_border_width_all(2)
+	hsb.content_margin_left = 12
+	hsb.content_margin_right = 12
+	hsb.content_margin_top = 8
+	hsb.content_margin_bottom = 8
+	_hp_box.add_theme_stylebox_override("panel", hsb)
+	_hp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_box.anchor_left = 1.0
+	_hp_box.anchor_right = 1.0
+	_hp_box.anchor_top = 1.0
+	_hp_box.anchor_bottom = 1.0
+	_hp_box.offset_right = -MARGIN.x
+	_hp_box.offset_left = -MARGIN.x - 134
+	_hp_box.offset_bottom = -MARGIN.y - 4
+	_hp_box.offset_top = -MARGIN.y - 40
+	_hp_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_hp_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_root.add_child(_hp_box)
+	_hp_draw = Control.new()
+	_hp_draw.custom_minimum_size = Vector2(106, 18)
+	_hp_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_draw.draw.connect(_draw_hearts)
+	_hp_box.add_child(_hp_draw)
+
+	# ---- damage red flash overlay
+	_dmg_flash = ColorRect.new()
+	_dmg_flash.name = "DamageFlash"
+	_dmg_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dmg_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dmg_flash.color = Color(0.78, 0.07, 0.12, 0.0)
+	_dmg_flash.visible = false
+	add_child(_dmg_flash)
 
 	# ---- notifications, left under the objective
 	_toasts = VBoxContainer.new()
@@ -1015,6 +1093,33 @@ func _draw_bar() -> void:
 		_obj_bar.draw_rect(Rect2(x + 4, y - 2, 2, 8), UiStyle.C_BRASS)
 		_obj_bar.draw_rect(Rect2(x + 2, y, 6, 4), UiStyle.C_BRASS)
 		_obj_bar.draw_rect(Rect2(x + 4, y, 2, 2), UiStyle.C_BRASS_HI)
+
+
+func _draw_hearts() -> void:
+	var n := maxi(1, _hp_max)
+	var step := 22.0
+	var x0 := floorf((_hp_draw.size.x - (n * step - 4.0)) * 0.5 / 2.0) * 2.0
+	var ink := UiStyle.C_INK
+	for i in n:
+		var x := x0 + float(i) * step
+		var on := i < _hp_cur
+		var fill := Color("e84552") if on else Color(0.24, 0.18, 0.28, 0.55)
+		var hi := Color("ff9aa2") if on else Color(0.32, 0.25, 0.36, 0.45)
+		if on and _hp_hurt:
+			fill = Color("ff707a")
+		# Crisp 16x14 pixel heart on the 2-unit grid
+		_hp_draw.draw_rect(Rect2(x + 2, 0, 4, 2), ink)
+		_hp_draw.draw_rect(Rect2(x + 10, 0, 4, 2), ink)
+		_hp_draw.draw_rect(Rect2(x, 2, 16, 6), ink)
+		_hp_draw.draw_rect(Rect2(x + 2, 8, 12, 2), ink)
+		_hp_draw.draw_rect(Rect2(x + 4, 10, 8, 2), ink)
+		_hp_draw.draw_rect(Rect2(x + 6, 12, 4, 2), ink)
+		_hp_draw.draw_rect(Rect2(x + 2, 2, 4, 4), fill)
+		_hp_draw.draw_rect(Rect2(x + 10, 2, 4, 4), fill)
+		_hp_draw.draw_rect(Rect2(x + 2, 4, 12, 4), fill)
+		_hp_draw.draw_rect(Rect2(x + 4, 8, 8, 2), fill)
+		_hp_draw.draw_rect(Rect2(x + 6, 10, 4, 2), fill)
+		_hp_draw.draw_rect(Rect2(x + 4, 2, 2, 2), hi)
 
 
 func _draw_boss_crowns() -> void:
