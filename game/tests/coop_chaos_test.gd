@@ -8,7 +8,7 @@ func _run() -> void:
 		await process_frame
 	await bot.frames(10)
 	for step in [_titles, _snowball_mouse, _snowball_hit, _snowball_knockdown, _snowball_giant_charge,
-			_snowball_charge_cancel_on_hit, _remote_knockdown_and_charge, _result_screen]:
+			_snowball_giant_vs_boss, _snowball_charge_cancel_on_hit, _remote_knockdown_and_charge, _result_screen]:
 		print("\n== ", step.get_method())
 		await step.call()
 	print("\nchecks: %d, failures: %d" % [bot.checks, bot.failures.size()])
@@ -164,6 +164,51 @@ func _snowball_giant_charge() -> void:
 	bot.check(p.bucket <= 10.5, "giant snowball spills ~55%% of bucket (%.1f left of 20)" % p.bucket)
 	await bot.seconds(1.8)
 	bot.check(not sb.stunned() and not sb.knocked_down(), "recovered from giant snowball hit")
+
+
+func _snowball_giant_vs_boss() -> void:
+	var sb = main.snowballs
+	var ev: Events = main.events
+	var me := bot.player()
+	# Giant charged snowball knocks out a mouse thief too.
+	ev.start("thieves")
+	await bot.frames(2)
+	var m: MouseThief = ev.thieves[0]
+	var t_spot := me.global_position + me.flat_forward() * 5.0
+	t_spot.y = main.snow.depth_at(t_spot.x, t_spot.z) + 0.05
+	m.global_position = t_spot
+	for o in ev.thieves:
+		if o != m:
+			o.age = Events.THIEF_GIVE_UP + 1.0
+	var caught0: int = ev.mice_caught
+	var hits0: int = sb.hits
+	var launch_pos := me.global_position + Vector3.UP * 1.4
+	sb.launch(sb._me(), launch_pos, (t_spot + Vector3.UP * 0.35 - launch_pos).normalized() * 14.0, 1.0)
+	var end := bot.game_time() + 1.5
+	while bot.game_time() < end and ev.mice_caught == caught0:
+		m.global_position = t_spot
+		await bot.frames(1)
+	bot.check(ev.mice_caught == caught0 + 1 and sb.hits == hits0 + 1, "giant charged snowball knocks out mouse thief")
+	for o in ev.thieves.duplicate():
+		ev._remove(o)
+	# Giant charged snowball hits the Mouse King boss and knocks off a crown.
+	ev.start("mouse_king")
+	await bot.frames(2)
+	var mk = ev.mouse_king
+	var b_spot := me.global_position + me.flat_forward() * 6.0
+	b_spot.y = main.snow.depth_at(b_spot.x, b_spot.z)
+	mk.global_position = b_spot
+	var crowns0: int = ev.boss_crowns()
+	var hits1: int = sb.hits
+	sb.launch(sb._me(), launch_pos, (b_spot + Vector3.UP * 1.35 - launch_pos).normalized() * 14.0, 1.0)
+	var end2 := bot.game_time() + 1.8
+	while bot.game_time() < end2 and ev.boss_crowns() == crowns0:
+		mk.global_position = b_spot
+		await bot.frames(1)
+	bot.check(ev.boss_crowns() == crowns0 - 1 and sb.hits == hits1 + 1,
+		"giant charged snowball hits Mouse King and knocks off a crown (%d -> %d)" % [crowns0, ev.boss_crowns()])
+	mk.park()
+	await bot.frames(2)
 
 
 func _snowball_charge_cancel_on_hit() -> void:
