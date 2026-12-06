@@ -18,7 +18,7 @@ signal belt_bucket(owner: int, units: float, look: String)
 signal belt_feed(owner: int, units: float)
 signal firework(owner: int, origin: Vector3, vel: Vector3)
 signal dazed_report(victim: int, thrower: int, blocked: bool)
-signal snowball(owner: int, origin: Vector3, vel: Vector3)
+signal snowball(owner: int, origin: Vector3, vel: Vector3, charge: float)
 signal snowball_hit(victim: int, thrower: int, spilled: float)
 
 const SERVER_SCENE := "res://scenes/server.tscn"
@@ -201,9 +201,9 @@ func send_dazed(thrower: int, blocked: bool) -> void:
 		dz.rpc(thrower, blocked)
 
 
-func send_snowball(origin: Vector3, vel: Vector3) -> void:
+func send_snowball(origin: Vector3, vel: Vector3, charge := 0.0) -> void:
 	if online and in_game:
-		sb.rpc_id(1, origin, vel)
+		sb.rpc_id(1, origin, vel, clampf(charge, 0.0, 1.0))
 
 
 func send_snowball_hit(thrower: int, spilled: float) -> void:
@@ -295,9 +295,9 @@ func dz(thrower: int, blocked: bool) -> void:
 
 
 @rpc("any_peer", "reliable")
-func sb(origin: Vector3, vel: Vector3) -> void:
+func sb(origin: Vector3, vel: Vector3, charge := 0.0) -> void:
 	if host != null:
-		host.on_snowball(multiplayer.get_remote_sender_id(), origin, vel)
+		host.on_snowball(multiplayer.get_remote_sender_id(), origin, vel, charge)
 
 
 @rpc("any_peer", "reliable")
@@ -357,8 +357,8 @@ func hatch(owner: int, units: float) -> void:
 
 
 @rpc("authority", "reliable")
-func sb_fly(owner: int, origin: Vector3, vel: Vector3) -> void:
-	snowball.emit(owner, origin, vel)
+func sb_fly(owner: int, origin: Vector3, vel: Vector3, charge := 0.0) -> void:
+	snowball.emit(owner, origin, vel, clampf(charge, 0.0, 1.0))
 
 
 @rpc("authority", "reliable")

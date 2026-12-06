@@ -21,6 +21,7 @@ static func build(seated := false) -> Node3D:
 	var hip_y := 0.12 if seated else HIP_Y
 	for side in [-1.0, 1.0]:
 		var leg := Node3D.new()
+		leg.name = "LegL" if side < 0.0 else "LegR"
 		leg.position = Vector3(0.09 * side, hip_y, 0.0)
 		if seated:
 			# Right leg straight along the ground, left knee drawn up a little.
@@ -45,6 +46,7 @@ static func build(seated := false) -> Node3D:
 	for side in [-1.0, 1.0]:
 		_box(upper, Vector3(0.16, 0.06, 0.3), Vector3(0.25 * side, 0.54, 0), BRASS)  # epaulette
 		var arm := Node3D.new()
+		arm.name = "ArmL" if side < 0.0 else "ArmR"
 		arm.position = Vector3(0.3 * side, 0.5, 0)
 		arm.rotation_degrees = Vector3(-30.0, 0.0, 12.0 * side) if seated else Vector3.ZERO
 		upper.add_child(arm)
@@ -52,26 +54,34 @@ static func build(seated := false) -> Node3D:
 		_box(arm, Vector3(0.13, 0.05, 0.15), Vector3(0, -0.38, 0), BRASS)        # cuff
 		_box(arm, Vector3(0.11, 0.1, 0.12), Vector3(0, -0.46, 0), CREAM)         # glove
 	# Head: big wooden face, white moustache over a square jaw with teeth, black eyes.
-	_box(upper, Vector3(0.30, 0.30, 0.28), Vector3(0, 0.69, 0), SKIN)
-	_box(upper, Vector3(0.26, 0.07, 0.05), Vector3(0, 0.62, -0.155), CREAM)      # moustache
-	_box(upper, Vector3(0.2, 0.1, 0.04), Vector3(0, 0.55, -0.15), CREAM)         # jaw
-	_box(upper, Vector3(0.16, 0.025, 0.02), Vector3(0, 0.56, -0.172), INK)       # mouth
+	var head := Node3D.new()
+	head.name = "Head"
+	head.position = Vector3(0, 0.54, 0)
+	upper.add_child(head)
+	_box(head, Vector3(0.30, 0.30, 0.28), Vector3(0, 0.15, 0), SKIN)
+	_box(head, Vector3(0.26, 0.07, 0.05), Vector3(0, 0.08, -0.155), CREAM)       # moustache
+	_box(head, Vector3(0.2, 0.1, 0.04), Vector3(0, 0.01, -0.15), CREAM)          # jaw
+	_box(head, Vector3(0.16, 0.025, 0.02), Vector3(0, 0.02, -0.172), INK)        # mouth
 	for side in [-1.0, 1.0]:
-		_box(upper, Vector3(0.05, 0.04, 0.02), Vector3(0.07 * side, 0.73, -0.145), INK)       # eye
-		_box(upper, Vector3(0.07, 0.015, 0.02), Vector3(0.07 * side, 0.765, -0.145), WOOD)    # brow
-		_box(upper, Vector3(0.05, 0.04, 0.01), Vector3(0.1 * side, 0.665, -0.142), Color("d9787a"))  # cheek
-	_box(upper, Vector3(0.05, 0.08, 0.06), Vector3(0, 0.68, -0.16), SKIN)        # nose
+		_box(head, Vector3(0.05, 0.04, 0.02), Vector3(0.07 * side, 0.19, -0.145), INK)       # eye
+		_box(head, Vector3(0.07, 0.015, 0.02), Vector3(0.07 * side, 0.225, -0.145), WOOD)    # brow
+		_box(head, Vector3(0.05, 0.04, 0.01), Vector3(0.1 * side, 0.125, -0.142), Color("d9787a"))  # cheek
+	_box(head, Vector3(0.05, 0.08, 0.06), Vector3(0, 0.14, -0.16), SKIN)         # nose
 	# Tall shako with a brass band and badge.
-	_box(upper, Vector3(0.34, 0.05, 0.32), Vector3(0, 0.86, 0), BRASS)
-	_box(upper, Vector3(0.32, 0.38, 0.30), Vector3(0, 1.07, 0), INK)
-	_box(upper, Vector3(0.335, 0.04, 0.315), Vector3(0, 1.22, 0), BRASS)
-	_box(upper, Vector3(0.1, 0.1, 0.02), Vector3(0, 1.04, -0.16), BRASS)
-	_box(upper, Vector3(0.24, 0.03, 0.08), Vector3(0, 0.86, -0.18), INK)         # visor
+	_box(head, Vector3(0.34, 0.05, 0.32), Vector3(0, 0.32, 0), BRASS)
+	_box(head, Vector3(0.32, 0.38, 0.30), Vector3(0, 0.53, 0), INK)
+	_box(head, Vector3(0.335, 0.04, 0.315), Vector3(0, 0.68, 0), BRASS)
+	_box(head, Vector3(0.1, 0.1, 0.02), Vector3(0, 0.50, -0.16), BRASS)
+	_box(head, Vector3(0.24, 0.03, 0.08), Vector3(0, 0.32, -0.18), INK)          # visor
 	# Wind-up key in his back.
-	_box(upper, Vector3(0.05, 0.05, 0.16), Vector3(0, 0.32, 0.22), BRASS)
-	_box(upper, Vector3(0.05, 0.12, 0.04), Vector3(0, 0.32, 0.31), BRASS)
+	var wind_key := Node3D.new()
+	wind_key.name = "WindKey"
+	wind_key.position = Vector3(0, 0.32, 0.22)
+	upper.add_child(wind_key)
+	_box(wind_key, Vector3(0.05, 0.05, 0.16), Vector3(0, 0.0, 0.0), BRASS)
+	_box(wind_key, Vector3(0.05, 0.12, 0.04), Vector3(0, 0.0, 0.09), BRASS)
 	for side in [-1.0, 1.0]:
-		_box(upper, Vector3(0.05, 0.1, 0.1), Vector3(0, 0.32 + 0.1 * side, 0.33), BRASS)
+		_box(wind_key, Vector3(0.05, 0.1, 0.1), Vector3(0, 0.1 * side, 0.11), BRASS)
 	return root
 
 

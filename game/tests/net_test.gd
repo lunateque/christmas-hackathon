@@ -125,11 +125,19 @@ func _run() -> void:
 		var aim: Vector3 = main.remotes.position_of(b_id) + Vector3.UP * 0.9
 		var from := aim + Vector3(0.0, 0.3, 2.5)
 		var vel := (aim - from).normalized() * 16.0
-		main.snowballs.launch(net.my_id(), from, vel)
-		net.send_snowball(from, vel)
+		main.snowballs.launch(net.my_id(), from, vel, 0.0)
+		net.send_snowball(from, vel, 0.0)
 		check(await wait_for(func(): return balls.any(func(r): return r[0] == b_id and r[1] == net.my_id()), 10.0),
 			"the room reports my snowball hit (%s)" % str(balls))
-		check(await wait_for(func(): return float(net.session_stats.get(net.my_id(), {}).get("hits", 0)) >= 2.0, 5.0),
+		await sleep(2.0)   # B recovers, then A sends a full-charge giant snowball
+		var aim2: Vector3 = main.remotes.position_of(b_id) + Vector3.UP * 0.9
+		var big_from := aim2 + Vector3(0.0, 0.35, 2.5)
+		var big_vel := (aim2 - big_from).normalized() * 14.0
+		main.snowballs.launch(net.my_id(), big_from, big_vel, 1.0)
+		net.send_snowball(big_from, big_vel, 1.0)
+		check(await wait_for(func(): return balls.size() >= 2, 10.0),
+			"the room reports my giant snowball hit (%s)" % str(balls))
+		check(await wait_for(func(): return float(net.session_stats.get(net.my_id(), {}).get("hits", 0)) >= 3.0, 5.0),
 			"the room counts my hits (%s)" % str(net.session_stats))
 		check(net.room_time() > 5.0, "the room clock runs (%.1f)" % net.room_time())
 		await sleep(8.0)   # let B finish its checks before the room goes
@@ -141,9 +149,15 @@ func _run() -> void:
 		await sleep(6.0)
 		check(main.progress.acorns == 0, "not paid for the other player's bucket (%d)" % main.progress.acorns)
 		check(await wait_for(func(): return main.fireworks.times_dazed > 0, 15.0), "dazed by the other player's firework")
+		var got_big := [false]
+		net.snowball.connect(func(_o: int, _p: Vector3, _v: Vector3, ch: float):
+			if ch >= 0.95:
+				got_big[0] = true)
 		main.progress.bucket = 10.0
 		check(await wait_for(func(): return main.snowballs.times_hit > 0, 20.0), "hit by the other player's snowball")
 		check(main.progress.bucket < 10.0, "the snowball spilled part of the bucket (%.1f left)" % main.progress.bucket)
+		check(await wait_for(func(): return got_big[0] and main.snowballs.times_hit >= 2, 20.0), "received synced giant snowball over network")
+		check(main.snowballs.knocked_down() or main.snowballs.knockdowns > 0, "giant snowball knocked me down over network")
 		var other: Dictionary = main.remotes._avatars.values()[0]
 		check(await wait_for(func(): return other["sled"] != null and other["machines"].has("snowplow"), 15.0),
 			"sees the other player's sled and snowplow")

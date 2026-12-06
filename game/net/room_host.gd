@@ -250,12 +250,13 @@ func on_dazed(victim: int, thrower: int, blocked: bool) -> void:
 		_add(victim, "taken", 1)
 
 
-func on_snowball(id: int, origin: Vector3, vel: Vector3) -> void:
-	if not started or not players.has(id) or not origin.is_finite() or not vel.is_finite():
+func on_snowball(id: int, origin: Vector3, vel: Vector3, charge := 0.0) -> void:
+	if not started or not players.has(id) or not origin.is_finite() or not vel.is_finite() or is_nan(charge) or is_inf(charge):
 		return
+	var c := clampf(charge, 0.0, 1.0)
 	for other in players:
 		if other != id:
-			Net.sb_fly.rpc_id(other, id, origin, vel)
+			Net.sb_fly.rpc_id(other, id, origin, vel, c)
 
 
 func on_snowball_hit(victim: int, thrower: int, spilled: float) -> void:
