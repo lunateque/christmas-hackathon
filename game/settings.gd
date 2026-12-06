@@ -68,11 +68,11 @@ static func _set_bus(bus_name: String, linear: float) -> void:
 
 ## Tests compare English text, so headless runs stay in English.
 static func language() -> String:
+	if DisplayServer.get_name() == "headless":
+		return "en"
 	var lang := str(values.get("language", ""))
 	if lang in LANGUAGES:
 		return lang
-	if DisplayServer.get_name() == "headless":
-		return "en"
 	var os_lang := OS.get_locale_language()
 	return os_lang if os_lang in LANGUAGES else "en"
 

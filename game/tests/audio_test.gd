@@ -48,14 +48,15 @@ func _files() -> void:
 		used[menu_sfx[k]] = true
 	used["music_bed"] = true
 	used["amb_wind"] = true
+	used["fw_whistle"] = true   # loaded directly by game/fireworks.gd
 	var missing := []
 	for f in used:
-		if not ResourceLoader.exists(Audio.DIR + f + ".ogg"):
+		if not ResourceLoader.exists(Audio.DIR + f + ".ogg") and not ResourceLoader.exists(Audio.DIR + f + ".wav"):
 			missing.append(f)
 	bot.check(missing.is_empty(), "every referenced sound file exists (missing %s)" % [missing])
 	var on_disk := []
 	for f in DirAccess.get_files_at(Audio.DIR):
-		if f.ends_with(".ogg"):
+		if f.ends_with(".ogg") or f.ends_with(".wav"):
 			on_disk.append(f.get_basename())
 	var unused := []
 	for f in on_disk:

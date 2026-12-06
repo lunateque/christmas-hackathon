@@ -121,12 +121,13 @@ func _run() -> void:
 	check(shop._state(cat[1]) == "equipped", "refresh -> equipped")
 	_key(KEY_E)
 	check(shop._tab == 1 and shop._row_items.size() == 1, "E -> transport")
-	_key(KEY_E); _key(KEY_E)
+	for i in Shop.TABS.size() - 1:
+		_key(KEY_E)
 	check(shop._tab == 0, "E wraps")
 	_key(KEY_Q)
-	check(shop._tab == 2, "Q wraps back")
+	check(shop._tab == Shop.TABS.size() - 1, "Q wraps back")
 	# mouse goes through the pixel SubViewport: click the Buy button of an affordable item
-	_key(KEY_E)   # tab 2 -> back to tools (tab 0)
+	_key(KEY_E)   # last tab -> back to tools (tab 0)
 	shop.refresh(5000, {"shovel": true, "scraper": true}, "scraper")
 	shop._catalog[2]["price"] = 10   # make the bulldozer affordable
 	shop._set_sel(2)
@@ -139,7 +140,7 @@ func _run() -> void:
 	check(got.buy.size() == before + 1 and got.buy[-1] == "bulldozer", "mouse click on Buy through the SubViewport")
 	_click(shop._rows[0].get_global_rect().get_center())
 	check(shop._sel == 0, "mouse click selects a row")
-	_key(KEY_Q)
+	_key(KEY_E); _key(KEY_E)   # upgrades tab
 	shop.refresh(999999, {"bucket_1": true}, "")
 	check(shop._state(cat[4]) == "owned", "owned non-equippable upgrade")
 	for i in 30:
