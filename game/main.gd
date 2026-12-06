@@ -76,6 +76,7 @@ var tutorial: Tutorial
 var machine_tips: MachineTips
 var tips_enabled := false      # the machine notes run in a real game, not in the tests
 var finale: Finale
+var drama: MidnightDrama
 var events: Events
 var fireworks: Fireworks         # the firework pranks (G)
 var npcs: Npcs                   # the townsfolk (E to talk)
@@ -182,6 +183,10 @@ func _ready() -> void:
 	finale.name = "Finale"
 	add_child(finale)
 	finale.setup(self)
+	drama = MidnightDrama.new()
+	drama.name = "MidnightDrama"
+	add_child(drama)
+	drama.setup(self)
 	events = Events.new()
 	events.name = "Events"
 	add_child(events)
@@ -422,6 +427,7 @@ func _process(delta: float) -> void:
 	machine_tips.update(delta)
 	finale.update(delta)
 	events.update(delta)
+	drama.update(delta)
 	fireworks.update(delta)
 	npcs.update(delta)
 	_update_clock_look(delta)
@@ -1160,7 +1166,10 @@ func _on_finale_ended(won: bool) -> void:
 		if Catalog.is_machine(id):
 			machines_bought += 1
 	var stats := {"hours": finale.end_hours, "melted": finale.melted, "earned": finale.earned,
-		"cleared": finale.goal_progress(), "mice": events.mice_caught, "machines": machines_bought}
+		"cleared": finale.goal_progress(), "mice": events.mice_caught, "machines": machines_bought,
+		"close_call": MidnightDrama.is_close_call(finale)}
+	if stats["close_call"]:
+		Audio.play("close_call")
 	# a solo session goes on the records board by the workshop door (online has no shared clock yet)
 	if not Net.online:
 		var e := stats.duplicate()

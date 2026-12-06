@@ -276,6 +276,15 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0) -> void:
 
 
 ## While the map is open the note and the notifications step aside (they would cover the map's corner).
+## One beat of the clock in the last minute before midnight; `strong` in the last ten seconds.
+func beat_clock(strong: bool) -> void:
+	if not _clock_on or not is_inside_tree():
+		return
+	_pulse(_clock_box, 1.22 if strong else 1.1)
+	_clock_box.modulate = Color(1.6, 1.25, 1.25) if strong else Color(1.3, 1.15, 1.15)
+	create_tween().tween_property(_clock_box, "modulate", Color.WHITE, 0.45)
+
+
 func set_map_open(open: bool) -> void:
 	_build()
 	_tutorial.hidden_by_map = open
