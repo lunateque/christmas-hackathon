@@ -90,42 +90,44 @@ func update(delta: float) -> void:
 		return
 	var p: Progress = main.progress
 	var carried: float = main.carried_load()
+	var total := TOTAL - 1 if main.is_online() else TOTAL
 	match step:
 		Step.DIG:
 			var cap := float(p.bucket_capacity())
-			_card.show_step(0, TOTAL, tr("Fill your bucket"), ["LMB"], tr("Dig the Mouse King's snow"), roundf(p.bucket), cap)
+			_card.show_step(0, total, tr("Fill your bucket"), ["LMB"], tr("Dig the Mouse King's snow"), roundf(p.bucket), cap)
 			if p.bucket_full():
 				_complete()
 		Step.CARRY:
-			_card.show_step(1, TOTAL, tr("Carry it to the melter"), [], tr("Follow the marker"))
+			_card.show_step(1, total, tr("Carry it to the melter"), [], tr("Follow the marker"))
 			if carried <= 0.0:
 				step = Step.DIG          # snow dropped on the way: start again quietly
 			elif _placed or (not main.world.is_inside(main.player.global_position) and main._near("IntakeHatch", main.HATCH_RANGE)) \
 					or main.world.is_inside(main.player.global_position):
 				_complete()
 		Step.BELT:
-			_card.show_step(2, TOTAL, tr("Load the snow melter"), ["E"], tr("Melt snow into acorns"))
+			_card.show_step(2, total, tr("Load the snow melter"), ["E"], tr("Melt snow into acorns"))
 			if _placed:
 				_complete()
 			elif carried <= 0.0:
 				step = Step.DIG
 		Step.CLOCK:
-			_card.show_step(3, TOTAL, tr("Look at the clock tower"), ["T"], tr("Beat the Mouse King by midnight"))
-			if main.is_online():    # online there is no T view (no shared clock yet): nothing to look at
+			_card.show_step(3, total, tr("Look at the clock tower"), ["T"], tr("Beat the Mouse King by midnight"))
+			if main.is_online():    # online there is no T view: close cleanly if reached directly
 				_complete()
 		Step.BUY:
 			var target := _cheapest()
 			if target == "":        # everything is bought already
 				_complete()
 				return
+			var buy_idx := total - 1
 			var price := Catalog.price(target)
 			var item_name: String = Catalog.item(target).get("name", "tool")
 			if _bought:
 				_complete()
 			elif p.acorns < price:
-				_card.show_step(4, TOTAL, tr("Buy the {item}").format({"item": item_name}), [], tr("Earn acorns bucket by bucket"), p.acorns, price)
+				_card.show_step(buy_idx, total, tr("Buy the {item}").format({"item": item_name}), [], tr("Earn acorns bucket by bucket"), p.acorns, price)
 			else:
-				_card.show_step(4, TOTAL, tr("Buy the {item}").format({"item": item_name}), ["E"], tr("Talk to Drosselmeyer"), price, price)
+				_card.show_step(buy_idx, total, tr("Buy the {item}").format({"item": item_name}), ["E"], tr("Talk to Drosselmeyer"), price, price)
 
 
 ## Where the marker should point for this task, or null to leave it to the game.
@@ -163,11 +165,14 @@ func _complete() -> void:
 func _on_stamped() -> void:
 	if not active:
 		return
-	await main.get_tree().create_timer(NEXT_DELAY, true, false, true).timeout
+	var delay := 0.45 if (main.is_online() and main.is_blitz()) else NEXT_DELAY
+	await main.get_tree().create_timer(delay, true, false, true).timeout
 	if not active:
 		return
 	_completing = false
 	step = (step + 1) as Step
+	if step == Step.CLOCK and main.is_online():
+		step = Step.BUY
 	if step == Step.DONE:
 		active = false
 		_card.dismiss()

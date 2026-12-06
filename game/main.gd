@@ -191,9 +191,9 @@ func _ready() -> void:
 	tutorial = Tutorial.new(self)
 	machine_tips = MachineTips.new(self)
 	tips_enabled = Intro.wanted()
-	# first steps for a new player: not in tests, runs off the clock in both Normal and Blitz
-	if Intro.wanted() and not Tutorial.seen():
-		tutorial.start()
+	# First steps: runs for new players and at the start of every Blitz Co-op match (never in headless tests).
+	if Intro.wanted() and should_start_tutorial():
+		tutorial.start(0.2 if (Net.online and finale.is_blitz) else Tutorial.START_DELAY)
 	drama = MidnightDrama.new()
 	drama.name = "MidnightDrama"
 	add_child(drama)
@@ -1106,7 +1106,7 @@ func _update_hud(inside: bool) -> void:
 		prompts.append({"keys": ["ESC"], "text": tr("Main menu")})
 	for a in ([] if finale.done else actions):     # nothing to do once the session ended
 		prompts.append({"keys": a["keys"], "text": a["text"]})
-	var clock_known := not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
+	var clock_known := Net.online or not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # online shares the room clock from the start
 	if can_look_at_clock() and not finale.done and clock_known and not snow_map.is_open() and not board_looking:
 		prompts.append({"keys": ["T"], "text": tr("Clock")})
 	if mode == Mode.WALK and mouse_captured and not snow_map.is_open() and not finale.done and clock_blend <= 0.0:
@@ -1188,6 +1188,10 @@ func is_online() -> bool:
 
 func is_blitz() -> bool:
 	return finale != null and finale.is_blitz
+
+
+func should_start_tutorial() -> bool:
+	return not Tutorial.seen() or (Net.online and is_blitz())
 
 
 func can_look_at_clock() -> bool:
