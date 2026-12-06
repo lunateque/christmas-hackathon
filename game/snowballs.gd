@@ -35,7 +35,7 @@ var _pack_sound_t := 0.0
 var _charge_full_pinged := false
 var _mesh: SphereMesh
 var _mat: StandardMaterial3D
-var _chunk_mesh: BoxMesh
+var _chunk_mesh: QuadMesh
 var _overlay: CanvasLayer
 var _icy_flash: ColorRect
 var _frost_rim: TextureRect
@@ -65,11 +65,13 @@ func setup(main_node: Node) -> void:
 	_mat.albedo_color = Color("e8ecff")
 	_mat.roughness = 1.0
 	_mesh.material = _mat
-	_chunk_mesh = BoxMesh.new()
-	_chunk_mesh.size = Vector3.ONE * 0.11
-	var cm := StandardMaterial3D.new()
-	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cm.vertex_color_use_as_albedo = true
+	# the crumbs of a burst snowball: ragged lumps of snow lit from above, like the snow thrown by a shovel
+	_chunk_mesh = QuadMesh.new()
+	_chunk_mesh.size = Vector2.ONE * 0.16
+	var cm := ShaderMaterial.new()
+	cm.shader = load("res://shaders/snow_puff.gdshader")
+	cm.set_shader_parameter("softness", 0.18)
+	cm.set_shader_parameter("ragged", 0.28)
 	_chunk_mesh.material = cm
 	_build_overlay()
 
