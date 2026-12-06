@@ -59,8 +59,11 @@ const ITEMS := [
 ## daze (or after the earmuffs took one); knock: m/s you are thrown back; cooldown: seconds between two throws.
 const FIREWORK := {"speed": 15.5, "fuse": 1.3, "radius": 5.0, "stun": 2.5, "mash": 0.15, "immune": 5.0,
 	"knock": 6.5, "cooldown": 1.5}
-## Snowballs (F): spill is the share of the bucket a hit knocks out onto the field.
-const SNOWBALL := {"speed": 16.0, "stun": 1.0, "knock": 3.0, "spill": 0.35, "cooldown": 0.6}
+## Snowballs (F): tap for a quick snowball (~30% knockdown), hold up to 1.4 s for a giant heavy snowball
+## with bigger knockback, more bucket spill (~55%) and high knockdown chance.
+const SNOWBALL := {"speed": 16.0, "big_speed": 13.5, "stun": 1.0, "big_stun": 1.4, "knock": 3.0, "big_knock": 7.5,
+	"spill": 0.35, "big_spill": 0.55, "cooldown": 0.6, "charge_time": 1.4, "knockdown_chance": 0.30,
+	"big_knockdown_chance": 1.0, "knockdown_time": 1.35}
 
 
 static func item(id: String) -> Dictionary:
