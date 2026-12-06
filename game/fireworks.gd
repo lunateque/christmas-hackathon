@@ -492,7 +492,7 @@ func _boom_fx(pos: Vector3) -> void:
 		_ring_torus = TorusMesh.new()
 		_ring_torus.inner_radius = 0.84
 		_ring_torus.outer_radius = 1.0
-		_ring_torus.rings = 16
+		_ring_torus.rings = 32
 		_ring_torus.ring_segments = 6
 
 	# Main festive spark burst.
@@ -606,7 +606,12 @@ func _boom_fx(pos: Vector3) -> void:
 	rm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	rm.albedo_color = Color(1.0, 0.88, 0.5, 0.88)
 	ring.material_override = rm
-	ring.rotation = Vector3(randf_range(-0.6, 0.6), randf_range(0.0, TAU), randf_range(-0.6, 0.6))
+	# face the camera: a flat ring seen from the side was a yellow bar across the sky
+	var to_cam := Vector3.BACK
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null and (cam.global_position - pos).length() > 0.1:
+		to_cam = (cam.global_position - pos).normalized()
+	ring.basis = Basis(Quaternion(Vector3.UP, to_cam))
 	ring.scale = Vector3.ONE * 0.4
 	holder.add_child(ring)
 
@@ -663,22 +668,31 @@ func _build_overlay() -> void:
 	_flash_fx.visible = false
 	_flash_fx.draw.connect(_draw_flash_fx)
 	_overlay.add_child(_flash_fx)
-	# the words on the UI's own pixel grid and type (shadow, no thick outline), like the HUD
-	var px := UiStyle.pixel_root(_overlay, Control.MOUSE_FILTER_IGNORE)
-	_banner = UiStyle.label(tr("* DAZED *"), UiStyle.display(), 46, UiStyle.C_BRASS_HI)
+	# the overlay lives in the town's viewport, which already renders at half size (640x360) and is scaled up:
+	# the words get the HUD's type and shadow at half the HUD's sizes, and come out on the same pixel grid
+	_banner = UiStyle.label(tr("* DAZED *"), UiStyle.display(), 24, UiStyle.C_BRASS_HI)
+	_banner.label_settings = _half_shadow(_banner.label_settings)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_banner.offset_top = 120
-	_banner.offset_left = -300
-	_banner.offset_right = 300
-	_banner.pivot_offset = Vector2(300, 40)
+	_banner.offset_top = 60
+	_banner.offset_left = -160
+	_banner.offset_right = 160
+	_banner.pivot_offset = Vector2(160, 16)
 	_banner.visible = false
-	px.add_child(_banner)
-	var hint := UiStyle.label(tr("tap SPACE to shake it off"), UiStyle.text("bold"), 22, UiStyle.C_TEXT)
+	_overlay.add_child(_banner)
+	var hint := UiStyle.label(tr("tap SPACE to shake it off"), UiStyle.text("bold"), 11, UiStyle.C_TEXT)
+	hint.label_settings = _half_shadow(hint.label_settings)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.position = Vector2(0, 58)
-	hint.size = Vector2(600, 30)
+	hint.position = Vector2(0, 30)
+	hint.size = Vector2(320, 16)
 	_banner.add_child(hint)
+
+
+static func _half_shadow(ls: LabelSettings) -> LabelSettings:
+	var out := ls.duplicate() as LabelSettings
+	out.shadow_offset = (ls.shadow_offset / 2.0).round()
+	out.shadow_size = maxi(0, ls.shadow_size / 2)
+	return out
 
 
 func _draw_flash_fx() -> void:
