@@ -327,3 +327,10 @@ Melt snow into acorns,Melt snow into acorns,Переплавь снег в жё�
 Unload at the melter,Unload at the melter,Выгрузи в снегоплавилку,Қар еріткішке түсір,
 The bucket is full. Bring it to the snow melter!,The bucket is full. Bring it to the snow melter!,Ведро полное! Неси к снегоплавилке.,Шелек толды. Қар еріткішке апар!,
 The hopper is full. Unload it at the snow melter!,The hopper is full. Unload it at the snow melter!,Бункер полон! Вези снег к снегоплавилке.,Шанақ толды. Қар еріткішке түсір!,
+PARTY RACE,PARTY RACE,ГОНКА ПАТИ,ПАТИ ЖАРЫСЫ,"board title in co-op, keep short"
+Level with %s,Level with %s,Наравне с %s,%s екеуің теңсіңдер,"party race, %s is a player"
+%d ahead of %s,%d ahead of %s,"Отрыв %d, следом %s","%d алдасың, артыңда %s","party race, snow gap then the next player"
+%d behind %s,%d behind %s,"Отстаёшь на %d, впереди %s","%d артта қалдың, алдыңда %s","party race, snow gap then the player above"
+You overtook %s,You overtook %s,%s теперь позади тебя,%s енді сенен артта,party race notification
+%s overtook you,%s overtook you,%s вырывается вперёд,%s сенен озып кетті,party race notification
+%d snow,%d snow,%d снега,%d қар,"podium, snow carried to the melter"

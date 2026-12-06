@@ -72,6 +72,10 @@ func _build() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 	col.add_child(_centered(_flourish(false)))
+	var standings: Array = stats.get("standings", [])
+	if standings.size() > 1:
+		sub.visible = false      # the podium needs the room at 720p
+		col.add_child(_centered(_podium(standings, int(stats.get("me", 0)))))
 
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiStyle.box("panel", 26, Vector4(34, 24, 34, 24)))
@@ -159,6 +163,69 @@ func _build() -> void:
 			var cw := UiStyle.display().get_string_size(_close_call.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 			_close_call.position = Vector2(roundf((title.size.x - w) / 4.0) * 2.0 - cw - 18.0, 36.0))
 
+
+
+## The party race podium: second, first, third, the plinths in brass, my name in raspberry. Below it my place
+## when I am not on it.
+func _podium(list: Array, me: int) -> Control:
+	var box := VBoxContainer.new()
+	box.name = "Podium"
+	box.add_theme_constant_override("separation", 4)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(row)
+	var stands := {}
+	for place in [2, 1, 3]:
+		if place > list.size():
+			continue
+		var e: Dictionary = list[place - 1]
+		var mine := int(e["id"]) == me
+		var stand := VBoxContainer.new()
+		stand.add_theme_constant_override("separation", 0)
+		stand.alignment = BoxContainer.ALIGNMENT_END
+		stand.custom_minimum_size.x = 190
+		stand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var who := UiStyle.label(str(e["name"]), UiStyle.display(), 24 if place == 1 else 20,
+			UiStyle.C_BRASS_HI if place == 1 else UiStyle.C_TEXT)
+		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		who.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		who.clip_text = true
+		if mine:
+			UiStyle.set_label_color(who, Color("e86a76"))
+		stand.add_child(who)
+		var snow := UiStyle.label(tr("%d snow") % int(roundf(float(e["snow"]))), UiStyle.text("bold"), 16, UiStyle.C_DIM)
+		snow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stand.add_child(snow)
+		var plinth := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = UiStyle.C_BRASS if place == 1 else (C_PLATE if mine else UiStyle.C_BRASS_LO)
+		sb.border_color = UiStyle.C_BRASS_HI if place == 1 else UiStyle.C_BRASS
+		sb.set_border_width_all(2)
+		plinth.add_theme_stylebox_override("panel", sb)
+		plinth.custom_minimum_size = Vector2(150, {1: 56, 2: 40, 3: 28}[place])
+		plinth.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		plinth.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var num := UiStyle.label("%d" % place, UiStyle.display(), 26 if place == 1 else 22, UiStyle.C_INK, false)
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		plinth.add_child(num)
+		stand.add_child(plinth)
+		row.add_child(stand)
+		stand.modulate.a = 0.0
+		stands[place] = stand
+	for place in [3, 2, 1]:      # the winner last
+		if stands.has(place):
+			_reveal.append({"label": stands[place], "value": null, "target": -1.0, "fmt": ""})
+	var p := PartyRace.place_of(list, me)
+	if p > 3:
+		var mine_l := UiStyle.label(tr("Place %d of %d") % [p, list.size()], UiStyle.text("bold"), 18, UiStyle.C_DIM)
+		mine_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(mine_l)
+	return box
 
 
 ## Who did what: [[title, name, note], ...] from Titles, revealed after the numbers.
@@ -350,7 +417,8 @@ func _process(delta: float) -> void:
 		if r["label"].modulate.a == 0.0:
 			Audio.play("move")
 		r["label"].modulate.a = minf(1.0, k * 2.0)
-		r["value"].modulate.a = minf(1.0, k * 2.0)
+		if r["value"] != null:
+			r["value"].modulate.a = minf(1.0, k * 2.0)
 		if r["target"] >= 0.0:
 			(r["value"] as Label).text = _fmt(r["target"] * (ease(k, 0.4) if k < 1.0 else 1.0), r["fmt"])
 	if _place_label != null:

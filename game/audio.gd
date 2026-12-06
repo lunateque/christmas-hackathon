@@ -44,6 +44,8 @@ const SOUNDS := {
 	"deny": {"files": ["ui_deny"], "db": -18.0, "pitch": 0.0, "bus": "UI"},
 	"equip": {"files": ["ui_equip"], "db": -14.0, "pitch": 0.04, "bus": "UI"},
 	"notify": {"files": ["ui_notify"], "db": -18.0, "pitch": 0.0, "bus": "UI"},
+	"overtake": {"files": ["belt_ding"], "db": -8.0, "pitch": 0.0, "bus": "UI"},      # the party race: I passed someone
+	"overtaken": {"files": ["ui_deny"], "db": -12.0, "pitch": 0.0, "bus": "UI"},     # someone passed me
 	# Ambience
 	"town_bells": {"files": ["town_bells"], "db": -24.0, "pitch": 0.0, "bus": "Ambience"},
 	# Finale: the tower bell strikes midnight (twelve times), the town bells ring for a saved Christmas
