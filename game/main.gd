@@ -191,8 +191,8 @@ func _ready() -> void:
 	tutorial = Tutorial.new(self)
 	machine_tips = MachineTips.new(self)
 	tips_enabled = Intro.wanted()
-	# first steps for a new player: not in tests and skipped in 2-minute Blitz mode
-	if Intro.wanted() and not Tutorial.seen() and not finale.is_blitz:
+	# first steps for a new player: not in tests, runs off the clock in both Normal and Blitz
+	if Intro.wanted() and not Tutorial.seen():
 		tutorial.start()
 	drama = MidnightDrama.new()
 	drama.name = "MidnightDrama"
@@ -1106,7 +1106,7 @@ func _update_hud(inside: bool) -> void:
 		prompts.append({"keys": ["ESC"], "text": tr("Main menu")})
 	for a in ([] if finale.done else actions):     # nothing to do once the session ended
 		prompts.append({"keys": a["keys"], "text": a["text"]})
-	var clock_known := is_blitz() or not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
+	var clock_known := not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
 	if can_look_at_clock() and not finale.done and clock_known and not snow_map.is_open() and not board_looking:
 		prompts.append({"keys": ["T"], "text": tr("Clock")})
 	if mode == Mode.WALK and mouse_captured and not snow_map.is_open() and not finale.done and clock_blend <= 0.0:

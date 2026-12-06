@@ -130,7 +130,9 @@ func _check_rules() -> void:
 	main.finale.enabled = true
 	main.tutorial.active = true
 	main.tutorial.step = Tutorial.Step.DIG
-	bot.check(main.finale.counting(), "Blitz clock keeps counting even if tutorial is active")
+	bot.check(not main.finale.counting(), "Blitz clock pauses during early tutorial steps")
+	main.tutorial.step = Tutorial.Step.CLOCK
+	bot.check(main.finale.counting(), "Blitz clock starts counting once the tutorial reaches the clock step")
 	main.tutorial.active = false
 	main.finale.enabled = false
 
