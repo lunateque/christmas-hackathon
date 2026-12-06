@@ -16,7 +16,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_times.resize(WINDOW)
 	_label = Label.new()
-	_label.position = Vector2(8, 8)
+	_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_label.position.y = 6
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.08, 0.04, 0.08, 0.7)
+	bg.set_content_margin_all(6)
+	_label.add_theme_stylebox_override("normal", bg)
 	_label.add_theme_font_size_override("font_size", 14)
 	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.8))
 	_label.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.1))
