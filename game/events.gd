@@ -140,6 +140,16 @@ func tree_pos() -> Vector3:
 	return _tree_pos
 
 
+func _time_ratio() -> float:
+	if main == null or main.finale == null:
+		return 1.0
+	return clampf(main.finale.duration() / Catalog.MIDNIGHT_SECONDS, 0.05, 1.0)
+
+
+func scheduled_at(e: Dictionary) -> float:
+	return float(e["at"]) * _time_ratio()
+
+
 func update(delta: float) -> void:
 	if main == null or main.finale.done:
 		_set_storm(move_toward(storm, 0.0, delta / BLIZZARD_RAMP))
@@ -156,7 +166,7 @@ func update(delta: float) -> void:
 	if enabled and not main.is_online():
 		t = main.finale.time if not always else t + (delta if running else 0.0)
 		for e in SCHEDULE:
-			if t >= e["at"] and not fired.has(e["id"]):
+			if t >= scheduled_at(e) and not fired.has(e["id"]):
 				start(e["id"])
 	_update_blizzard(delta)
 	_update_avalanche(delta)
@@ -215,17 +225,20 @@ func avalanche_rect() -> Rect2:
 # --- Blizzard ---------------------------------------------------------------------------
 
 func _update_blizzard(delta: float) -> void:
+	var ratio := _time_ratio()
+	var blizz_len := maxf(16.0, BLIZZARD_LEN * ratio)
+	var ramp := clampf(BLIZZARD_RAMP * ratio, 2.0, BLIZZARD_RAMP)
 	if _blizzard_t < 0.0:
-		_set_storm(move_toward(storm, 0.0, delta / BLIZZARD_RAMP))
+		_set_storm(move_toward(storm, 0.0, delta / ramp))
 		return
 	_blizzard_t += delta
 	var k := 1.0
-	if _blizzard_t < BLIZZARD_RAMP:
-		k = _blizzard_t / BLIZZARD_RAMP
-	elif _blizzard_t > BLIZZARD_LEN - BLIZZARD_RAMP:
-		k = clampf((BLIZZARD_LEN - _blizzard_t) / BLIZZARD_RAMP, 0.0, 1.0)
+	if _blizzard_t < ramp:
+		k = _blizzard_t / ramp
+	elif _blizzard_t > blizz_len - ramp:
+		k = clampf((blizz_len - _blizzard_t) / ramp, 0.0, 1.0)
 	_set_storm(smoothstep(0.0, 1.0, k))
-	if _blizzard_t >= BLIZZARD_LEN:
+	if _blizzard_t >= blizz_len:
 		_blizzard_t = -1.0
 		main.hud.show_notification(tr("The blizzard is over."))
 
@@ -423,7 +436,8 @@ func _update_thieves(delta: float) -> void:
 			continue
 		match m.state:
 			MouseThief.State.RAID_TREE:
-				if m.age > RAID_GIVE_UP:
+				var raid_limit := maxf(18.0, RAID_GIVE_UP * _time_ratio())
+				if m.age > raid_limit:
 					_flee(m)
 				elif main.driving != null and (main.driving.global_position - m.global_position).length() < MACHINE_HIT \
 						and main.driving.get_real_velocity().length() > 1.0:
@@ -553,7 +567,8 @@ func knock_out(m: MouseThief) -> void:
 		_tree_defended_hits += 1
 	var p: Progress = main.progress
 	var back := m.loot_acorns
-	var bonus := maxi(THIEF_BONUS_MIN, int(m.loot_acorns * THIEF_BONUS))
+	var bonus_min := int(round(float(THIEF_BONUS_MIN) * (Catalog.BLITZ_ACORN_SCALE if main.is_blitz() else 1.0)))
+	var bonus := maxi(bonus_min, int(m.loot_acorns * THIEF_BONUS))
 	if main.get("juice") != null:
 		main.juice.mouse_hit(m.global_position, back + bonus)
 	p.add_acorns(back + bonus)
@@ -635,7 +650,8 @@ func _update_boss(delta: float) -> void:
 		mouse_king.step(delta, main.fx)
 		return
 	if mouse_king.is_active():
-		if mouse_king.age > BOSS_GIVE_UP:
+		var boss_limit := maxf(32.0, BOSS_GIVE_UP * _time_ratio())
+		if mouse_king.age > boss_limit:
 			mouse_king.state = MouseKing.State.RETREAT
 			mouse_king.age = 0.0
 			mouse_king.target = mouse_king.home
@@ -684,29 +700,32 @@ func hit_boss(source := "tool", hit_pos := Vector3.ZERO) -> bool:
 	if not mouse_king.take_hit(from_dir, source == "machine"):
 		return false
 	var p: Progress = main.progress
+	var blitz_scale := Catalog.BLITZ_ACORN_SCALE if main.is_blitz() else 1.0
 	if mouse_king.crowns > 0:
+		var hit_reward := int(round(float(BOSS_HIT_ACORNS) * blitz_scale))
 		if main.get("juice") != null:
-			main.juice.mouse_hit(boss_pos + Vector3.UP * 1.4, BOSS_HIT_ACORNS)
-		p.add_acorns(BOSS_HIT_ACORNS)
+			main.juice.mouse_hit(boss_pos + Vector3.UP * 1.4, hit_reward)
+		p.add_acorns(hit_reward)
 		Audio.play_at("mouse_bonk", boss_pos)
 		Audio.play_pitched("squeak", 0.72)
-		Audio.pay_out(BOSS_HIT_ACORNS)
+		Audio.pay_out(hit_reward)
 		main.fx.burst(boss_pos + Vector3.UP * 1.4, Vector3.UP, 28)
 		main.hud.show_notification(tr("Crown knocked off! %d left") % mouse_king.crowns, Catalog.icon_path("acorn"))
 	else:
+		var defeat_reward := int(round(float(BOSS_DEFEAT_ACORNS) * blitz_scale))
 		boss_defeated = true
 		boss_defeats += 1
 		mice_caught += 1
 		if main.get("juice") != null:
-			main.juice.mouse_hit(boss_pos + Vector3.UP * 1.5, BOSS_DEFEAT_ACORNS)
-		p.add_acorns(BOSS_DEFEAT_ACORNS)
+			main.juice.mouse_hit(boss_pos + Vector3.UP * 1.5, defeat_reward)
+		p.add_acorns(defeat_reward)
 		Audio.play_at("mouse_bonk", boss_pos)
 		Audio.play("bells_win")
-		Audio.pay_out(BOSS_DEFEAT_ACORNS)
+		Audio.pay_out(defeat_reward)
 		main.fx.burst(boss_pos + Vector3.UP * 1.5, Vector3.UP * 1.4, 48)
 		_tree_glow_surge = 1.0
 		_tree_was_dimmed = false
-		main.hud.show_notification(tr("The Mouse King is defeated! +%d acorns") % BOSS_DEFEAT_ACORNS, Catalog.icon_path("acorn"))
+		main.hud.show_notification(tr("The Mouse King is defeated! +%d acorns") % defeat_reward, Catalog.icon_path("acorn"))
 	return true
 
 

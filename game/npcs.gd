@@ -36,6 +36,10 @@ const LINES := {
 		"They sent me from Karaganda to fight the Mouse King, and they gave me short sleeves.",
 		"You call this blizzard a siege? In Karaganda we call this Tuesday.",
 		"Knock the golden crowns right off his head when he marches in. My mom thinks I am a general.",
+		"See those dark hills past the trees? Back home we climb terrikony before breakfast.",
+		"One cup of hot tea with milk and a warm baursak, and I could clear this square alone.",
+		"Someone parked a coal cart by the east house. Smells like home, honestly.",
+		"A proper steppe wind would blow all this snow to the next town by noon.",
 	],
 	"fairy": [
 		"Sugar plums, two acorns each. No, I don't know what a sugar plum is either.",

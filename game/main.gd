@@ -184,6 +184,8 @@ func _ready() -> void:
 	finale.name = "Finale"
 	add_child(finale)
 	finale.setup(self)
+	receiver.acorn_rate = Catalog.acorns_per_unit(finale.is_blitz)
+	receiver.show_rate(progress.bucket_capacity())
 	drama = MidnightDrama.new()
 	drama.name = "MidnightDrama"
 	add_child(drama)
@@ -500,14 +502,15 @@ func _walk(delta: float) -> void:
 	if can_act and Input.is_action_just_pressed("interact"):
 		_run_first_action("E")
 	if can_act and (Input.is_action_pressed("dig") or Input.is_action_just_pressed("dig")):
+		var swing_t: float = Catalog.tool_stats(progress.equipped, is_blitz())["swing"]
 		if events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null \
 				or events.boss_in_reach(cam.global_position, -cam.global_basis.z, REACH):
-			viewmodel.swing(progress.tool()["swing"])     # a mouse or the Mouse King in reach: swing at it, full bucket or not
+			viewmodel.swing(swing_t)     # a mouse or the Mouse King in reach: swing at it, full bucket or not
 		elif not can_collect():
 			if Input.is_action_just_pressed("dig"):
 				Audio.play("notify")
 				hud.show_notification(tr("The bucket is full. Bring it to the workshop!"), Catalog.icon_path("bucket_1"))
-		elif viewmodel.swing(progress.tool()["swing"]):
+		elif viewmodel.swing(swing_t):
 			pass
 	_drop_timer = maxf(0.0, _drop_timer - delta)
 	if can_act and (Input.is_action_pressed("drop") or Input.is_action_just_pressed("drop")) and _drop_timer <= 0.0:
@@ -617,7 +620,7 @@ func _on_swing_impact() -> void:
 	var a := _aim()
 	if not a.get("snow", false):
 		return
-	var t := progress.tool()
+	var t := Catalog.tool_stats(progress.equipped, is_blitz())
 	var room := float(progress.bucket_capacity()) - progress.bucket
 	if _sled_near():
 		room += float(Catalog.SLED_CAPACITY) - progress.sled
@@ -703,7 +706,7 @@ func open_shop() -> void:
 	hud.set_prompts([])
 	_last_prompts = []
 	hud.set_hud_visible(false)
-	shop.open(Catalog.shop_items(progress.stock), progress.acorns, progress.owned, progress.equipped)
+	shop.open(Catalog.shop_items(progress.stock, is_blitz()), progress.acorns, progress.owned, progress.equipped)
 
 
 func _on_shop_closed() -> void:
@@ -727,7 +730,7 @@ func _on_purchase_requested(id: String) -> void:
 		_apply_purchase(id)
 		tutorial.on_purchase()
 	if shop.is_open():
-		shop.refresh(progress.acorns, progress.owned, progress.equipped, Catalog.shop_items(progress.stock))
+		shop.refresh(progress.acorns, progress.owned, progress.equipped, Catalog.shop_items(progress.stock, is_blitz()))
 
 
 func _on_equip_requested(id: String) -> void:
@@ -861,7 +864,7 @@ func _on_session_ended(_why: String) -> void:
 func _spawn_machine(id: String) -> void:
 	var m := Machine.new()
 	world.add_child(m)
-	m.setup(id, snow)
+	m.setup(id, snow, is_blitz())
 	var t := _parking_spot(machines.size())
 	for i in 8:            # a machine may stand on its spot already: take the first free one
 		var c := _parking_spot(i)
@@ -1050,7 +1053,7 @@ func _update_hud(inside: bool) -> void:
 		_last_prompts = prompts
 		hud.set_prompts(prompts)
 
-	hud.set_clock(finale.enabled and clock_known, finale.hours(), finale.goal_progress())
+	hud.set_clock(finale.enabled and clock_known, finale.hours(), finale.goal_progress(), drama.active())
 	hud.set_boss(events.boss_active(), tr("Mouse King"), events.boss_crowns(), MouseKing.MAX_CROWNS)
 	hud.set_raid_alert(not events.boss_active() and (events.tree_under_raid() or events.tree_raiders_active()), tr("Mice are raiding the Tree!"))
 	var target_hit: bool = events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null \
@@ -1108,6 +1111,10 @@ func cleared_fraction() -> float:
 ## For the scripts that compile before the autoloads (Tutorial): Net through main.
 func is_online() -> bool:
 	return Net.online
+
+
+func is_blitz() -> bool:
+	return finale != null and finale.is_blitz
 
 
 func can_look_at_clock() -> bool:

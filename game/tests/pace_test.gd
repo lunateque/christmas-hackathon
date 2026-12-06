@@ -10,7 +10,7 @@ extends "res://game/tests/economy_test.gd"
 
 const GOAL := Catalog.CLEAR_GOAL          # share of the starting snow to clear
 const MIDNIGHT := Catalog.MIDNIGHT_SECONDS  # seconds of game time until midnight
-const PATH := ["scraper", "bucket_1", "snowplow", "bulldozer"]
+const PATH := ["scraper", "snowplow", "bulldozer"]
 ## Coarse cells the driving bot aims at, metres.
 const CELL_M := 2.5
 ## A point on the field north-east of the workshop, on the way between the snow and the parking.
@@ -127,7 +127,7 @@ func sweep_trip(m: Machine) -> void:
 		await bot.seconds(1.0)
 		return
 	if not main.snow.in_area(m.global_position.x, m.global_position.z) or m.global_position.z < -12.0:
-		await leg(m, marker("MachineParking"), 2.0)
+		await leg(m, _parking(m), 2.0)
 		await leg(m, LANE_EAST, 2.0)
 	var t_start := elapsed()
 	await sweep(m, 120.0)
@@ -140,7 +140,7 @@ func sweep_trip(m: Machine) -> void:
 		await bot.frames(3)
 	# Behind the workshop the walking bot cannot find the door: back to the parking before getting out to shop.
 	if PATH.any(func(id): return not progress().has(id) and progress().acorns >= Catalog.price(id)):
-		await leg(m, marker("MachineParking"), 2.0)
+		await leg(m, _parking(m), 2.0)
 	print("    %s: scooped %.0f units in %.0f s, to the hatch and unloaded in %.0f s" % [m.id, load, t_full - t_start, elapsed() - t_full])
 
 
@@ -152,7 +152,7 @@ func to_hatch(m: Machine) -> void:
 		await leg(m, Vector3(p.x, 0.0, -8.0), 2.0)
 	if m.global_position.x < 7.0:
 		await leg(m, LANE_EAST, 2.0)
-	await leg(m, marker("MachineParking"), 2.0)
+	await leg(m, _parking(m), 2.0)
 	await leg(m, marker("IntakeHatch"), main.HATCH_RANGE - 0.6)
 
 
@@ -273,3 +273,8 @@ func sweep(m: Machine, timeout: float) -> void:
 		bot.key(steer, false)
 	bot.key(KEY_W, false)
 	await bot.frames(2)
+
+
+## The machine's own spot in the parking row: the other machine may stand on the parking marker.
+func _parking(m: Machine) -> Vector3:
+	return main._parking_spot(main.machines.keys().find(m.id)).origin

@@ -267,7 +267,7 @@ func set_world_marker(visible_: bool, screen_pos: Vector2 = Vector2.ZERO, icon_p
 
 ## The race to midnight, top centre: a little clock dial, the time on the tower clock and how much of the goal is
 ## cleared ("82%", 100% = Christmas is saved). hours: 16.0 .. 24.0; goal: 0..1 (it can fall: the snow grows back).
-func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0) -> void:
+func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0, urgent: bool = false) -> void:
 	_build()
 	if visible_ != _clock_on:
 		_clock_on = visible_
@@ -278,7 +278,8 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0) -> void:
 		return
 	var pct := clampi(int(floorf(goal * 100.0)), 0, 100)
 	var txt := Finale.clock_text(hours)
-	var key := "%s|%d" % [txt, pct]
+	var red := urgent or hours >= 23.0
+	var key := "%s|%d|%s" % [txt, pct, red]
 	if absf(hours - _clock_hours) > 0.004:
 		_clock_hours = hours
 		_clock_dial.queue_redraw()
@@ -286,7 +287,7 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0) -> void:
 		return
 	_clock_key = key
 	_clock_time.text = txt
-	UiStyle.set_label_color(_clock_time, UiStyle.C_RED if hours >= 23.0 else UiStyle.C_TEXT)
+	UiStyle.set_label_color(_clock_time, UiStyle.C_RED if red else UiStyle.C_TEXT)
 	_clock_pct.text = "%d%%" % pct
 	UiStyle.set_label_color(_clock_pct, UiStyle.C_BRASS_HI if pct >= 100 else UiStyle.C_TEXT)
 
