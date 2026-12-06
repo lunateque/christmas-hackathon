@@ -121,6 +121,8 @@ func card_rect() -> Rect2:
 
 
 func _process(delta: float) -> void:
+	if not visible:
+		return
 	queue_redraw()
 	_place_decor()
 	if absf(_bar_shown - _bar_target) > 0.0005:

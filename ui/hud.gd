@@ -37,6 +37,13 @@ var _boss_count: Label
 var _boss_bar: Control
 var _raid_box: PanelContainer
 var _raid_label: Label
+var _cine_top: ColorRect
+var _cine_bot: ColorRect
+var _cine_banner: PanelContainer
+var _cine_title: Label
+var _cine_sub: Label
+var _cine_on := false
+var _cine_tween: Tween
 
 var _bar_value := 0.0      # shown fraction (eases toward target)
 var _bar_target := 0.0
@@ -46,6 +53,7 @@ var _currency := 0
 var _currency_shown := 0.0
 var _currency_init := false
 var _count_tween: Tween
+var _delta_tween: Tween
 var count_delay := 0.0     # seconds the count waits for flying acorns (game/juice.gd)
 var _prompts_key := ""
 var _cross_visible := true
@@ -130,9 +138,11 @@ func set_currency(amount: int) -> void:
 	UiStyle.set_label_color(_plate_delta, UiStyle.C_BRASS_HI if delta > 0 else UiStyle.C_RED)
 	_plate_delta.position.y = 0
 	_plate_delta.modulate.a = 1.0
-	var t := create_tween().set_parallel()
-	t.tween_property(_plate_delta, "position:y", 10.0, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	t.tween_property(_plate_delta, "modulate:a", 0.0, 0.5).set_delay(0.9)
+	if _delta_tween != null:
+		_delta_tween.kill()
+	_delta_tween = create_tween().set_parallel()
+	_delta_tween.tween_property(_plate_delta, "position:y", 10.0, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_delta_tween.tween_property(_plate_delta, "modulate:a", 0.0, 0.5).set_delay(0.9)
 
 
 func set_prompts(prompts: Array) -> void:
@@ -218,7 +228,7 @@ func show_notification(txt: String, icon_path: String = "") -> void:
 	if not is_inside_tree():
 		return
 	toast.modulate.a = 0.0
-	var t := create_tween()
+	var t := toast.create_tween()
 	t.tween_property(toast, "modulate:a", 1.0, 0.22)
 	t.tween_interval(3.2 + txt.length() * 0.02)
 	t.tween_property(toast, "modulate:a", 0.0, 0.6)
@@ -249,6 +259,8 @@ func set_world_marker(visible_: bool, screen_pos: Vector2 = Vector2.ZERO, icon_p
 		_marker_icon_path = icon_path
 		_marker_icon.texture = UiStyle.pixel_icon(UiStyle.item_icon(icon_path, "", "stat_capacity"), 32) if icon_path != "" else UiStyle.tex("stat_capacity")
 	var vp := _viewport_size()
+	if vp.x < 120.0 or vp.y < 220.0:
+		return
 	var m := 56.0
 	var p := Vector2(clampf(screen_pos.x, m, vp.x - m), clampf(screen_pos.y, m + 60, vp.y - 100))
 	# the marker (ring above the point) must not sit on the HUD corners: push it below / above the zone
@@ -348,6 +360,66 @@ func boss_visible() -> bool:
 
 func raid_alert_visible() -> bool:
 	return _raid_box != null and _raid_box.visible
+
+
+## Dramatic widescreen letterbox + lower-third title card for Tree Raid & Mouse King arrival.
+func set_cinema_banner(visible_: bool, title: String = "", subtitle: String = "", gold_accent: bool = false) -> void:
+	_build()
+	if visible_ == _cine_on and (not visible_ or (_cine_title.text == title and _cine_sub.text == subtitle)):
+		return
+	_cine_on = visible_
+	if _cine_tween != null:
+		_cine_tween.kill()
+		_cine_tween = null
+	if visible_:
+		_cine_title.text = title
+		_cine_sub.text = subtitle
+		_cine_sub.visible = subtitle.strip_edges() != ""
+		UiStyle.set_label_color(_cine_title, UiStyle.C_BRASS_HI if gold_accent else Color("ff7a70"))
+		var sb := _cine_banner.get_theme_stylebox("panel") as StyleBoxFlat
+		if sb != null:
+			sb.border_color = UiStyle.C_BRASS_HI if gold_accent else UiStyle.C_RED
+		_cine_top.visible = true
+		_cine_bot.visible = true
+		_cine_banner.visible = true
+		if is_inside_tree():
+			_cine_top.modulate.a = 0.0
+			_cine_bot.modulate.a = 0.0
+			_cine_banner.modulate.a = 0.0
+			_cine_tween = create_tween().set_parallel()
+			_cine_tween.tween_property(_cine_top, "modulate:a", 1.0, 0.24)
+			_cine_tween.tween_property(_cine_bot, "modulate:a", 1.0, 0.24)
+			_cine_tween.tween_property(_cine_banner, "modulate:a", 1.0, 0.26)
+			if _hud_visible:
+				_cine_tween.tween_property(_root, "modulate:a", 0.0, 0.20)
+		else:
+			_cine_top.modulate.a = 1.0
+			_cine_bot.modulate.a = 1.0
+			_cine_banner.modulate.a = 1.0
+			if _hud_visible:
+				_root.modulate.a = 0.0
+	else:
+		if is_inside_tree() and _cine_banner.visible:
+			_cine_tween = create_tween().set_parallel()
+			_cine_tween.tween_property(_cine_top, "modulate:a", 0.0, 0.22)
+			_cine_tween.tween_property(_cine_bot, "modulate:a", 0.0, 0.22)
+			_cine_tween.tween_property(_cine_banner, "modulate:a", 0.0, 0.22)
+			if _hud_visible:
+				_cine_tween.tween_property(_root, "modulate:a", 1.0, 0.22)
+			_cine_tween.chain().tween_callback(func():
+				_cine_top.visible = false
+				_cine_bot.visible = false
+				_cine_banner.visible = false)
+		else:
+			_cine_top.visible = false
+			_cine_bot.visible = false
+			_cine_banner.visible = false
+			if _hud_visible:
+				_root.modulate.a = 1.0
+
+
+func cinema_visible() -> bool:
+	return _cine_on
 
 
 func _sync_top_alerts() -> void:
@@ -759,6 +831,86 @@ func _build() -> void:
 	arrow.position = Vector2(18, 56)
 	arrow.size = Vector2(18, 12)
 	mk.add_child(arrow)
+
+	# ---- cinematic event spotlight (widescreen bars + lower-third storybook drama banner)
+	_cine_top = ColorRect.new()
+	_cine_top.name = "CinemaTop"
+	_cine_top.color = Color(0.05, 0.04, 0.09, 0.92)
+	_cine_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cine_top.anchor_left = 0.0
+	_cine_top.anchor_right = 1.0
+	_cine_top.offset_top = 0
+	_cine_top.offset_bottom = 42
+	_cine_top.visible = false
+	add_child(_cine_top)
+	var top_trim := ColorRect.new()
+	top_trim.color = Color(UiStyle.C_BRASS, 0.65)
+	top_trim.anchor_left = 0.0
+	top_trim.anchor_right = 1.0
+	top_trim.anchor_top = 1.0
+	top_trim.anchor_bottom = 1.0
+	top_trim.offset_top = -2
+	top_trim.offset_bottom = 0
+	top_trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cine_top.add_child(top_trim)
+
+	_cine_bot = ColorRect.new()
+	_cine_bot.name = "CinemaBot"
+	_cine_bot.color = Color(0.05, 0.04, 0.09, 0.92)
+	_cine_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cine_bot.anchor_left = 0.0
+	_cine_bot.anchor_right = 1.0
+	_cine_bot.anchor_top = 1.0
+	_cine_bot.anchor_bottom = 1.0
+	_cine_bot.offset_top = -42
+	_cine_bot.offset_bottom = 0
+	_cine_bot.visible = false
+	add_child(_cine_bot)
+	var bot_trim := ColorRect.new()
+	bot_trim.color = Color(UiStyle.C_BRASS, 0.65)
+	bot_trim.anchor_left = 0.0
+	bot_trim.anchor_right = 1.0
+	bot_trim.offset_top = 0
+	bot_trim.offset_bottom = 2
+	bot_trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cine_bot.add_child(bot_trim)
+
+	_cine_banner = PanelContainer.new()
+	_cine_banner.name = "CinemaBanner"
+	var csb := StyleBoxFlat.new()
+	csb.bg_color = Color(0.09, 0.06, 0.12, 0.92)
+	csb.border_color = UiStyle.C_BRASS_HI
+	csb.set_border_width_all(2)
+	csb.content_margin_left = 30
+	csb.content_margin_right = 30
+	csb.content_margin_top = 12
+	csb.content_margin_bottom = 14
+	_cine_banner.add_theme_stylebox_override("panel", csb)
+	_cine_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cine_banner.anchor_left = 0.5
+	_cine_banner.anchor_right = 0.5
+	_cine_banner.anchor_top = 1.0
+	_cine_banner.anchor_bottom = 1.0
+	_cine_banner.offset_bottom = -64
+	_cine_banner.offset_top = -158
+	_cine_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_cine_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_cine_banner.visible = false
+	add_child(_cine_banner)
+	var cvb := VBoxContainer.new()
+	cvb.add_theme_constant_override("separation", 4)
+	cvb.alignment = BoxContainer.ALIGNMENT_CENTER
+	cvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cine_banner.add_child(cvb)
+	_cine_title = UiStyle.label("", UiStyle.display(), 40, UiStyle.C_BRASS_HI)
+	_cine_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cvb.add_child(_cine_title)
+	_cine_sub = UiStyle.label("", UiStyle.text("bold"), 20, UiStyle.C_TEXT)
+	_cine_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cvb.add_child(_cine_sub)
+	_cine_banner.resized.connect(func():
+		_cine_banner.offset_left = -roundf(_cine_banner.size.x / 4.0) * 2.0
+		_cine_banner.offset_right = _cine_banner.offset_left + _cine_banner.size.x)
 
 
 func _shade(off: Vector2, sz: Vector2, preset: int, alpha: float) -> TextureRect:

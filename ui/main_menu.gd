@@ -84,6 +84,17 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+func _exit_tree() -> void:
+	if Net.lobby_reply.is_connected(_on_lobby_reply):
+		Net.lobby_reply.disconnect(_on_lobby_reply)
+	if Net.party_changed.is_connected(_on_party_changed):
+		Net.party_changed.disconnect(_on_party_changed)
+	if Net.game_starting.is_connected(_on_game_starting):
+		Net.game_starting.disconnect(_on_game_starting)
+	if Net.session_ended.is_connected(_on_session_ended):
+		Net.session_ended.disconnect(_on_session_ended)
+
+
 # ------------------------------------------------------------------ layout
 func _build_shade() -> void:
 	var g := Gradient.new()

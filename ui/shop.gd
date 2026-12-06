@@ -124,13 +124,20 @@ func open(catalog: Array, currency: int, owned: Dictionary, equipped: String) ->
 
 ## Lays out and draws the shop once, nearly transparent, at the start: the first open froze a browser for ~150 ms.
 func prewarm(catalog: Array, currency: int, owned: Dictionary, equipped: String) -> void:
+	if not is_inside_tree():
+		return
 	_warming = true
 	open(catalog, currency, owned, equipped)
 	_warming = false
 	_open = false
+	_speech_idx = -1
 	_root.modulate.a = 0.01
-	for i in 2:
+	for _i in 2:
+		if not is_inside_tree():
+			return
 		await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	if not _open:
 		visible = false
 

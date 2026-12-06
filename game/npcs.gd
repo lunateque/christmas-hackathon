@@ -142,7 +142,10 @@ func update(delta: float) -> void:
 		p["t"] = float(p["t"]) + delta
 		var r: Node3D = p["root"]
 		if p["id"] == "mouse_king":
-			r.visible = not king_away
+			if r.visible == king_away:
+				r.visible = not king_away
+				for body in r.find_children("*", "StaticBody3D", true, false):
+					(body as StaticBody3D).collision_layer = 0 if king_away else WALK_ONLY_LAYER
 			if king_away:
 				continue
 		r.position.y = lerpf(r.position.y, float(p["snow_y"]), minf(1.0, delta * 6.0))

@@ -23,8 +23,10 @@ static func better(a: Dictionary, b: Dictionary) -> bool:
 	if bool(a.get("won", false)) != bool(b.get("won", false)):
 		return bool(a.get("won", false))
 	if bool(a.get("won", false)):
-		if not is_equal_approx(float(a["hours"]), float(b["hours"])):
-			return float(a["hours"]) < float(b["hours"])
+		var ha := float(a.get("hours", 24.0))
+		var hb := float(b.get("hours", 24.0))
+		if not is_equal_approx(ha, hb):
+			return ha < hb
 		return float(a.get("melted", 0.0)) > float(b.get("melted", 0.0))
 	if not is_equal_approx(float(a.get("cleared", 0.0)), float(b.get("cleared", 0.0))):
 		return float(a.get("cleared", 0.0)) > float(b.get("cleared", 0.0))

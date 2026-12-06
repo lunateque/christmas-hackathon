@@ -22,6 +22,7 @@ var _age := 0.0          # seconds on screen
 var _reveal: Array = []    # [{label, value, target, fmt}] shown one after another
 var _name_edit: LineEdit
 var _place_label: Label
+var _records_rev := -1
 var _close_call: Label
 
 
@@ -353,7 +354,8 @@ func _process(delta: float) -> void:
 		r["value"].modulate.a = minf(1.0, k * 2.0)
 		if r["target"] >= 0.0:
 			(r["value"] as Label).text = _fmt(r["target"] * (ease(k, 0.4) if k < 1.0 else 1.0), r["fmt"])
-	if _place_label != null:
+	if _place_label != null and _records_rev != Records.changed_count:
+		_records_rev = Records.changed_count
 		_place_label.text = _place_text()
 	if _close_call != null:
 		_close_call.pivot_offset = _close_call.size * 0.5
