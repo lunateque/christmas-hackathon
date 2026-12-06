@@ -205,6 +205,7 @@ func show_screen(id: String) -> void:
 				{"label": "Music", "kind": "percent", "key": "music"},
 				{"label": "Sound", "kind": "percent", "key": "sound"},
 				{"label": "Language", "kind": "choice", "key": "language"},
+				{"label": "Camera shake", "kind": "toggle", "key": "camera_shake"},
 			]
 			if not OS.has_feature("web"):
 				s.append({"label": "Fullscreen", "kind": "toggle", "key": "fullscreen"})
