@@ -21,27 +21,41 @@ func setup(main_node: Node) -> void:
 	main = main_node
 
 
+static func close_call_window(f: Finale) -> float:
+	return Catalog.BLITZ_CLOSE_CALL if f.is_blitz else CLOSE_CALL
+
+
 static func is_close_call(f: Finale) -> bool:
-	return f.won and Catalog.MIDNIGHT_SECONDS - f.time <= CLOSE_CALL
+	return f.won and f.duration() - f.time <= close_call_window(f)
+
+
+func window() -> float:
+	if main != null and main.finale != null and main.finale.is_blitz:
+		return Catalog.BLITZ_DRAMA_SECONDS
+	return LAST_MINUTE
 
 
 func left() -> float:
-	return Catalog.MIDNIGHT_SECONDS - main.finale.time
+	return main.finale.duration() - main.finale.time
+
+
+func active() -> bool:
+	return main != null and main.finale != null and main.finale.enabled and not main.finale.done and left() <= window()
 
 
 func update(_delta: float) -> void:
 	var f: Finale = main.finale
 	var k := 0.0
 	if f.enabled and not f.done:
-		k = clampf(1.0 - left() / LAST_MINUTE, 0.0, 1.0)
-	var live := k > 0.0 and f.counting()
+		k = clampf(1.0 - left() / window(), 0.0, 1.0)
+	var live: bool = k > 0.0 and (f.counting() or bool(main.is_online()))
 	Audio.tension = k if live else 0.0
 	_set_snow(SNOW * k)
 	if not live:
 		return
 	if not _warned:
 		_warned = true
-		main.hud.show_notification(tr("One minute to midnight!"))
+		main.hud.show_notification(tr("Midnight is almost here!") if f.is_blitz else tr("One minute to midnight!"))
 	var secs := int(ceilf(left()))
 	if secs != _last_beat:
 		_last_beat = secs

@@ -69,6 +69,16 @@ func setup(main_node: Node) -> void:
 			_pool.append(m)
 
 
+func _time_ratio() -> float:
+	if main == null or main.finale == null:
+		return 1.0
+	return clampf(main.finale.duration() / Catalog.MIDNIGHT_SECONDS, 0.05, 1.0)
+
+
+func scheduled_at(e: Dictionary) -> float:
+	return float(e["at"]) * _time_ratio()
+
+
 func update(delta: float) -> void:
 	if main == null or main.finale.done:
 		_set_storm(move_toward(storm, 0.0, delta / BLIZZARD_RAMP))
@@ -79,7 +89,7 @@ func update(delta: float) -> void:
 	if enabled and not main.is_online():
 		t = main.finale.time if not always else t + (delta if running else 0.0)
 		for e in SCHEDULE:
-			if t >= e["at"] and not fired.has(e["id"]):
+			if t >= scheduled_at(e) and not fired.has(e["id"]):
 				start(e["id"])
 	_update_blizzard(delta)
 	_update_avalanche(delta)
@@ -125,17 +135,20 @@ func avalanche_rect() -> Rect2:
 # --- Blizzard ---------------------------------------------------------------------------
 
 func _update_blizzard(delta: float) -> void:
+	var ratio := _time_ratio()
+	var blizz_len := maxf(16.0, BLIZZARD_LEN * ratio)
+	var ramp := clampf(BLIZZARD_RAMP * ratio, 2.0, BLIZZARD_RAMP)
 	if _blizzard_t < 0.0:
-		_set_storm(move_toward(storm, 0.0, delta / BLIZZARD_RAMP))
+		_set_storm(move_toward(storm, 0.0, delta / ramp))
 		return
 	_blizzard_t += delta
 	var k := 1.0
-	if _blizzard_t < BLIZZARD_RAMP:
-		k = _blizzard_t / BLIZZARD_RAMP
-	elif _blizzard_t > BLIZZARD_LEN - BLIZZARD_RAMP:
-		k = clampf((BLIZZARD_LEN - _blizzard_t) / BLIZZARD_RAMP, 0.0, 1.0)
+	if _blizzard_t < ramp:
+		k = _blizzard_t / ramp
+	elif _blizzard_t > blizz_len - ramp:
+		k = clampf((blizz_len - _blizzard_t) / ramp, 0.0, 1.0)
 	_set_storm(smoothstep(0.0, 1.0, k))
-	if _blizzard_t >= BLIZZARD_LEN:
+	if _blizzard_t >= blizz_len:
 		_blizzard_t = -1.0
 		main.hud.show_notification(tr("The blizzard is over."))
 
@@ -401,7 +414,8 @@ func knock_out(m: MouseThief) -> void:
 	mice_caught += 1
 	var p: Progress = main.progress
 	var back := m.loot_acorns
-	var bonus := maxi(THIEF_BONUS_MIN, int(m.loot_acorns * THIEF_BONUS))
+	var bonus_min := int(round(float(THIEF_BONUS_MIN) * (Catalog.BLITZ_ACORN_SCALE if main.is_blitz() else 1.0)))
+	var bonus := maxi(bonus_min, int(m.loot_acorns * THIEF_BONUS))
 	if main.get("juice") != null:
 		main.juice.mouse_hit(m.global_position, back + bonus)
 	p.add_acorns(back + bonus)
