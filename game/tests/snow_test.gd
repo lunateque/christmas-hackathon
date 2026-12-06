@@ -1,6 +1,6 @@
 extends SceneTree
-## Bug hunt: the snow field and digging. Headless:
-##   godot --headless --fixed-fps 60 -s res://game/tests/hunt_snow.gd
+## The snow field and digging. Headless:
+##   godot --headless --fixed-fps 60 -s res://game/tests/snow_test.gd
 
 const Bot := preload("res://game/tests/bot.gd")
 

@@ -1,7 +1,6 @@
 extends "res://game/tests/play_test.gd"
-## Audio bug hunt, headless:
-##   godot --headless --fixed-fps 60 -s res://game/tests/hunt_audio.gd
-## Each check prints "ok" or "FAIL"; a FAIL is a confirmed bug (see the report).
+## Audio: sound files and credits, buses, engine and music state across shop, pause and replay. Headless:
+##   godot --headless --fixed-fps 60 -s res://game/tests/audio_test.gd
 
 
 func _run() -> void:

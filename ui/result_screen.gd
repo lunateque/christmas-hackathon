@@ -22,6 +22,7 @@ var _age := 0.0          # seconds on screen
 var _reveal: Array = []    # [{label, value, target, fmt}] shown one after another
 var _name_edit: LineEdit
 var _place_label: Label
+var _close_call: Label
 
 
 func _init() -> void:
@@ -147,6 +148,16 @@ func _build() -> void:
 		title.resized.connect(func():
 			var w := UiStyle.display().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
 			seal.position = Vector2(roundf((title.size.x + w) / 4.0) * 2.0 + 12.0, -14.0))
+	if won and stats.get("close_call", false):
+		# a stamp left of the title, the screen has no room for another row at 720p
+		_close_call = UiStyle.label(tr("By a whisker!"), UiStyle.display(), 34, UiStyle.C_RED)
+		_close_call.name = "CloseCall"
+		_close_call.rotation = deg_to_rad(-9.0)
+		title.add_child(_close_call)
+		title.resized.connect(func():
+			var w := UiStyle.display().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
+			var cw := UiStyle.display().get_string_size(_close_call.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+			_close_call.position = Vector2(roundf((title.size.x - w) / 4.0) * 2.0 - cw - 18.0, 36.0))
 
 
 
@@ -344,6 +355,9 @@ func _process(delta: float) -> void:
 			(r["value"] as Label).text = _fmt(r["target"] * (ease(k, 0.4) if k < 1.0 else 1.0), r["fmt"])
 	if _place_label != null:
 		_place_label.text = _place_text()
+	if _close_call != null:
+		_close_call.pivot_offset = _close_call.size * 0.5
+		_close_call.scale = Vector2.ONE * (1.0 + 0.06 * absf(sin(_age * 5.0)))
 
 
 func _unhandled_input(event: InputEvent) -> void:

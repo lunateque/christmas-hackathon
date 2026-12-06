@@ -134,7 +134,7 @@ static func stats(id: String) -> Array:
 	return []
 
 
-## The array the UI shop expects (see the shared contract). stock: how many of each prank the player has.
+## The array the UI shop expects. stock: how many of each prank the player has.
 static func shop_items(stock: Dictionary = {}) -> Array:
 	var out := []
 	for it in ITEMS:

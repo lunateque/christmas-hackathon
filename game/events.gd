@@ -402,6 +402,8 @@ func knock_out(m: MouseThief) -> void:
 	var p: Progress = main.progress
 	var back := m.loot_acorns
 	var bonus := maxi(THIEF_BONUS_MIN, int(m.loot_acorns * THIEF_BONUS))
+	if main.get("juice") != null:
+		main.juice.mouse_hit(m.global_position, back + bonus)
 	p.add_acorns(back + bonus)
 	if m.loot_snow > 0.0:
 		var left: float = m.loot_snow - p.add_to_bucket(m.loot_snow)
