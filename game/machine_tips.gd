@@ -84,7 +84,7 @@ func update(_delta: float) -> void:
 			if m.is_full() or _unloaded:
 				_complete()
 		Step.UNLOAD:
-			_card.show_step(2, TOTAL, tr("Unload at the hatch"), ["E"], tr("The snow goes to the furnace"))
+			_card.show_step(2, TOTAL, tr("Unload at the melter"), ["E"], tr("Melt snow into acorns"))
 			if _unloaded:
 				_complete()
 
@@ -101,7 +101,7 @@ func marker() -> Variant:
 			if main.mode == main.Mode.WALK:
 				return m.global_position + Vector3.UP * 2.6
 		Step.UNLOAD:
-			return main.world.marker("IntakeHatch").origin + Vector3.UP * 1.5
+			return main.world.marker("IntakeHatch").origin + Vector3.UP * 1.9
 	return null
 
 

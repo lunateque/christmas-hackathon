@@ -363,7 +363,7 @@ func _build_ui() -> void:
 	gap.custom_minimum_size.y = 4
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	iv.add_child(gap)
-	for e in [[C_SNOW_DEEP, tr("Deep snow")], [C_SNOW_MID, tr("Snow")], [C_SNOW_THIN, tr("Thin layer")], [Color(0, 0, 0, 0), tr("Cleared")], [UiStyle.C_BRASS, tr("Unload hatch")]]:
+	for e in [[C_SNOW_DEEP, tr("Deep snow")], [C_SNOW_MID, tr("Snow")], [C_SNOW_THIN, tr("Thin layer")], [Color(0, 0, 0, 0), tr("Cleared")], [UiStyle.C_BRASS, tr("Snow melter")]]:
 		iv.add_child(_legend_row(e[0], e[1]))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -430,8 +430,8 @@ func _draw_marks() -> void:
 		if _icons.get(id) != null:
 			_draw_icon(_to_screen(m.global_position), _icons[id])
 	var hatch := main.world.node("IntakeHatch") as Node3D    # on top: a parked machine stands right by it
-	if hatch != null and not main.machines.is_empty():
-		# the hatch sits in the workshop wall, often just past the map's edge: keep it inside the frame
+	if hatch != null:
+		# the outdoor snow melter sits by the workshop east wall: keep its pin inside the frame
 		var hp := _to_screen(hatch.global_position)
 		_draw_hatch(hp.clamp(Vector2(16, 16), _marks.size - Vector2(16, 16)))
 	_draw_player()

@@ -1,7 +1,7 @@
 class_name Tutorial
 extends RefCounted
 ## First steps for a new player, one task at a time on the HUD note. Each task closes by doing it:
-##   1. fill the bucket   2. carry it to the workshop   3. put it on the belt   4. look at the tower clock (T)
+##   1. fill the bucket   2. carry it to the snow melter   3. load the snow melter   4. look at the tower clock (T)
 ##   5. buy a better tool
 ## main.gd calls update() every frame and reports the bucket on the belt, the look at the clock and purchases.
 ## It runs once per computer: when it is done (or the player already has progress) it never shows again.
@@ -97,13 +97,14 @@ func update(delta: float) -> void:
 			if p.bucket_full():
 				_complete()
 		Step.CARRY:
-			_card.show_step(1, TOTAL, tr("Carry it to the workshop"), [], tr("Follow the marker"))
+			_card.show_step(1, TOTAL, tr("Carry it to the melter"), [], tr("Follow the marker"))
 			if carried <= 0.0:
 				step = Step.DIG          # snow dropped on the way: start again quietly
-			elif main.world.is_inside(main.player.global_position):
+			elif _placed or (not main.world.is_inside(main.player.global_position) and main._near("IntakeHatch", main.HATCH_RANGE)) \
+					or main.world.is_inside(main.player.global_position):
 				_complete()
 		Step.BELT:
-			_card.show_step(2, TOTAL, tr("Put it on the belt"), ["E"], tr("Place the bucket"))
+			_card.show_step(2, TOTAL, tr("Load the snow melter"), ["E"], tr("Melt snow into acorns"))
 			if _placed:
 				_complete()
 			elif carried <= 0.0:
@@ -133,9 +134,9 @@ func marker() -> Variant:
 		return null
 	match step:
 		Step.CARRY:
-			return main.world.marker("WorkshopDoor").origin + Vector3.UP * 2.2
+			return main.world.marker("IntakeHatch").origin + Vector3.UP * 1.9
 		Step.BELT:
-			return main.world.marker("ConveyorStart").origin + Vector3.UP * 0.6
+			return main.world.marker("IntakeHatch").origin + Vector3.UP * 1.9
 		Step.BUY:
 			if _cheapest() != "" and main.progress.acorns >= Catalog.price(_cheapest()):
 				return main.world.marker("ShopCounter").origin + Vector3.UP * 1.4

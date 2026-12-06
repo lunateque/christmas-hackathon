@@ -180,18 +180,18 @@ func _ready() -> void:
 	progress.acorns_changed.connect(hud.set_currency)
 	# Every session starts from nothing: no acorns, only the shovel (the old save is not loaded any more).
 	hud.set_currency(progress.acorns)
-	tutorial = Tutorial.new(self)
-	machine_tips = MachineTips.new(self)
-	tips_enabled = Intro.wanted()
-	# first steps for a new player: not in tests
-	if Intro.wanted() and not Tutorial.seen():
-		tutorial.start()
 	finale = Finale.new()
 	finale.name = "Finale"
 	add_child(finale)
 	finale.setup(self)
 	receiver.acorn_rate = Catalog.acorns_per_unit(finale.is_blitz)
 	receiver.show_rate(progress.bucket_capacity())
+	tutorial = Tutorial.new(self)
+	machine_tips = MachineTips.new(self)
+	tips_enabled = Intro.wanted()
+	# first steps for a new player: not in tests and skipped in 2-minute Blitz mode
+	if Intro.wanted() and not Tutorial.seen() and not finale.is_blitz:
+		tutorial.start()
 	drama = MidnightDrama.new()
 	drama.name = "MidnightDrama"
 	add_child(drama)
@@ -531,7 +531,7 @@ func _walk(delta: float) -> void:
 		elif not can_collect():
 			if Input.is_action_just_pressed("dig"):
 				Audio.play("notify")
-				hud.show_notification(tr("The bucket is full. Bring it to the workshop!"), Catalog.icon_path("bucket_1"))
+				hud.show_notification(tr("The bucket is full. Bring it to the snow melter!"), Catalog.icon_path("bucket_1"))
 		elif viewmodel.swing(swing_t):
 			pass
 	_drop_timer = maxf(0.0, _drop_timer - delta)
@@ -583,6 +583,8 @@ func _near(marker_name: String, range_m: float) -> bool:
 
 func _walk_actions() -> Array:
 	var out := []
+	if carried_load() > 0.0 and not world.is_inside(player.global_position) and _near("IntakeHatch", HATCH_RANGE):
+		out.append({"keys": ["E"], "text": tr("Load snow melter"), "do": _load_melter})
 	if carried_load() > 0.0 and _near("ConveyorStart", BELT_RANGE):
 		out.append({"keys": ["E"], "text": tr("Place bucket"), "do": _place_bucket})
 	if board != null and _board_near():
@@ -592,8 +594,6 @@ func _walk_actions() -> Array:
 	var nearest := _nearest_machine()
 	if nearest != null:
 		out.append({"keys": ["E"], "text": tr("Get in"), "do": _enter_machine.bind(nearest)})
-	if sled != null and progress.sled > 0.0 and _sled_near() and _near("IntakeHatch", HATCH_RANGE):
-		out.append({"keys": ["E"], "text": tr("Unload sled"), "do": _unload_sled})
 	var npc := npcs.nearest(player.global_position, -cam.global_basis.z) if npcs != null else {}
 	if not npc.is_empty():
 		out.append({"keys": ["E"], "text": tr("Talk to {name}").format({"name": tr(npc["name"])}), "do": npcs.talk.bind(npc)})
@@ -676,6 +676,20 @@ func _drop_snow() -> void:
 	fx.burst(aim["pos"] + Vector3.UP * 0.4, Vector3.DOWN + Vector3.UP * 0.3, 10)
 
 
+func _load_melter() -> void:
+	var units := progress.bucket
+	if _sled_near():
+		units += progress.sled
+		progress.sled = 0.0
+	progress.bucket = 0.0
+	if units <= 0.0:
+		return
+	Audio.play("bucket_place")
+	Audio.play("belt_ding")
+	_feed(units)
+	tutorial.on_bucket_placed()
+
+
 func _place_bucket() -> void:
 	var units := progress.bucket
 	if _sled_near():
@@ -707,7 +721,8 @@ func _owner_id() -> int:
 func _on_receiver_paid(acorns: int, _units: float, owner: int) -> void:
 	if acorns <= 0 or owner != _owner_id():
 		return
-	juice.pay(acorns, world.marker("ConveyorEnd").origin)
+	var pay_pos: Vector3 = receiver.last_pay_pos if receiver.last_pay_pos != Vector3.ZERO else world.marker("ConveyorEnd").origin
+	juice.pay(acorns, pay_pos)
 	progress.add_acorns(acorns)
 	Audio.pay_out(acorns)
 	hud.show_notification(tr("+%d acorns") % acorns, Catalog.icon_path("acorn"))
@@ -975,7 +990,7 @@ func _drive() -> void:
 	if m.is_full() and not _hopper_full_told:
 		_hopper_full_told = true
 		Audio.play("notify")
-		hud.show_notification(tr("The hopper is full. Unload it at the intake hatch!"), Catalog.icon_path(m.id))
+		hud.show_notification(tr("The hopper is full. Unload it at the snow melter!"), Catalog.icon_path(m.id))
 	elif not m.is_full():
 		_hopper_full_told = false
 	actions = []
@@ -1051,13 +1066,13 @@ func _update_hud(inside: bool) -> void:
 		value += progress.sled
 		cap += Catalog.SLED_CAPACITY
 	if mode == Mode.DRIVE:
-		title = tr("Unload at the hatch") if driving.is_full() else tr("Fill the hopper")
+		title = tr("Unload at the melter") if driving.is_full() else tr("Fill the hopper")
 		value = driving.hopper
 		cap = driving.capacity()
 	elif inside and carried_load() > 0.0:
 		title = tr("Put it on the belt")
 	elif not can_collect():
-		title = tr("Deliver the snow")
+		title = tr("Load the snow melter")
 	var objective := [title, roundf(value), cap]
 	if tutorial.showing() or machine_tips.showing():
 		objective = ["", 0.0, 0.0]     # the tutorial note stands in for the objective
@@ -1073,7 +1088,7 @@ func _update_hud(inside: bool) -> void:
 		prompts.append({"keys": ["ESC"], "text": tr("Main menu")})
 	for a in ([] if finale.done else actions):     # nothing to do once the session ended
 		prompts.append({"keys": a["keys"], "text": a["text"]})
-	var clock_known := not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
+	var clock_known := is_blitz() or not tutorial.active or tutorial.step >= Tutorial.Step.CLOCK   # the notes bring it up at step 4
 	if can_look_at_clock() and not finale.done and clock_known and not snow_map.is_open() and not board_looking:
 		prompts.append({"keys": ["T"], "text": tr("Clock")})
 	if mode == Mode.WALK and mouse_captured and not snow_map.is_open() and not finale.done and clock_blend <= 0.0:
@@ -1090,7 +1105,9 @@ func _update_hud(inside: bool) -> void:
 	var highlight: bool = aim.get("snow", false) or target_hit or actions.any(func(a): return "E" in a["keys"])
 	hud.set_crosshair(mode == Mode.WALK and clock_blend <= 0.0 and not snow_map.is_open(), mode == Mode.WALK and highlight)
 
+	var viewer_pos: Vector3 = driving.global_position if mode == Mode.DRIVE and driving != null else player.global_position
 	var marker_at = null
+	var marker_urgent := false
 	var icon := Catalog.icon_path("bucket_1")
 	var tut_at = tutorial.marker() if mode == Mode.WALK and clock_blend <= 0.0 else null
 	var tips_at = machine_tips.marker() if clock_blend <= 0.0 else null
@@ -1103,24 +1120,33 @@ func _update_hud(inside: bool) -> void:
 			icon = Catalog.icon_path("acorn")
 	elif clock_blend > 0.0:
 		pass
-	elif events.boss_active() and not events.boss_near(player.global_position, 14.0):
+	elif events.boss_active() and viewer_pos.distance_to(events.mouse_king.global_position) > 5.5:
 		marker_at = events.mouse_king.global_position + Vector3.UP * (MouseKing.HEIGHT + 0.8)
 		icon = Catalog.icon_path("acorn")
-	elif events.tree_under_raid() and player.global_position.distance_to(events.tree_pos()) > 16.0:
+		marker_urgent = true
+	elif (events.tree_under_raid() or events.tree_raiders_active()) and viewer_pos.distance_to(events.tree_pos()) > 9.0:
 		marker_at = events.tree_pos() + Vector3.UP * 5.2
 		icon = Catalog.icon_path("acorn")
+		marker_urgent = true
 	elif mode == Mode.WALK and carried_load() > 0.0 and inside:
 		marker_at = world.marker("ConveyorStart").origin + Vector3.UP * 0.6
 	elif mode == Mode.WALK and not can_collect():
-		marker_at = world.marker("WorkshopDoor").origin + Vector3.UP * 2.2
+		marker_at = world.marker("IntakeHatch").origin + Vector3.UP * 1.9
 	elif mode == Mode.DRIVE and driving.hopper > 0.0:    # any snow aboard: show where it goes
-		marker_at = world.marker("IntakeHatch").origin + Vector3.UP * 1.5
+		marker_at = world.marker("IntakeHatch").origin + Vector3.UP * 1.9
 		icon = Catalog.icon_path(driving.id)
 	if snow_map.is_open():
 		marker_at = null
-	if marker_at != null and not cam.is_position_behind(marker_at):
-		var scale := screen.size / Vector2(world_view.size)
-		hud.set_world_marker(true, screen.global_position + cam.unproject_position(marker_at) * scale, icon)
+	if marker_at != null and (not cam.is_position_behind(marker_at) or marker_urgent):
+		var screen_pos: Vector2
+		if not cam.is_position_behind(marker_at):
+			var scale := screen.size / Vector2(world_view.size)
+			screen_pos = screen.global_position + cam.unproject_position(marker_at) * scale
+		else:
+			var local_dir: Vector3 = cam.global_transform.affine_inverse() * marker_at
+			var edge_x := screen.size.x - 64.0 if local_dir.x >= 0.0 else 64.0
+			screen_pos = screen.global_position + Vector2(edge_x, screen.size.y * 0.48)
+		hud.set_world_marker(true, screen_pos, icon)
 		_marker_shown = true
 	elif _marker_shown:
 		hud.set_world_marker(false)

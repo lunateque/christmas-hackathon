@@ -18,6 +18,8 @@ var end: Node3D
 var belt: MeshInstance3D
 var furnace: OmniLight3D
 var rate_label: Label3D
+var melter: SnowMelter
+var last_pay_pos := Vector3.ZERO
 var acorn_rate := Catalog.ACORNS_PER_UNIT
 var _furnace_base := 1.0
 var _flare := 0.0
@@ -37,6 +39,7 @@ func setup(world: World) -> void:
 	belt = world.node("ConveyorBelt") as MeshInstance3D
 	furnace = world.node("FurnaceLight") as OmniLight3D
 	rate_label = world.node("RateLabel") as Label3D
+	melter = world.snow_melter
 	if furnace != null:
 		_furnace_base = furnace.light_energy
 	var rec := world.node("SnowReceiver")
@@ -55,6 +58,8 @@ func place_point() -> Vector3:
 func show_rate(bucket_capacity: int) -> void:
 	if rate_label != null:
 		rate_label.text = tr("RATE\n1 snow = %d acorns\nFull bucket = %d") % [acorn_rate, bucket_capacity * acorn_rate]
+	if melter != null:
+		melter.show_rate(acorn_rate, bucket_capacity)
 
 
 ## Puts a bucket with `units` of snow on the belt. Acorns are paid when it reaches the furnace.
@@ -78,10 +83,15 @@ func place_bucket(units: float, look := "", owner := 0) -> void:
 	tw.tween_callback(_arrive.bind(b))
 
 
-## Machines and the sled unload through the intake hatch straight into the furnace.
+## Outdoor Snow-Melter (buckets on foot, sled, and machines) pays acorns straight from IntakeHatch.
 func feed(units: float, owner := 0) -> void:
 	_flare = FLARE_TIME
-	_pay(units, owner)
+	if melter != null:
+		melter.pulse(units)
+		last_pay_pos = melter.pay_origin()
+	else:
+		last_pay_pos = end.global_position if end != null else global_position
+	_pay(units, owner, last_pay_pos)
 
 
 func _arrive(b: Node3D) -> void:
@@ -106,7 +116,8 @@ func _gulp(units: float, owner := 0) -> void:
 		_pulse.tween_property(_model, "scale", _model_scale * Vector3(1.04, 0.95, 1.04), 0.08).set_trans(Tween.TRANS_QUAD)
 		_pulse.tween_property(_model, "scale", _model_scale * Vector3(0.98, 1.04, 0.98), 0.12).set_trans(Tween.TRANS_QUAD)
 		_pulse.tween_property(_model, "scale", _model_scale, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	_pay(units, owner)
+	last_pay_pos = end.global_position if end != null else global_position
+	_pay(units, owner, last_pay_pos)
 
 
 ## Steam (melted snow) puffing out of the mouth and a spray of sparks. Built once, restarted per bucket.
@@ -194,8 +205,9 @@ func _puff_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _pay(units: float, owner := 0) -> void:
-	Audio.play_at("furnace", end.global_position if end != null else global_position)
+func _pay(units: float, owner := 0, at := Vector3.ZERO) -> void:
+	var sound_pos := at if at != Vector3.ZERO else (end.global_position if end != null else global_position)
+	Audio.play_at("furnace", sound_pos)
 	var acorns := int(round(units * acorn_rate))
 	paid.emit(acorns, units, owner)
 
