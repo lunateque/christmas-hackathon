@@ -318,3 +318,12 @@ Graphics,Graphics,Графика,Графика,
 High,High,Высокая,Жоғары,
 Low,Low,Низкая,Төмен,
 Graphics: %s,Graphics: %s,Графика: %s,Графика: %s,
+Load snow melter,Load snow melter,Засыпать в снегоплавилку,Қар еріткішке сал,
+Snow Melter,Snow Melter,Снегоплавилка,Қар еріткіш,outdoor melter plaque title
+Snow melter,Snow melter,Снегоплавилка,Қар еріткіш,snow map legend
+Carry it to the melter,Carry it to the melter,Неси к снегоплавилке,Қар еріткішке апар,
+Load the snow melter,Load the snow melter,Загрузи снегоплавилку,Қар еріткішті толтыр,
+Melt snow into acorns,Melt snow into acorns,Переплавь снег в жёлуди,Қарды жаңғаққа айналдыр,
+Unload at the melter,Unload at the melter,Выгрузи в снегоплавилку,Қар еріткішке түсір,
+The bucket is full. Bring it to the snow melter!,The bucket is full. Bring it to the snow melter!,Ведро полное! Неси к снегоплавилке.,Шелек толды. Қар еріткішке апар!,
+The hopper is full. Unload it at the snow melter!,The hopper is full. Unload it at the snow melter!,Бункер полон! Вези снег к снегоплавилке.,Шанақ толды. Қар еріткішке түсір!,

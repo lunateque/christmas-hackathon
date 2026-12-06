@@ -7,7 +7,7 @@ extends Node
 ##              fills the dug ground back (never above where the snow lay, so it makes no piles)
 ##   thieves    toy mice run at the player, snatch the snow in the bucket and a share of the acorns and run
 ##              off with them; a shovel hit (or a machine) knocks one out and gives it all back with a bonus
-## main.gd calls update() every frame. Off online (no shared clock yet) and in the test scripts unless asked for.
+## main.gd calls update() every frame. Runs in both solo and online co-op on the session clock, and in tests when asked.
 
 const SCHEDULE := [
 	{"id": "blizzard", "at": 150.0},     # about 6.30 pm
@@ -163,7 +163,7 @@ func update(delta: float) -> void:
 			_apply_tree_lights()
 		return
 	var running: bool = always or (main.finale.enabled and main.finale.counting())
-	if enabled and not main.is_online():
+	if enabled:
 		t = main.finale.time if not always else t + (delta if running else 0.0)
 		for e in SCHEDULE:
 			if t >= scheduled_at(e) and not fired.has(e["id"]):
@@ -330,12 +330,16 @@ func _lay_wave(p0: float, p1: float) -> void:
 	if pts.is_empty():
 		return
 	var any := false
+	var prev_remote: bool = s._remote
+	if main.is_online() and not main.get_node("/root/Net").is_host():
+		s._remote = true
 	for q in pts:
 		if _aval_left <= 0.0:
 			break
 		var put := s.fill(q, 1.7, minf(_aval_left, 12.0))
 		_aval_left -= put
 		any = any or put > 0.0
+	s._remote = prev_remote
 	# the spray at the front: a rolling cloud of snow thrown up and forward
 	for i in 6:
 		var q: Vector3 = pts[randi() % pts.size()]
@@ -741,7 +745,11 @@ func _pile_snow_at_tree(near_pos: Vector3, vol: float, is_boss: bool) -> void:
 	if offset.length() < 0.2:
 		offset = Vector3(1.0, 0.0, 1.0)
 	var spot := _tree_pos + offset.normalized() * randf_range(5.0, 6.0)
+	var prev_remote: bool = main.snow._remote
+	if main.is_online() and not main.get_node("/root/Net").is_host():
+		main.snow._remote = true
 	var placed: float = main.snow.pile(spot, 1.35 if is_boss else 1.15, vol)
+	main.snow._remote = prev_remote
 	if placed > 0.0:
 		if is_boss:
 			mouse_king.snow_piled += placed

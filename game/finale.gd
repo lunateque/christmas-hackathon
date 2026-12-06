@@ -68,7 +68,7 @@ func town_face() -> Dictionary:
 ## The clock stands still in the story, during the first three notes (the clock note starts it), in the shop and
 ## while the game waits for a click (Esc, another browser tab, the pointer lock lost).
 func counting() -> bool:
-	var learning: bool = main.tutorial.active and main.tutorial.step < Tutorial.Step.CLOCK
+	var learning: bool = not is_blitz and main.tutorial.active and main.tutorial.step < Tutorial.Step.CLOCK
 	return enabled and not done and not learning and main.mode != main.Mode.SHOP and main.mouse_captured
 
 

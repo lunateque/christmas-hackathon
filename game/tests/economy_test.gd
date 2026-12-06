@@ -51,6 +51,8 @@ func buy(id: String) -> void:
 		await bot.tap(KEY_E)
 		await bot.seconds(0.5)
 	if not main.world.is_inside(bot.player().global_position):
+		if bot.player().global_position.x > 6.5 and bot.player().global_position.z < -12.0:
+			await bot.walk_to(Vector3(bot.player().global_position.x, 0.0, -10.5), 0.8, 12.0)
 		await go_inside()
 	await bot.walk_to(marker("ShopCounter"), 0.5, 15.0)
 	await bot.tap(KEY_E)

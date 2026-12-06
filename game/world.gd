@@ -5,6 +5,7 @@ extends Node3D
 var town: Node3D
 var workshop: Node3D
 var karaganda: Karaganda
+var snow_melter: SnowMelter
 var interior_box := AABB()
 
 
@@ -21,6 +22,10 @@ func build() -> void:
 	karaganda.name = "Karaganda"
 	add_child(karaganda)
 	karaganda.build()
+	snow_melter = SnowMelter.new()
+	snow_melter.name = "SnowMelter"
+	add_child(snow_melter)
+	snow_melter.build(marker("IntakeHatch"))
 
 
 func marker(node_name: String) -> Transform3D:
