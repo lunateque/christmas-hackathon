@@ -467,6 +467,7 @@ func _map_input(event: InputEvent) -> bool:
 		_esc_block = 0.3
 		return true
 	if event.is_action_pressed("map") and mode == Mode.WALK and not finale.done:
+		snowballs.cancel_charge(false)
 		snow_map.open()
 		player.controls_enabled = false
 		return true
@@ -491,10 +492,16 @@ func _walk(delta: float) -> void:
 	viewmodel.set_fill(progress.bucket / float(progress.bucket_capacity()))
 
 	var can_act := mouse_captured and not _click_consumed and not fireworks.dazed() and not snowballs.stunned()
-	if can_act and Input.is_action_just_pressed("throw"):
+	if can_act and Input.is_action_just_pressed("throw") and not snowballs.charging():
 		fireworks.throw()
 	if can_act and Input.is_action_just_pressed("snowball"):
-		snowballs.throw()
+		if snowballs.begin_charge() and not Input.is_action_pressed("snowball"):
+			snowballs.release_throw()
+	elif snowballs.charging():
+		if not can_act:
+			snowballs.cancel_charge(fireworks.dazed() or snowballs.stunned())
+		elif Input.is_action_just_released("snowball") or not Input.is_action_pressed("snowball"):
+			snowballs.release_throw()
 	if _click_consumed and not Input.is_action_pressed("dig") and not Input.is_action_pressed("drop"):
 		_click_consumed = false
 	if can_act and Input.is_action_just_pressed("interact"):
@@ -694,6 +701,7 @@ func _on_receiver_paid(acorns: int, _units: float, owner: int) -> void:
 func open_shop() -> void:
 	if mode != Mode.WALK:
 		return
+	snowballs.cancel_charge(false)
 	mode = Mode.SHOP
 	player.controls_enabled = false
 	_capture_mouse(false)
@@ -794,6 +802,7 @@ func _parking_spot(index: int) -> Transform3D:
 func _join_online() -> void:
 	remotes = RemotePlayers.new()
 	remotes.name = "RemotePlayers"
+	remotes.fx = fx
 	world.add_child(remotes)
 	for id in Net.players:
 		remotes.names[int(id)] = Net.players[id]["name"]
@@ -833,7 +842,9 @@ func state_for_net() -> Dictionary:
 	return {"p": pos, "y": player.yaw, "i": item, "b": progress.bucket_look(),
 		"d": driving.id if mode == Mode.DRIVE else "", "m": ms,
 		"s": sled.global_position if sled != null else null, "z": fireworks.dazed() or snowballs.stunned(),
-		"r": mode == Mode.WALK and player.sprinting}
+		"r": mode == Mode.WALK and player.sprinting,
+		"k": mode == Mode.WALK and snowballs.knocked_down(),
+		"c": snappedf(snowballs.charge_ratio(), 0.05) if mode == Mode.WALK else 0.0}
 
 
 func _send_state(delta: float) -> void:
@@ -883,6 +894,7 @@ func _spawn_machine(id: String) -> void:
 # --- Machines ----------------------------------------------------------------------------
 
 func _enter_machine(m: Machine) -> void:
+	snowballs.cancel_charge(false)
 	mode = Mode.DRIVE
 	driving = m
 	m.driven = true
@@ -1169,6 +1181,7 @@ func _update_clock_look(delta: float) -> void:
 
 
 func _on_finale_ended(won: bool) -> void:
+	snowballs.cancel_charge(false)
 	actions = []           # _walk/_drive stop: their last prompts would stay up doing nothing
 	player.controls_enabled = false
 	if driving != null:

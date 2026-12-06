@@ -243,6 +243,8 @@ func _hit_me(owner: int, pos: Vector3) -> void:
 		return                    # in a machine's cab: only the shake
 	if dazed() or immune_t > 0.0:
 		return
+	if main.snowballs != null and main.snowballs.has_method("cancel_charge"):
+		main.snowballs.cancel_charge(true)
 	var p: Progress = main.progress
 	if p.use(MUFFS):
 		Audio.play("fw_muffled")

@@ -15,8 +15,14 @@ var _swing_t := -1.0
 var _swing_len := 0.6
 var _impact_sent := false
 var _throw_t := -1.0
+var _throw_power := 1.0
 var _hit_jolt := 0.0
 var _hit_side := 1.0
+var _kd_fall := 0.0
+var _kd_side := 1.0
+var _charge_ball: MeshInstance3D
+var _charge_ratio := 0.0
+var _charge_active := false
 var _swap := 0.0          # 0 = shown, 1 = lowered out of view
 var _pending := ""
 var _sway := Vector2.ZERO
@@ -29,6 +35,25 @@ var _sprint_blend := 0.0
 
 func _ready() -> void:
 	add_child(_pivot)
+	_charge_ball = MeshInstance3D.new()
+	_charge_ball.name = "ChargeSnowball"
+	var sm := SphereMesh.new()
+	sm.radius = 0.075
+	sm.height = 0.15
+	sm.radial_segments = 10
+	sm.rings = 5
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("f0f7ff")
+	mat.emission_enabled = true
+	mat.emission = Color("86b8e8")
+	mat.emission_energy_multiplier = 0.28
+	mat.roughness = 0.92
+	sm.material = mat
+	_charge_ball.mesh = sm
+	_charge_ball.layers = LAYER
+	_charge_ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_charge_ball.visible = false
+	_pivot.add_child(_charge_ball)
 
 
 func show_item(id: String) -> void:
@@ -63,14 +88,29 @@ func add_sway(mouse_delta: Vector2) -> void:
 
 
 ## Snappy 1st-person throw lunge when tossing a snowball or firework.
-func throw_lunge() -> void:
+func throw_lunge(power := 1.0) -> void:
 	_throw_t = 0.0
+	_throw_power = clampf(power, 0.8, 1.6)
 
 
 ## Quick flinch jolt on snowball or firework impact.
 func hit_jolt(strength := 1.0) -> void:
 	_hit_jolt = maxf(_hit_jolt, clampf(strength, 0.2, 1.2))
 	_hit_side = -_hit_side
+
+
+## Shows and grows a packed snowball right in front of the nutcracker hands while holding F.
+func set_snowball_charge(ratio: float, active: bool) -> void:
+	_charge_ratio = clampf(ratio, 0.0, 1.0)
+	_charge_active = active
+	if _charge_ball != null:
+		_charge_ball.visible = active
+
+
+## Tilts and lowers the hands while knocked down in the snow.
+func set_knockdown(fall: float, side: float) -> void:
+	_kd_fall = clampf(fall, 0.0, 1.0)
+	_kd_side = side
 
 
 ## Swaps the carried bucket model after a bucket upgrade (see Progress.bucket_look).
@@ -183,24 +223,40 @@ func update_pose(delta: float, bob_phase: float, move_speed: float, sprinting :=
 	if _throw_t >= 0.0:
 		_throw_t += delta / THROW_TIME
 		var u := minf(_throw_t, 1.0)
+		var pw := _throw_power
 		if u < 0.28:
 			var w := smoothstep(0.0, 0.28, u)
-			pos.z += 0.05 * w
-			pos.y += 0.04 * w
-			rot.x += 0.18 * w
+			pos.z += 0.05 * w * pw
+			pos.y += 0.04 * w * pw
+			rot.x += 0.18 * w * pw
 		elif u < 0.62:
 			var f := smoothstep(0.28, 0.58, u)
-			pos.z += lerpf(0.05, -0.13, f)
-			pos.y += lerpf(0.04, -0.06, f)
-			rot.x += lerpf(0.18, -0.28, f)
-			rot.z += sin(f * PI) * 0.16
+			pos.z += lerpf(0.05, -0.13, f) * pw
+			pos.y += lerpf(0.04, -0.06, f) * pw
+			rot.x += lerpf(0.18, -0.28, f) * pw
+			rot.z += sin(f * PI) * 0.16 * pw
 		else:
 			var r := 1.0 - smoothstep(0.62, 1.0, u)
-			pos.z += -0.13 * r
-			pos.y += -0.06 * r
-			rot.x += -0.28 * r
+			pos.z += -0.13 * r * pw
+			pos.y += -0.06 * r * pw
+			rot.x += -0.28 * r * pw
 		if _throw_t >= 1.0:
 			_throw_t = -1.0
+
+	if _charge_active and _charge_ball != null:
+		var pat := sin(_idle_t * 14.0)
+		var shake := sin(_idle_t * 38.0) * 0.008 * maxf(0.0, _charge_ratio - 0.7) / 0.3
+		pos.y += pat * 0.012 - 0.02 * _charge_ratio
+		pos.z += 0.04 * _charge_ratio
+		rot.z += pat * 0.032 + shake * 2.0
+		rot.x += 0.08 * _charge_ratio
+		_charge_ball.position = Vector3(
+			lerpf(0.22, 0.19, _charge_ratio) + shake,
+			lerpf(-0.27, -0.25, _charge_ratio) + pat * 0.012,
+			lerpf(-0.56, -0.76, _charge_ratio))
+		var sc := lerpf(0.7, 2.05, _charge_ratio)
+		_charge_ball.scale = Vector3(sc * (1.0 + pat * 0.05), sc * (1.0 - pat * 0.05), sc)
+		_charge_ball.rotation = Vector3(_idle_t * 1.4, _idle_t * 2.1, 0.0)
 
 	if _hit_jolt > 0.0:
 		_hit_jolt = move_toward(_hit_jolt, 0.0, delta * 2.8)
@@ -209,6 +265,11 @@ func update_pose(delta: float, bob_phase: float, move_speed: float, sprinting :=
 		pos.z += j * 0.09
 		rot.x += j * 0.24
 		rot.z += j * 0.22 * _hit_side
+
+	if _kd_fall > 0.0:
+		pos.y -= 0.14 * _kd_fall
+		rot.z += _kd_side * 0.34 * _kd_fall
+		rot.x += 0.16 * _kd_fall
 
 	_pivot.position = pos
 	_pivot.rotation = rot

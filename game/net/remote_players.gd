@@ -14,8 +14,10 @@ const STAGGER_LEN := 0.55
 const C_WOOD := Color("6f4528")
 
 var names := {}       # id -> name
+var fx: SnowFx
 var _time := 0.0
 var _avatars := {}    # id -> avatar state dictionary
+var _snow_ball_mesh: SphereMesh
 
 
 func apply(id: int, data: Dictionary) -> void:
@@ -37,9 +39,26 @@ func apply(id: int, data: Dictionary) -> void:
 		_hold(a, item_id, str(data.get("b", "")))
 	var was_dazed: bool = a["dazed"]
 	var now_dazed := bool(data.get("z", false))
+	var was_kd: bool = a["knocked"]
+	var now_kd := bool(data.get("k", false))
+	var prev_charge: float = a["charge"]
+	var now_charge := clampf(float(data.get("c", 0.0)), 0.0, 1.0)
 	a["dazed"] = now_dazed
+	a["knocked"] = now_kd
+	a["charge"] = now_charge
 	if now_dazed and not was_dazed:
 		trigger_stagger(id, 0.85)
+	if now_kd and not was_kd:
+		a["kd_age"] = 0.0
+		a["kd_dir"] = float(a["stagger_dir"])
+		if fx != null:
+			fx.burst((a["root"] as Node3D).global_position + Vector3.UP * 0.35, Vector3.UP, 20)
+	elif not now_kd and was_kd:
+		a["stand_t"] = 0.45
+	if prev_charge > 0.08 and now_charge <= 0.01 and (now_dazed or now_kd):
+		var cb := a["charge_ball"] as Node3D
+		if fx != null and cb != null:
+			fx.burst(cb.global_position, Vector3.UP * 0.8, 22)
 	a["sprinting"] = bool(data.get("r", false))
 	_sync_sled(a, data.get("s"))
 	_sync_machines(a, data.get("m", {}))
@@ -133,9 +152,13 @@ func _process(delta: float) -> void:
 func _animate_avatar(a: Dictionary, delta: float, ak: float) -> void:
 	var body := a["body"] as Node3D
 	var stars := a["stars"] as Node3D
+	var charge_ball := a["charge_ball"] as Node3D
 	var is_dazed: bool = a["dazed"]
-	stars.visible = is_dazed and body.visible
+	var is_knocked: bool = a["knocked"]
+	var charge: float = a["charge"]
+	stars.visible = (is_dazed or is_knocked) and body.visible
 	if not body.visible:
+		charge_ball.visible = false
 		return
 
 	var leg_l := a["leg_l"] as Node3D
@@ -147,6 +170,9 @@ func _animate_avatar(a: Dictionary, delta: float, ak: float) -> void:
 	var hand := a["hand"] as Node3D
 	var wind_key := a["wind_key"] as Node3D
 
+	if float(a["stand_t"]) > 0.0:
+		a["stand_t"] = maxf(0.0, float(a["stand_t"]) - delta)
+
 	var speed: float = a["speed"]
 	var t := _time + float(a["idle_seed"])
 	var walk_k := clampf(speed / Player.SPEED, 0.0, 1.0)
@@ -154,14 +180,13 @@ func _animate_avatar(a: Dictionary, delta: float, ak: float) -> void:
 	if bool(a["sprinting"]) and speed > 2.2:
 		run_k = maxf(run_k, clampf(speed / 5.0, 0.0, 1.0))
 
-	if not is_dazed and speed > 0.2:
+	if not is_dazed and not is_knocked and speed > 0.2:
 		var stride_dir := -1.0 if float(a["fwd_speed"]) < -0.4 else 1.0
 		var cadence := lerpf(2.35, 2.75, run_k)
 		a["stride"] = float(a["stride"]) + delta * speed * cadence * stride_dir
 
 	var phase: float = a["stride"]
 	var s := sin(phase)
-	var c := cos(phase)
 	var idle_k := 1.0 - walk_k
 
 	# Base locomotion pose: rhythmic wooden-soldier stride, bounce, and forward sprint lean.
@@ -188,9 +213,21 @@ func _animate_avatar(a: Dictionary, delta: float, ak: float) -> void:
 	elif item_id == "shovel" or item_id == "scraper":
 		arm_r_rot = Vector3(0.32 + s * arm_amp * 0.78, 0.0, 0.09 + 0.09 * run_k * walk_k)
 
+	# Packing a giant snowball: both arms cup forward around the swelling snow sphere.
+	if not is_dazed and not is_knocked and charge > 0.04:
+		var pat := sin(t * 14.0) * 0.06
+		charge_ball.visible = true
+		charge_ball.position = Vector3(0.0, 0.24, -0.40 - 0.14 * charge)
+		charge_ball.scale = Vector3.ONE * lerpf(0.85, 2.85, charge) * (1.0 + pat)
+		arm_l_rot = Vector3(0.92 + pat * 2.0, 0.0, 0.28 - 0.12 * charge)
+		arm_r_rot = Vector3(0.92 - pat * 2.0, 0.0, -0.28 + 0.12 * charge)
+		upper_rot.x -= 0.12 * charge
+	else:
+		charge_ball.visible = false
+
 	# Throw lunge: snappy wind-up, forward whip, and smooth follow-through.
 	var throw_t: float = a["throw_t"]
-	if throw_t > 0.0:
+	if throw_t > 0.0 and not is_knocked:
 		var u := 1.0 - clampf(throw_t / THROW_LEN, 0.0, 1.0)
 		var arm_add := 0.0
 		var torso_pitch := 0.0
@@ -222,8 +259,8 @@ func _animate_avatar(a: Dictionary, delta: float, ak: float) -> void:
 		upper_rot.y += torso_yaw
 		head_rot.x -= torso_pitch * 0.45
 
-	# Sustained dizzy wobble when hit/dazed.
-	if is_dazed:
+	# Sustained dizzy wobble when hit/dazed (standing).
+	if is_dazed and not is_knocked:
 		stars.rotation.y += delta * 6.5
 		stars.position = Vector3(-sin(t * 6.8) * 0.14, 1.80 + sin(t * 5.0) * 0.07, 0.0)
 		body_y = absf(sin(t * 6.8)) * 0.05
@@ -235,9 +272,27 @@ func _animate_avatar(a: Dictionary, delta: float, ak: float) -> void:
 		leg_l_rot = Vector3(sin(t * 6.8) * 0.26, 0.0, -0.10)
 		leg_r_rot = Vector3(-sin(t * 6.8) * 0.26, 0.0, 0.10)
 
+	# Full snow knockdown: nutcracker topples onto its side/back in the snow with stars circling above.
+	if is_knocked:
+		a["kd_age"] = float(a["kd_age"]) + delta
+		var kd_age: float = a["kd_age"]
+		var fall := ease(clampf(kd_age / 0.24, 0.0, 1.0), 1.8)
+		var kd_dir: float = a["kd_dir"]
+		var bounce := sin(((kd_age - 0.20) / 0.22) * PI) * 0.08 if (kd_age > 0.20 and kd_age < 0.42) else 0.0
+		body_y = lerpf(0.0, 0.24, fall) + bounce
+		body_rot = Vector3(deg_to_rad(30.0) * fall, 0.0, kd_dir * deg_to_rad(78.0) * fall)
+		upper_rot = Vector3(deg_to_rad(14.0) * fall, sin(t * 4.0) * 0.12 * fall, kd_dir * 0.14 * fall)
+		head_rot = Vector3(deg_to_rad(18.0) * fall, sin(t * 5.2) * 0.22 * fall, -kd_dir * 0.24 * fall)
+		leg_l_rot = Vector3(0.36 * fall, 0.0, -0.22 * fall)
+		leg_r_rot = Vector3(-0.24 * fall, 0.0, 0.26 * fall)
+		arm_l_rot = Vector3(0.55 * fall + sin(t * 5.0) * 0.14, 0.0, -0.95 * fall)
+		arm_r_rot = Vector3(0.45 * fall + cos(t * 5.0) * 0.14, 0.0, 0.85 * fall)
+		stars.rotation.y += delta * 6.5
+		stars.position = Vector3(-kd_dir * 0.92 * fall, lerpf(1.80, 0.84, fall) + sin(t * 5.0) * 0.05, 0.28 * fall)
+
 	# Crisp impact stagger kick (snowball hit, firework blast, or earmuff flinch).
 	var stagger_t: float = a["stagger_t"]
-	if stagger_t > 0.0:
+	if stagger_t > 0.0 and not is_knocked:
 		var su := clampf(stagger_t / STAGGER_LEN, 0.0, 1.0)
 		var kick := (sin(su * PI) * 0.65 + su * su * 0.55) * float(a["stagger_amp"])
 		var sdir: float = a["stagger_dir"]
@@ -250,8 +305,9 @@ func _animate_avatar(a: Dictionary, delta: float, ak: float) -> void:
 		arm_r_rot.x += kick * 0.82
 		arm_r_rot.z += kick * 0.62
 
-	body.position.y = lerpf(body.position.y, body_y, ak)
-	body.rotation = body.rotation.lerp(body_rot, ak)
+	var body_k := (1.0 - exp(-7.5 * delta)) if float(a["stand_t"]) > 0.0 else ak
+	body.position.y = lerpf(body.position.y, body_y, body_k)
+	body.rotation = body.rotation.lerp(body_rot, body_k)
 	leg_l.rotation = leg_l.rotation.lerp(leg_l_rot, ak)
 	leg_r.rotation = leg_r.rotation.lerp(leg_r_rot, ak)
 	upper.rotation = upper.rotation.lerp(upper_rot, ak)
@@ -261,8 +317,8 @@ func _animate_avatar(a: Dictionary, delta: float, ak: float) -> void:
 	# Keep a carried bucket hanging mostly level instead of tipping with the arm.
 	var bucket_counter := -arm_r.rotation.x * 0.68 if item_id == "bucket" else 0.0
 	hand.rotation.x = lerpf(hand.rotation.x, bucket_counter, ak)
-	# Spin the clockwork wind-up key faster when running, backwards when dazed.
-	if is_dazed:
+	# Spin the clockwork wind-up key faster when running, backwards when dazed/knocked down.
+	if is_dazed or is_knocked:
 		wind_key.rotation.z -= delta * 9.0
 	else:
 		wind_key.rotation.z += delta * (0.9 + speed * 1.45 + run_k * 3.0)
@@ -287,6 +343,22 @@ func _make(id: int) -> Dictionary:
 	var hand := Node3D.new()
 	hand.position = Vector3(0.02, -0.42, -0.16)
 	arm_r.add_child(hand)
+	if _snow_ball_mesh == null:
+		_snow_ball_mesh = SphereMesh.new()
+		_snow_ball_mesh.radius = 0.11
+		_snow_ball_mesh.height = 0.22
+		_snow_ball_mesh.radial_segments = 8
+		_snow_ball_mesh.rings = 4
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color("e8f2ff")
+		smat.roughness = 0.96
+		_snow_ball_mesh.material = smat
+	var charge_ball := MeshInstance3D.new()
+	charge_ball.name = "ChargeBall"
+	charge_ball.mesh = _snow_ball_mesh
+	charge_ball.position = Vector3(0.0, 0.24, -0.44)
+	charge_ball.visible = false
+	upper.add_child(charge_ball)
 	var label := Label3D.new()
 	var pname: String = names.get(id, "Nutcracker")
 	label.text = tr(pname) if pname == "Nutcracker" else pname
@@ -316,12 +388,12 @@ func _make(id: int) -> Dictionary:
 		s.position = Vector3(cos(ang) * 0.42, 0.06 * float(i % 2), sin(ang) * 0.42)
 		stars.add_child(s)
 	return {"root": root, "body": body, "toy": toy, "leg_l": leg_l, "leg_r": leg_r, "upper": upper,
-		"arm_l": arm_l, "arm_r": arm_r, "head": head, "wind_key": wind_key, "hand": hand,
+		"arm_l": arm_l, "arm_r": arm_r, "head": head, "wind_key": wind_key, "hand": hand, "charge_ball": charge_ball,
 		"item": "", "item_id": "", "label": label, "target": Vector3.ZERO, "last_pos": Vector3.ZERO,
 		"yaw": 0.0, "speed": 0.0, "fwd_speed": 0.0, "stride": 0.0, "sprinting": false,
 		"idle_seed": float(id % 17) * 1.13, "throw_t": 0.0, "stagger_t": 0.0, "stagger_amp": 0.0,
-		"stagger_dir": 1.0, "sled": null, "sled_target": Vector3.ZERO, "machines": {},
-		"stars": stars, "dazed": false}
+		"stagger_dir": 1.0, "knocked": false, "kd_age": 0.0, "kd_dir": 1.0, "stand_t": 0.0, "charge": 0.0,
+		"sled": null, "sled_target": Vector3.ZERO, "machines": {}, "stars": stars, "dazed": false}
 
 
 func _hold(a: Dictionary, item: String, look: String) -> void:
