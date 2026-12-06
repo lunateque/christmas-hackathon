@@ -29,9 +29,6 @@ func _run() -> void:
 	var args := _args
 	if args.has("--vsync-off"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	if args.has("--low"):
-		GameSettings.values["quality"] = "low"
-		main.apply_quality()
 	if args.has("--shadow2"):
 		main._moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	if args.has("--shadow1"):

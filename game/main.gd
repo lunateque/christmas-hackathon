@@ -301,13 +301,13 @@ func _setup_lighting() -> void:
 	vm_cam.environment = _hands_env
 
 
-## Low (Settings): one shadow cascade over a shorter distance, for laptops without a graphics card.
+## Low (Settings), for laptops without a graphics card: no moon shadows, the town drawn at a third of the
+## window size.
 func apply_quality() -> void:
-	if _moon == null:
-		return
 	var low := GameSettings.quality() == "low"
-	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if low else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_moon.directional_shadow_max_distance = 20.0 if low else 30.0
+	screen.stretch_shrink = RENDER_SHRINK + 1 if low else RENDER_SHRINK
+	if _moon != null:
+		_moon.shadow_enabled = not low
 
 
 ## 0 = outdoors at night, 1 = inside the warm workshop.
