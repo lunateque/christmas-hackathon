@@ -11,7 +11,7 @@ const ACORNS_PER_UNIT := 10
 const REFILL_M_PER_MIN := 0.005
 
 const START_TOOL := "shovel"
-const BASE_BUCKET := 40
+const BASE_BUCKET := 55
 
 ## Hand tools. scoop: units per swing; swing: seconds per swing; radius: crater radius in metres.
 const TOOLS := {
@@ -37,13 +37,13 @@ const ITEMS := [
 		"description": "A plain old snow shovel."},
 	{"id": "scraper", "tab": "tools", "name": "Scraper", "price": 600,
 		"description": "A wide blade that pushes a big load of snow at once."},
-	{"id": "snowplow", "tab": "tools", "name": "Wind-up Snowplow", "price": 2000,
+	{"id": "snowplow", "tab": "tools", "name": "Wind-up Snowplow", "price": 1000,
 		"description": "A clockwork machine that scoops snow as it drives."},
 	{"id": "bulldozer", "tab": "tools", "name": "Steam Bulldozer", "price": 50000,
 		"description": "Clears huge areas in a single pass."},
 	{"id": "sled", "tab": "transport", "name": "Sled", "price": 1800,
 		"description": "Follows you around and holds extra snow."},
-	{"id": "bucket_1", "tab": "upgrades", "name": "Bigger Bucket", "price": 1000,
+	{"id": "bucket_1", "tab": "upgrades", "name": "Bigger Bucket", "price": 500,
 		"description": "A larger bucket: more snow per trip."},
 	{"id": "bucket_2", "tab": "upgrades", "name": "Huge Bucket", "price": 3000,
 		"description": "Twice as big again. Fewer trips to the workshop."},
