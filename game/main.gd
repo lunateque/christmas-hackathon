@@ -93,6 +93,7 @@ var result: ResultScreen
 var _clock_view := Transform3D.IDENTITY
 var _clock_forced := false       # the session ended: the camera goes to the clock on its own
 var remotes: RemotePlayers       # the other players (online only)
+var juice: Juice
 var _state_t := 0.0
 const MENU_SCENE := "res://scenes/menu.tscn"
 
@@ -155,6 +156,10 @@ func _ready() -> void:
 
 	hud = (load(HUD_SCENE) as PackedScene).instantiate() as CanvasLayer
 	add_child(hud)
+	juice = Juice.new()
+	juice.name = "Juice"
+	add_child(juice)
+	juice.setup(self)
 	shop = (load(SHOP_SCENE) as PackedScene).instantiate() as CanvasLayer
 	add_child(shop)
 	shop.purchase_requested.connect(_on_purchase_requested)
@@ -609,6 +614,7 @@ func _on_swing_impact() -> void:
 	if left > 0.0 and _sled_near():
 		progress.add_to_sled(left)
 	Audio.play("dig_" + progress.equipped)
+	juice.dig(a["pos"], t, units)
 	if progress.bucket_full() and not was_full:
 		Audio.play("bucket_full")
 	var to_cam: Vector3 = (cam.global_position - a["pos"]).normalized()
@@ -639,6 +645,7 @@ func _place_bucket() -> void:
 	else:
 		receiver.place_bucket(units, progress.bucket_look())
 	Audio.play("bucket_place")
+	Audio.play("belt_ding")
 	hud.show_notification(tr("The bucket rides into the furnace..."))
 	tutorial.on_bucket_placed()
 
@@ -658,6 +665,7 @@ func _owner_id() -> int:
 func _on_receiver_paid(acorns: int, _units: float, owner: int) -> void:
 	if acorns <= 0 or owner != _owner_id():
 		return
+	juice.pay(acorns, world.marker("ConveyorEnd").origin)
 	progress.add_acorns(acorns)
 	Audio.pay_out(acorns)
 	hud.show_notification(tr("+%d acorns") % acorns, Catalog.icon_path("acorn"))
@@ -847,7 +855,9 @@ func _spawn_machine(id: String) -> void:
 			break
 	t.origin.y += 0.3
 	m.global_transform = t
-	m.scooped.connect(func(p: Vector3, d: Vector3): fx.burst(p, d, 14))
+	m.scooped.connect(func(p: Vector3, d: Vector3):
+		fx.burst(p, d, 14)
+		juice.scooped(m))
 	machines[id] = m
 
 
@@ -969,9 +979,10 @@ func _update_camera(delta: float) -> void:
 		t = t.interpolate_with(_look_view(), smoothstep(0.0, 1.0, clock_blend))
 	if shake > 0.0:
 		shake = maxf(0.0, shake - delta * 0.8)
-		var a := shake * shake * 0.18
+		var a := shake * shake * 0.18 if Juice.shake_on() else 0.0
 		t.origin += Vector3(randf_range(-a, a), randf_range(-a, a) * 0.6, randf_range(-a, a))
 		t.basis = t.basis.rotated(t.basis.z.normalized(), randf_range(-a, a) * 0.15)
+	t = juice.camera(t, delta)
 	if mode == Mode.WALK:
 		t = fireworks.wobble(t)
 	cam.global_transform = t
