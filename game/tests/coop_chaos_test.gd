@@ -18,6 +18,7 @@ func _run() -> void:
 
 
 func _titles() -> void:
+	TranslationServer.set_locale("en")
 	var score := {
 		1: {"snow": 900.0, "hits": 2, "taken": 0, "stolen": 0.0},
 		2: {"snow": 40.0, "hits": 7, "taken": 1, "stolen": 30.0},
