@@ -78,6 +78,7 @@ var tips_enabled := false      # the machine notes run in a real game, not in th
 var finale: Finale
 var events: Events
 var fireworks: Fireworks         # the firework pranks (G)
+var snowballs: Snowballs         # F
 var npcs: Npcs                   # the townsfolk (E to talk)
 var board: RecordBoard           # the records board on the workshop facade (E to read it)
 var board_looking := false       # the camera is at the board (E, Esc or a step leaves)
@@ -185,6 +186,10 @@ func _ready() -> void:
 	fireworks.name = "Fireworks"
 	world.add_child(fireworks)
 	fireworks.setup(self)
+	snowballs = Snowballs.new()
+	snowballs.name = "Snowballs"
+	world.add_child(snowballs)
+	snowballs.setup(self)
 	npcs = Npcs.new()
 	npcs.name = "Npcs"
 	world.add_child(npcs)
@@ -418,6 +423,7 @@ func _process(delta: float) -> void:
 	finale.update(delta)
 	events.update(delta)
 	fireworks.update(delta)
+	snowballs.update(delta)
 	npcs.update(delta)
 	_update_clock_look(delta)
 	_update_camera(delta)
@@ -473,9 +479,11 @@ func _walk(delta: float) -> void:
 	viewmodel.show_item(item)
 	viewmodel.set_fill(progress.bucket / float(progress.bucket_capacity()))
 
-	var can_act := mouse_captured and not _click_consumed and not fireworks.dazed()
+	var can_act := mouse_captured and not _click_consumed and not fireworks.dazed() and not snowballs.stunned()
 	if can_act and Input.is_action_just_pressed("throw"):
 		fireworks.throw()
+	if can_act and Input.is_action_just_pressed("snowball"):
+		snowballs.throw()
 	if _click_consumed and not Input.is_action_pressed("dig") and not Input.is_action_pressed("drop"):
 		_click_consumed = false
 	if can_act and Input.is_action_just_pressed("interact"):
@@ -567,6 +575,8 @@ func _walk_actions() -> Array:
 		return [{"keys": ["SPACE"], "text": tr("Shake it off!")}]
 	if progress.count(Fireworks.ROCKET) > 0:
 		filtered.append({"keys": ["G"], "text": tr("Firework x%d") % progress.count(Fireworks.ROCKET)})
+	if Net.online or events.thieves_active():
+		filtered.append({"keys": ["F"], "text": tr("Snowball")})
 	return filtered
 
 
@@ -782,6 +792,8 @@ func _join_online() -> void:
 	Net.player_state.connect(remotes.apply)
 	Net.firework.connect(fireworks.launch)
 	Net.dazed_report.connect(fireworks.on_dazed_report)
+	Net.snowball.connect(snowballs.launch)
+	Net.snowball_hit.connect(snowballs.on_hit_report)
 	Net.player_left.connect(remotes.remove)
 	Net.session_ended.connect(_on_session_ended)
 	# Spread the party out a little around the spawn so nobody starts inside another player.
@@ -806,7 +818,7 @@ func state_for_net() -> Dictionary:
 	var pos := driving.global_position if mode == Mode.DRIVE else player.global_position
 	return {"p": pos, "y": player.yaw, "i": item, "b": progress.bucket_look(),
 		"d": driving.id if mode == Mode.DRIVE else "", "m": ms,
-		"s": sled.global_position if sled != null else null, "z": fireworks.dazed()}
+		"s": sled.global_position if sled != null else null, "z": fireworks.dazed() or snowballs.stunned()}
 
 
 func _send_state(delta: float) -> void:
