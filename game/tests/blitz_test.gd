@@ -135,6 +135,17 @@ func _check_rules() -> void:
 	bot.check(main.finale.counting(), "Blitz clock starts counting once the tutorial reaches the clock step")
 	main.tutorial.active = false
 	main.finale.enabled = false
+	# Blitz Co-op must always start the tutorial at match start, even if already seen before.
+	var prev_save := Tutorial.save_path
+	var tmp_save := "user://blitz_tut_check.cfg"
+	Tutorial.save_path = tmp_save
+	Tutorial.mark_seen()
+	root.get_node("Net").online = true
+	bot.check(main.should_start_tutorial(), "Blitz Co-op starts the tutorial at match start even after Tutorial.seen()")
+	root.get_node("Net").online = false
+	bot.check(not main.should_start_tutorial(), "Solo Blitz respects Tutorial.seen() once completed")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_save))
+	Tutorial.save_path = prev_save
 
 
 func _process(_delta: float) -> bool:
