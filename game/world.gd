@@ -1,6 +1,6 @@
 class_name World
 extends Node3D
-## The town and the walk-in workshop, with quick access to the contract markers and receiver parts.
+## The town and the walk-in workshop, with quick access to the art markers and receiver parts.
 
 var town: Node3D
 var workshop: Node3D

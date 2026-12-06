@@ -6,7 +6,7 @@ extends Node3D
 signal paid(acorns: int, units: float, owner: int)
 
 const RIDE_TIME := 2.6
-## The belt texture scrolls in tiles per second; one tile is this many metres of belt (art contract).
+## The belt texture scrolls in tiles per second; one tile is this many metres of belt.
 const BELT_TILE_M := 2.2
 const FLARE_TIME := 0.8
 ## The furnace swallows the bucket: it slides on into the mouth, tips forward and drops into the fire.
