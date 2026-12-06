@@ -69,6 +69,9 @@ func setup(main_node: Node) -> void:
 		for n in fw.get_child(before).get_children():
 			if n is OmniLight3D:
 				(n as OmniLight3D).omni_range = 0.5
+	if main.shop != null and main.shop.has_method("prewarm"):
+		var p: Progress = main.progress
+		main.shop.prewarm(Catalog.shop_items(p.stock), p.acorns, p.owned, p.equipped)
 	process_mode = Node.PROCESS_MODE_ALWAYS     # the story pauses the tree
 
 
