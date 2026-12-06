@@ -4,6 +4,7 @@ extends Node3D
 
 var town: Node3D
 var workshop: Node3D
+var karaganda: Karaganda
 var interior_box := AABB()
 
 
@@ -16,6 +17,10 @@ func build() -> void:
 	add_child(workshop)
 	workshop.global_transform = marker("WorkshopInteriorOrigin")
 	interior_box = Art.global_aabb(workshop).grow(-0.05)
+	karaganda = Karaganda.new()
+	karaganda.name = "Karaganda"
+	add_child(karaganda)
+	karaganda.build()
 
 
 func marker(node_name: String) -> Transform3D:
