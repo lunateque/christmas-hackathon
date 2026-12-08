@@ -9,7 +9,8 @@ extends "res://game/tests/economy_test.gd"
 ## the machine just computes frames faster than real time.
 
 const GOAL := Catalog.CLEAR_GOAL          # share of the starting snow to clear
-const MIDNIGHT := Catalog.MIDNIGHT_SECONDS  # seconds of game time until midnight
+## The economy is still the 8-minute one (the long curve comes with the districts): the bot runs at most this long.
+const LIMIT := 480.0
 const PATH := ["scraper", "snowplow", "bulldozer"]
 ## Coarse cells the driving bot aims at, metres.
 const CELL_M := 2.5
@@ -37,7 +38,7 @@ func _run() -> void:
 	print("snow at the start: %.0f m3 (%.0f units), goal %.0f%%" % [vol0, vol0 * Catalog.UNITS_PER_M3, GOAL * 100.0])
 	_report()
 	var next := 0
-	var limit := MIDNIGHT if _shovel_only else MIDNIGHT * 1.5
+	var limit := LIMIT if _shovel_only else LIMIT * 1.5
 	while elapsed() < limit and won_at < 0.0:
 		if not _shovel_only and next < PATH.size() and progress().acorns >= Catalog.price(PATH[next]):
 			await buy(PATH[next])
@@ -74,10 +75,10 @@ func _run() -> void:
 	else:
 		print("\n90%% not reached: %.1f%% cleared after %.0f s" % [cleared() * 100.0, elapsed()])
 	if _shovel_only:
-		bot.check(won_at < 0.0, "with the shovel only the goal is out of reach by midnight (%.1f%% cleared)" % [cleared() * 100.0])
+		bot.check(won_at < 0.0, "with the shovel only the goal is out of reach in 8 minutes (%.1f%% cleared)" % [cleared() * 100.0])
 	else:
 		# The bot never hesitates in the shop and walks straight; a good person needs ~6-7 min for the same path.
-		# The events cost the bot up to half a minute more, still a good minute before midnight.
+		# The events cost the bot up to half a minute more.
 		var hi := 7.0 if main.events.always else 6.5
 		bot.check(won_at > 4.5 * 60.0 and won_at < hi * 60.0, "the bot clears %.0f%% in %.2f min, 4.5-%.1f expected" % [GOAL * 100.0, won_at / 60.0, hi])
 	print("\nchecks: %d, failures: %d" % [bot.checks, bot.failures.size()])

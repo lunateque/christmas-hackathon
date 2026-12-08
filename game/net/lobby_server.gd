@@ -6,10 +6,11 @@ extends Node
 ## one request -> one reply. Every message has "op".
 ##
 ## client -> lobby: {op: create, public: bool} | {op: resolve, code} | {op: list} | {op: quick}
-## lobby -> client: {op: room, code, url} | {op: rooms, rooms: [{code, host, players, max}]} | {op: error, msg}
-## room -> lobby:   {op: room_up, code, token} | {op: room_state, code, token, players, host, public, started}
+## lobby -> client: {op: room, code, url} | {op: rooms, rooms: [{code, host, players, max, started, cleared}]} | {op: error, msg}
+## room -> lobby:   {op: room_up, code, token} | {op: room_state, code, token, players, host, public, started, finished, cleared}
+## A party that has started can still be joined: the room sends the newcomer the world as it is.
 ## records:         {op: scores} | {op: score, entry} | {op: rename, id, name}  ->  {op: scores, list}
-##                  (the top Records.KEEP of every player, kept in user://scores.json; see game/records.gd)
+##                  (the top Records.KEEP cleared towns, kept in user://scores_v2.json; see game/records.gd)
 
 const CODE_CHARS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no O/0, I/1
 const CODE_LEN := 4
@@ -17,9 +18,9 @@ const BOOT_TIMEOUT := 30.0   # a room that never reports in is dropped
 
 var _tcp := TCPServer.new()
 var _conns: Array = []       # [{ws: WebSocketPeer, room_code: String}]
-## code -> {port, token, pid, up, players, host, public, started, born, waiters: [ws]}
+## code -> {port, token, pid, up, players, host, public, started, cleared, born, waiters: [ws]}
 var rooms := {}
-const SCORES_PATH := "user://scores.json"
+const SCORES_PATH := "user://scores_v2.json"
 var _scores: Array = []
 
 
@@ -72,14 +73,14 @@ func _on_message(c: Dictionary, text: String) -> void:
 		return
 	match str(msg["op"]):
 		"create":
-			_create(c["ws"], bool(msg.get("public", false)), bool(msg.get("blitz", false)))
+			_create(c["ws"], bool(msg.get("public", false)))
 		"resolve":
 			var code := str(msg.get("code", "")).strip_edges().to_upper()
 			var r: Dictionary = rooms.get(code, {})
 			if r.is_empty():
 				_send(c["ws"], {"op": "error", "msg": "No party with code %s." % code})
-			elif r["started"]:
-				_send(c["ws"], {"op": "error", "msg": "That party has already started."})
+			elif r.get("finished", false):
+				_send(c["ws"], {"op": "error", "msg": "That party is over: the town is cleared."})
 			elif r["players"] >= int(NetConfig.get_value("max_players")):
 				_send(c["ws"], {"op": "error", "msg": "That party is full."})
 			else:
@@ -89,7 +90,7 @@ func _on_message(c: Dictionary, text: String) -> void:
 		"quick":
 			var open := _open_rooms()
 			if open.is_empty():
-				_create(c["ws"], true, bool(msg.get("blitz", false)))
+				_create(c["ws"], true)
 			else:
 				open.sort_custom(func(a, b): return a["players"] > b["players"])
 				_reply_room(c["ws"], open[0]["code"])
@@ -120,17 +121,14 @@ func _valid_entry(e) -> Variant:
 	if not e is Dictionary:
 		return null
 	var id := str(e.get("id", ""))
-	var hours := float(e.get("hours", 0.0))
-	var cleared := float(e.get("cleared", -1.0))
-	if id.length() < 4 or id.length() > 32 or hours < Catalog.CLOCK_START_HOUR or hours > 24.0 or cleared < 0.0 or cleared > 1.0:
+	var seconds := float(e.get("seconds", -1.0))
+	if id.length() < 4 or id.length() > 32 or seconds <= 0.0 or seconds > 30.0 * 24.0 * 3600.0:
 		return null
-	var out := {"id": id, "name": Records.clean_name(str(e.get("name", ""))), "won": bool(e.get("won", false)),
-		"hours": hours, "cleared": cleared, "date": str(e.get("date", "")).substr(0, 10)}
+	var out := {"id": id, "name": Records.clean_name(str(e.get("name", ""))), "seconds": seconds,
+		"days": clampi(int(e.get("days", 1)), 1, 10000), "date": str(e.get("date", "")).substr(0, 10)}
 	for k in ["melted", "earned", "mice", "machines"]:
 		out[k] = maxf(0.0, float(e.get(k, 0.0)))
-	var party := clampi(int(e.get("party", 0)), 0, 16)     # a party's run: how many played (the race winner's name)
-	if party > 1:
-		out["party"] = party
+	out["party"] = clampi(int(e.get("party", 1)), 1, 16)     # how many played (a party goes under the race winner's name)
 	return out
 
 
@@ -145,12 +143,13 @@ func _open_rooms() -> Array:
 	var cap := int(NetConfig.get_value("max_players"))
 	for code in rooms:
 		var r: Dictionary = rooms[code]
-		if r["up"] and r["public"] and not r["started"] and r["players"] < cap:
-			out.append({"code": code, "host": r["host"], "players": r["players"], "max": cap, "blitz": bool(r.get("blitz", false))})
+		if r["up"] and r["public"] and not r.get("finished", false) and r["players"] < cap:
+			out.append({"code": code, "host": r["host"], "players": r["players"], "max": cap,
+				"started": r["started"], "cleared": float(r.get("cleared", 0.0))})
 	return out
 
 
-func _create(ws: WebSocketPeer, public: bool, blitz := false) -> void:
+func _create(ws: WebSocketPeer, public: bool) -> void:
 	var port := _free_port()
 	if port < 0:
 		_send(ws, {"op": "error", "msg": "All game servers are busy. Try again in a minute."})
@@ -162,7 +161,7 @@ func _create(ws: WebSocketPeer, public: bool, blitz := false) -> void:
 	if not OS.has_feature("template"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	args.append_array(["--", "--room", "--port=%d" % port, "--code=%s" % code, "--token=%s" % token,
-		"--public=%s" % ("1" if public else "0"), "--blitz=%s" % ("1" if blitz else "0"),
+		"--public=%s" % ("1" if public else "0"),
 		"--lobby-port=%d" % int(NetConfig.get_value("lobby_port"))])
 	var pid := OS.create_process(OS.get_executable_path(), args)
 	if pid <= 0:
@@ -170,8 +169,8 @@ func _create(ws: WebSocketPeer, public: bool, blitz := false) -> void:
 		Log.event("lobby", "spawn_failed", {"code": code, "port": port})
 		return
 	rooms[code] = {"port": port, "token": token, "pid": pid, "up": false, "players": 0, "host": "",
-		"public": public, "blitz": blitz, "started": false, "born": Time.get_ticks_msec() / 1000.0, "waiters": [ws]}
-	Log.event("lobby", "room_spawned", {"code": code, "port": port, "pid": pid, "public": public, "blitz": blitz})
+		"public": public, "started": false, "cleared": 0.0, "born": Time.get_ticks_msec() / 1000.0, "waiters": [ws]}
+	Log.event("lobby", "room_spawned", {"code": code, "port": port, "pid": pid, "public": public})
 
 
 func _room_report(c: Dictionary, msg: Dictionary) -> void:
@@ -191,8 +190,9 @@ func _room_report(c: Dictionary, msg: Dictionary) -> void:
 	r["players"] = int(msg.get("players", 0))
 	r["host"] = str(msg.get("host", ""))
 	r["public"] = bool(msg.get("public", false))
-	r["blitz"] = bool(msg.get("blitz", r.get("blitz", false)))
 	r["started"] = bool(msg.get("started", false))
+	r["finished"] = bool(msg.get("finished", false))
+	r["cleared"] = clampf(float(msg.get("cleared", 0.0)), 0.0, 1.0)
 
 
 func _reply_room(ws: WebSocketPeer, code: String) -> void:

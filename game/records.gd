@@ -1,14 +1,14 @@
 class_name Records
 extends RefCounted
-## The records of finished solo sessions: kept on this device (user://records.json) and, when the game service
-## answers, on the lobby server too (game/net/lobby_server.gd, ops "scores" and "score"), so every player sees one
-## board. The carved board by the workshop door (game/record_board.gd) and the result screen read them.
+## The records of cleared towns: kept on this device (user://records_v2.json) and, when the game service answers, on
+## the lobby server too (game/net/lobby_server.gd, ops "scores" and "score"), so every player sees one board. The
+## carved board by the workshop door (game/record_board.gd) and the result screen read them.
 ##
-## An entry: {id, name, won, hours (16..24, the clock at the end), cleared (0..1 of the goal), melted, earned,
-## mice, machines, date, party (a co-op run: how many played, under the race winner's name)}. Order: saved sessions first, the earliest clock first; then the ruined ones, the most
-## cleared first.
+## An entry: {id, name, seconds (the party's age when the town was cleared), days, party (how many played; a co-op
+## run goes under the race winner's name), melted, earned, mice, machines, date}. Order: the fastest clearing first;
+## on a tie the bigger party, then the most snow melted. The midnight race's old board is not read any more.
 
-const PATH := "user://records.json"
+const PATH := "user://records_v2.json"
 const KEEP := 50
 const NAME_MAX := 12
 
@@ -20,24 +20,18 @@ static var changed_count := 0
 
 
 static func better(a: Dictionary, b: Dictionary) -> bool:
-	if bool(a.get("won", false)) != bool(b.get("won", false)):
-		return bool(a.get("won", false))
-	if bool(a.get("won", false)):
-		var ha := float(a.get("hours", 24.0))
-		var hb := float(b.get("hours", 24.0))
-		if not is_equal_approx(ha, hb):
-			return ha < hb
-		return float(a.get("melted", 0.0)) > float(b.get("melted", 0.0))
-	if not is_equal_approx(float(a.get("cleared", 0.0)), float(b.get("cleared", 0.0))):
-		return float(a.get("cleared", 0.0)) > float(b.get("cleared", 0.0))
+	var sa := float(a.get("seconds", INF))
+	var sb := float(b.get("seconds", INF))
+	if not is_equal_approx(sa, sb):
+		return sa < sb
+	if int(a.get("party", 1)) != int(b.get("party", 1)):
+		return int(a.get("party", 1)) > int(b.get("party", 1))
 	return float(a.get("melted", 0.0)) > float(b.get("melted", 0.0))
 
 
-## "10.42 pm" for a saved Christmas, "84%" of the goal for a ruined one.
+## "1 h 42 min": how long the town took to clear.
 static func value_text(e: Dictionary) -> String:
-	if bool(e.get("won", false)):
-		return Finale.clock_text(float(e.get("hours", 24.0)))
-	return "%d%%" % int(floorf(float(e.get("cleared", 0.0)) * 100.0))
+	return Finale.duration_text(float(e.get("seconds", 0.0)))
 
 
 ## A test script runs the scene (godot -s ...): its sessions are no records.

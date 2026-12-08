@@ -28,6 +28,7 @@ var _tutorial: TutorialCard
 var _clock_box: HBoxContainer
 var _clock_dial: Control
 var _clock_time: Label
+var _clock_day: Label        # "Day 3", small under the time
 var _clock_pct: Label
 var _shade_tc: TextureRect
 var _boss_box: PanelContainer
@@ -290,9 +291,10 @@ func set_world_marker(visible_: bool, screen_pos: Vector2 = Vector2.ZERO, icon_p
 	_marker.position = (p / 2.0).round() * 2.0
 
 
-## The race to midnight, top centre: a little clock dial, the time on the tower clock and how much of the goal is
-## cleared ("82%", 100% = Christmas is saved). hours: 16.0 .. 24.0; goal: 0..1 (it can fall: the snow grows back).
-func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0, urgent: bool = false) -> void:
+## The tower clock, top centre: a little clock dial, the day of the party and the time of day, and how much of the
+## goal is cleared ("82%", 100% = the Christmas morning). hours: 0.0 .. 24.0; goal: 0..1 (it can fall: the snow
+## grows back); day: the day of the party, from 0.
+func set_clock(visible_: bool, hours: float = 8.0, goal: float = 0.0, day: int = 0) -> void:
 	_build()
 	if visible_ != _clock_on:
 		_clock_on = visible_
@@ -303,8 +305,8 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0, urgent: b
 		return
 	var pct := clampi(int(floorf(goal * 100.0)), 0, 100)
 	var txt := Finale.clock_text(hours)
-	var red := urgent or hours >= 23.0
-	var key := "%s|%d|%s" % [txt, pct, red]
+	var day_txt := tr("Day %d") % (day + 1)
+	var key := "%s|%s|%d" % [txt, day_txt, pct]
 	if absf(hours - _clock_hours) > 0.004:
 		_clock_hours = hours
 		_clock_dial.queue_redraw()
@@ -312,7 +314,7 @@ func set_clock(visible_: bool, hours: float = 16.0, goal: float = 0.0, urgent: b
 		return
 	_clock_key = key
 	_clock_time.text = txt
-	UiStyle.set_label_color(_clock_time, UiStyle.C_RED if red else UiStyle.C_TEXT)
+	_clock_day.text = day_txt
 	_clock_pct.text = "%d%%" % pct
 	UiStyle.set_label_color(_clock_pct, UiStyle.C_BRASS_HI if pct >= 100 else UiStyle.C_TEXT)
 
@@ -374,15 +376,6 @@ func flash_damage(heavy: bool = false) -> void:
 
 
 ## While the map is open the note and the notifications step aside (they would cover the map's corner).
-## One beat of the clock in the last minute before midnight; `strong` in the last ten seconds.
-func beat_clock(strong: bool) -> void:
-	if not _clock_on or not is_inside_tree():
-		return
-	_pulse(_clock_box, 1.22 if strong else 1.1)
-	_clock_box.modulate = Color(1.6, 1.25, 1.25) if strong else Color(1.3, 1.15, 1.15)
-	create_tween().tween_property(_clock_box, "modulate", Color.WHITE, 0.45)
-
-
 ## Compact boss bar & golden crowns counter, shown top-centre ONLY while the Mouse King is active.
 func set_boss(visible_: bool, title: String = "", crowns: int = 0, max_crowns: int = 5) -> void:
 	_build()
@@ -812,7 +805,7 @@ func _build() -> void:
 	_tutorial.position = MARGIN - Vector2(6, 4)
 	_root.add_child(_tutorial)
 
-	# ---- the race to midnight, top centre
+	# ---- the tower clock, top centre
 	_shade_tc = TextureRect.new()
 	_shade_tc.texture = UiStyle.corner_shade(0.4)
 	_shade_tc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -842,9 +835,17 @@ func _build() -> void:
 	_clock_dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clock_dial.draw.connect(_draw_clock)
 	_clock_box.add_child(_clock_dial)
-	_clock_time = UiStyle.label("4.00 pm", UiStyle.display(), 28)
+	var tcol := VBoxContainer.new()
+	tcol.add_theme_constant_override("separation", 0)
+	tcol.alignment = BoxContainer.ALIGNMENT_CENTER
+	tcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clock_box.add_child(tcol)
+	_clock_time = UiStyle.label("8.00 am", UiStyle.display(), 28)
 	_clock_time.custom_minimum_size.x = 132
-	_clock_box.add_child(_clock_time)
+	tcol.add_child(_clock_time)
+	_clock_day = UiStyle.label("Day 1", UiStyle.text("bold"), 14, UiStyle.C_DIM)
+	_clock_day.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	tcol.add_child(_clock_day)
 	var sep := ColorRect.new()
 	sep.color = UiStyle.C_FAINT
 	sep.custom_minimum_size = Vector2(2, 26)

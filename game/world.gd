@@ -4,7 +4,6 @@ extends Node3D
 
 var town: Node3D
 var workshop: Node3D
-var karaganda: Karaganda
 var snow_melter: SnowMelter
 var interior_box := AABB()
 
@@ -18,10 +17,6 @@ func build() -> void:
 	add_child(workshop)
 	workshop.global_transform = marker("WorkshopInteriorOrigin")
 	interior_box = Art.global_aabb(workshop).grow(-0.05)
-	karaganda = Karaganda.new()
-	karaganda.name = "Karaganda"
-	add_child(karaganda)
-	karaganda.build()
 	snow_melter = SnowMelter.new()
 	snow_melter.name = "SnowMelter"
 	add_child(snow_melter)

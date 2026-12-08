@@ -102,9 +102,9 @@ func _build() -> void:
 	var star := _box(Vector3(0.1, 0.1, 0.05), Vector3(0, H * 0.5 + 0.3, 0.07), C_BRASS, false)
 	star.rotation.z = PI / 4.0
 	_box(Vector3(W * 0.86, 0.19, 0.03), Vector3(0, H * 0.5 - 0.1, 0.13), C_PLANK_B, true)
-	var title := _label(tr("RECORDS"), 64, C_BURNT)
-	title.position = Vector3(0, H * 0.5 - 0.1, 0.15)
-	add_child(title)
+	_title = _label(tr("RECORDS"), 64, C_BURNT)
+	_title.position = Vector3(0, H * 0.5 - 0.1, 0.15)
+	add_child(_title)
 	# two little posts under the board, as if it hangs on pegs
 	for s in [-1.0, 1.0]:
 		_box(Vector3(0.06, 0.06, 0.14), Vector3(s * 0.45, -H * 0.5 - 0.02, 0.07), C_BRASS_LO, false)

@@ -18,13 +18,10 @@ const NOTE_W := 364.0
 const NOTE_INK := Color("3b2418")
 const NOTE_INK_SOFT := Color("6f4528")
 const DROSSELMEYER_LINES := [
-	"Bring me the Mouse King's snow, Nutcracker. We will save the Great Tree before midnight.",
-	"Snow melts faster when you mix in a shovel of Karaganda coal. Best heat I ever bought.",
-	"That tin soldier from Karaganda hung a sign on the east house. Nobody had the heart to take it down.",
-	"Warm your hands by the furnace. If I had a kettle of Kazakh tea, I would pour you a bowl.",
-	"My workshop clock runs fine here, though a Karaganda frost once froze the brass gears solid.",
-	"I tuned the steam bulldozer with a miner from Karaganda. He said it was cute, for a toy.",
-	"Good timber, honest brass, and snow from the steppe. That is how you build a proper winter.",
+	"Bring me the Mouse King's snow, Nutcracker. Street by street, we will dig the whole town out.",
+	"Snow melts faster when the furnace is fed with coal. Best heat I ever bought.",
+	"Night falls early in Konfetenburg. Work by the lamps and warm your hands by the furnace.",
+	"Good timber, honest brass, and a mountain of snow. That is how you build a proper winter.",
 ]
 
 var _built := false

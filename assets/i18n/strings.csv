@@ -13,7 +13,6 @@ Follow the marker,Follow the marker,Иди за меткой,Белгіге қа
 Carry it to the workshop,Carry it to the workshop,Неси в мастерскую,Шеберханаға апар,
 Place the bucket,Place the bucket,Поставь ведро,Шелекті қой,
 Put it on the belt,Put it on the belt,Поставь на ленту,Конвейерге қой,
-Beat the Mouse King by midnight,Beat the Mouse King by midnight,Одолей короля до полуночи,Түн ортасына дейін жең,
 Look at the clock tower,Look at the clock tower,Глянь на башенные часы,Сағат мұнарасына қара,
 Buy the {item},Buy the {item},Купи: {item},Сатып ал: {item},
 Earn acorns bucket by bucket,Earn acorns bucket by bucket,Зарабатывай жёлуди вёдрами,Шелек сайын жаңғақ тап,
@@ -25,7 +24,6 @@ cleared,cleared,убрано,тазаланды,
 THE TOWN,THE TOWN,ГОРОДОК,ҚАЛА,
 Snow Map,Snow Map,Карта снега,Қар картасы,
 CLEARED,CLEARED,УБРАНО,ТАЗАЛАНДЫ,
-Reach 100% by midnight,Reach 100% by midnight,Убери 100% до полуночи,Түн ортасына дейін 100%,
 Cleared,Cleared,Чисто,Таза,
 Unload hatch,Unload hatch,Люк выгрузки,Түсіру люкі,
 Snow,Snow,Снег,Қар,
@@ -59,15 +57,6 @@ around the market and the tree.","К сумеркам его мыши рыска
 вокруг рынка и дерева.","Кеш түсе оның тышқандары алаңды кезіп,
 шырша шамын сөндіріп, базар мен шырша
 маңына қар үйе бастады.",
-"You are the town's Nutcracker.
-Clear the square and beat back
-the Mouse King's army before midnight.","You are the town's Nutcracker.
-Clear the square and beat back
-the Mouse King's army before midnight.","Ты Щелкунчик этого городка.
-Расчисти площадь и отбей
-войско Мышиного короля до полуночи.","Сен осы қаланың Щелкунчигісің.
-Түн ортасына дейін алаңды тазалап,
-Тышқан патшаның әскерін қуып шық.",
 "Old Drosselmeyer pays acorns
 for every scoop brought to his furnace.
 Take your shovel and defend the tree.","Old Drosselmeyer pays acorns
@@ -173,10 +162,7 @@ Need %s more acorns,Need %s more acorns,Не хватает желудей: %s,�
 Midnight,Midnight,Полночь,Түн ортасы,
 {h}.{m} pm,{h}.{m} pm,{h24}.{m},{h24}.{m},"{h} 12-hour, {h24} 24-hour, {m} minutes"
 {h}.{m} am,{h}.{m} am,{h24}.{m},{h24}.{m},"{h} 12-hour, {h24} 24-hour, {m} minutes"
-Midnight. The clock strikes twelve.,Midnight. The clock strikes twelve.,Полночь. Часы бьют двенадцать.,Түн ортасы. Сағат он екіні соқты.,
 Christmas is saved!,Christmas is saved!,Рождество спасено!,Рождество құтқарылды!,
-One minute to midnight!,One minute to midnight!,До полуночи минута!,Түн ортасына бір минут қалды!,
-By a whisker!,By a whisker!,На волоске!,Қыл үстінде!,
 The bucket is full. Bring it to the workshop!,The bucket is full. Bring it to the workshop!,Ведро полное! Неси в мастерскую.,Шелек толды. Шеберханаға апар!,
 Place bucket,Place bucket,Поставить ведро,Шелекті қою,
 Talk,Talk,Поговорить,Сөйлесу,
@@ -209,13 +195,9 @@ Drosselmeyer's Workshop,Drosselmeyer's Workshop,Мастерская Дросс�
 Snow Receiver,Snow Receiver,Приём снега,Қар қабылдау,
 Play again,Play again,Ещё раз,Қайта ойнау,
 Christmas is saved,Christmas is saved,Рождество спасено,Рождество құтқарылды,
-Christmas is ruined,Christmas is ruined,Рождество испорчено,Рождество бүлінді,
-The square was cleared before midnight. Konfetenburg can celebrate.,The square was cleared before midnight. Konfetenburg can celebrate.,Площадь расчищена к полуночи. Конфетенбург празднует.,Алаң түн ортасына дейін тазарды. Конфетенбург мерекені тойлайды.,
-The clock struck twelve and the square is still under snow.,The clock struck twelve and the square is still under snow.,"Часы пробили двенадцать, а площадь всё ещё в снегу.","Сағат он екіні соқты, ал алаң әлі қар астында.",
 Time,Time,Время,Уақыт,
 Snow melted,Snow melted,Снега растоплено,Ерітілген қар,
 Acorns earned,Acorns earned,Желудей собрано,Тапқан жаңғақ,
-Square cleared,Square cleared,Площадь убрана,Алаң тазаланды,
 The Mouse King sends his thieves! Hit them with your shovel.,The Mouse King sends his thieves! Hit them with your shovel.,Мышиный король прислал воришек! Бей их лопатой.,Тышқан патша ұрыларын жіберді! Оларды күрекпен ұр.,
 A mouse stole %d acorns! Catch it!,A mouse stole %d acorns! Catch it!,Мышь стащила жёлуди: %d. Лови её!,Тышқан жаңғақ ұрлады: %d. Ұстап ал!,
 A mouse stole your snow! Catch it!,A mouse stole your snow! Catch it!,Мышь стащила твой снег! Лови её!,Тышқан қарыңды ұрлады! Ұстап ал!,
@@ -259,12 +241,9 @@ Sugar Plum Fairy,Sugar Plum Fairy,Фея Драже,Драже перісі,
 Talk to {name},Talk to {name},Поговорить: {name},Сөйлесу: {name},{name} is an NPC name
 The card machine froze. Acorns only.,The card machine froze. Acorns only.,Терминал замёрз. Только жёлуди.,Терминал қатып қалды. Тек жаңғақпен.,
 "The Mouse King's scouts are already eyeing the Great Tree. Hold the square, Nutcracker!","The Mouse King's scouts are already eyeing the Great Tree. Hold the square, Nutcracker!","Разведчики Мышиного короля уже косятся на главную ёлку. Держи площадь, Щелкунчик!","Тышқан патшаның барлаушылары үлкен шыршаны аңдып жүр. Алаңды берме, Щелкунчик!",
-"They sent me from Karaganda to fight the Mouse King, and they gave me short sleeves.","They sent me from Karaganda to fight the Mouse King, and they gave me short sleeves.","Меня из Караганды прислали воевать с Мышиным королём, а выдали форму с коротким рукавом.","Мені Қарағандыдан Тышқан патшамен шайқасуға жіберді, ал киімімнің жеңі қысқа.",
-The Mouse King buried our square and sent his mice after the Great Tree. Stop them before midnight!,The Mouse King buried our square and sent his mice after the Great Tree. Stop them before midnight!,Мышиный король засыпал нашу площадь и послал мышей на главную ёлку. Останови их до полуночи!,"Тышқан патша алаңымызды қарға көміп, үлкен шыршаға тышқандарын жіберді. Оларды түн ортасына дейін тоқтат!",
 My mice are just inspecting your buckets and your precious tree. Purely royal business.,My mice are just inspecting your buckets and your precious tree. Purely royal business.,Мои мыши просто проверяют твои вёдра и твою драгоценную ёлку. Чисто королевские дела.,Менің тышқандарым шелегің мен асыл шыршаңды тексеріп қана жүр. Нағыз патшалық шаруа.,
 Throw it with G. The bang dazes every nutcracker close by for a moment. Teammates too. You too.,Throw it with G. The bang dazes every nutcracker close by for a moment. Teammates too. You too.,Бросай на G. Хлопок ненадолго оглушает всех щелкунчиков рядом. И своих тоже. И тебя.,G пернесімен лақтыр. Гүрс еткенде маңайдағы щелкунчиктердің бәрі сәл есеңгіреп қалады. Командаластарың да. Өзің де.,
 Toy soldier,Toy soldier,Солдатик,Ойыншық сарбаз,
-You call this blizzard a siege? In Karaganda we call this Tuesday.,You call this blizzard a siege? In Karaganda we call this Tuesday.,"Это, по-твоему, осада? У нас в Караганде это обычный вторник.",Осыны қоршау дейсің бе? Біздің Қарағандыда бұл жай ғана сейсенбі.,
 Whack those raiders with your shovel or throw a snowball with F when they rush the tree.,Whack those raiders with your shovel or throw a snowball with F when they rush the tree.,"Бей этих налётчиков лопатой или бросай снежок на F, когда они бегут к ёлке.",Шыршаға жүгірген тышқандарды күрекпен ұр немесе F пернесімен қар кесегін лақтыр.,
 Your earmuffs took the bang! (%d left),Your earmuffs took the bang! (%d left),Наушники приняли хлопок на себя! (осталось %d),Құлаққап гүрсілді өзіне алды! (%d қалды),
 Your name,Your name,Твоё имя,Атың,
@@ -297,23 +276,7 @@ The Mouse King marches on the Great Christmas Tree!,The Mouse King marches on th
 The Mouse King is burying the Tree! Knock off his crowns!,The Mouse King is burying the Tree! Knock off his crowns!,Мышиный король засыпает ёлку! Сбей его короны!,Тышқан патша шыршаны қарға көміп жатыр! Тәждерін қағып түсір!,
 Crown knocked off! %d left,Crown knocked off! %d left,Корона сбита! Осталось %d,Тәж түсті! %d қалды,
 The Mouse King is defeated! +%d acorns,The Mouse King is defeated! +%d acorns,Мышиный король побеждён! Жёлуди +%d,Тышқан патша жеңілді! Жаңғақ +%d,
-"Bring me the Mouse King's snow, Nutcracker. We will save the Great Tree before midnight.","Bring me the Mouse King's snow, Nutcracker. We will save the Great Tree before midnight.","Неси мне снег Мышиного короля, Щелкунчик. Мы спасём главную ёлку до полуночи.","Тышқан патшаның қарын маған әкел, Щелкунчик. Түн ортасына дейін үлкен шыршаны құтқарамыз.",
-See those dark hills past the trees? Back home we climb terrikony before breakfast.,See those dark hills past the trees? Back home we climb terrikony before breakfast.,Видишь тёмные холмы за лесом? Дома мы на терриконы до завтрака забираемся.,Орманның ар жағындағы қара төбелерді көрдің бе? Үйде таңғы асқа дейін терриконға шығамыз.,
-"One cup of hot tea with milk and a warm baursak, and I could clear this square alone.","One cup of hot tea with milk and a warm baursak, and I could clear this square alone.","Кружку горячего чая с молоком и тёплый баурсак, и я бы эту площадь один расчистил.","Бір кесе сүтті шай мен ыстық бауырсақ болса, мына алаңды жалғыз өзім тазалап тастар едім.",
-"Someone parked a coal cart by the east house. Smells like home, honestly.","Someone parked a coal cart by the east house. Smells like home, honestly.","Кто-то поставил угольную вагонетку у восточного дома. Честно говоря, прямо домом пахнуло.","Біреу шығыстағы үйдің жанына көмір вагонеткасын қойыпты. Шыны керек, үйді еске салады.",
-A proper steppe wind would blow all this snow to the next town by noon.,A proper steppe wind would blow all this snow to the next town by noon.,Хороший степной ветер сдул бы весь этот снег в соседний город ещё до обеда.,Даланың нағыз желі мына қарды түске дейін көрші қалаға ұшырып әкетер еді.,
 Drosselmeyer,Drosselmeyer,Дроссельмейер,Дроссельмейер,shop note header
-Snow melts faster when you mix in a shovel of Karaganda coal. Best heat I ever bought.,Snow melts faster when you mix in a shovel of Karaganda coal. Best heat I ever bought.,"Снег тает вдвое быстрее, если подбросить лопату карагандинского угля. Лучшего жара я не видел.","Бір күрек Қарағанды көмірін қоссаң, қар екі есе тез ериді. Бұдан ыстық от көрген емеспін.",
-That tin soldier from Karaganda hung a sign on the east house. Nobody had the heart to take it down.,That tin soldier from Karaganda hung a sign on the east house. Nobody had the heart to take it down.,Тот солдатик из Караганды повесил вывеску на восточном доме. Ни у кого рука не поднялась снять.,Қарағандыдан келген әлгі сарбаз шығыстағы үйге тақтайша іліп қойыпты. Ешкімнің алып тастауға дәті бармады.,
-"Warm your hands by the furnace. If I had a kettle of Kazakh tea, I would pour you a bowl.","Warm your hands by the furnace. If I had a kettle of Kazakh tea, I would pour you a bowl.","Погрей руки у печи. Был бы чайник казахского чая, налил бы тебе пиалу.","Пештің жанында қолыңды жылытып ал. Қазақ шайы дайын болса, бір кесе құйып берер едім.",
-"My workshop clock runs fine here, though a Karaganda frost once froze the brass gears solid.","My workshop clock runs fine here, though a Karaganda frost once froze the brass gears solid.","Мои часы тут ходят исправно, хотя в карагандинский мороз однажды даже латунные шестерни встали.","Мұндағы сағатым дұрыс жүріп тұр, бірақ Қарағандының аязында бірде жез тетіктер де қатып қалған.",
-"I tuned the steam bulldozer with a miner from Karaganda. He said it was cute, for a toy.","I tuned the steam bulldozer with a miner from Karaganda. He said it was cute, for a toy.","Паровой бульдозер я настраивал с шахтёром из Караганды. Он сказал, что для игрушки миленький.",Бу бульдозерін Қарағандының бір кеншісімен бірге баптадым. Ойыншық деуге сүйкімді екен деді.,
-"Good timber, honest brass, and snow from the steppe. That is how you build a proper winter.","Good timber, honest brass, and snow from the steppe. That is how you build a proper winter.","Доброе дерево, честная латунь и степной снег. Вот из чего собирается настоящая зима.","Мықты ағаш, таза жез, даланың қары. Нағыз қыс осылай жасалады.",
-Mode,Mode,Режим,Режим,menu mode selector
-Normal (8 min),Normal (8 min),Обычный (8 мин),Қалыпты (8 мин),
-Blitz (2 min),Blitz (2 min),Блиц (2 мин),Блиц (2 мин),
-Blitz,Blitz,Блиц,Блиц,short badge in open parties
-Midnight is almost here!,Midnight is almost here!,Полночь уже близко!,Түн ортасы таяп қалды!,
 Graphics,Graphics,Графика,Графика,
 High,High,Высокая,Жоғары,
 Low,Low,Низкая,Төмен,
@@ -341,5 +304,27 @@ You overtook %s,You overtook %s,%s теперь позади тебя,%s енд�
 The Mouse King struck you! Retreat to the workshop to recover.,The Mouse King struck you! Retreat to the workshop to recover.,Мышиный король ударил тебя! Зайди в мастерскую восстановить силы.,Тышқан патша саған соққы берді! Күш жинау үшін шеберханаға кір.,
 The Mouse King knocked you down!,The Mouse King knocked you down!,Мышиный король сбил тебя с ног!,Тышқан патша сені құлатып түсірді!,
 The mice overwhelmed you!,The mice overwhelmed you!,Мыши сбили тебя с ног!,Тышқандар сені құлатып түсірді!,
-Defeated by the Mouse King!,Defeated by the Mouse King!,Щелкунчик повержен Мышиным королём!,Щелкунчик Тышқан патшадан жеңілді!,
-The Mouse King and his mice broke the Nutcracker.,The Mouse King and his mice broke the Nutcracker.,Мышиный король и его мыши одолели Щелкунчика.,Тышқан патша мен тышқандары Щелкунчикті жеңді.,
+Day %d,Day %d,День %d,%d-күн,the tower clock: the day of the party
+{m} min,{m} min,{m} мин,{m} мин,a length of play
+{h} h {m} min,{h} h {m} min,{h} ч {m} мин,{h} сағ {m} мин,a length of play
+"%s, day %d","%s, day %d","%s, день %d","%s, %d-күн","result screen: the time, then the day it ended on"
+Team,Team,Команда,Команда,result screen: how many played
+The town is cleared. Konfetenburg wakes up to a Christmas morning.,The town is cleared. Konfetenburg wakes up to a Christmas morning.,Город расчищен. Конфетенбург просыпается рождественским утром.,Қала тазаланды. Конфетенбург Рождество таңымен оянады.,
+Day and night go by on the tower clock,Day and night go by on the tower clock,На башенных часах сменяются день и ночь,Мұнара сағатында күн мен түн ауысады,
+Reach 100% to save Christmas,Reach 100% to save Christmas,"Убери 100%, чтобы спасти Рождество",Рождествоны құтқару үшін 100%-ға жет,
+"You are the town's Nutcracker.
+Dig the whole town out
+and beat back the Mouse King's army.","You are the town's Nutcracker.
+Dig the whole town out
+and beat back the Mouse King's army.","Ты Щелкунчик этого городка.
+Откопай весь город
+и отбей войско Мышиного короля.","Сен осы қаланың Щелкунчигісің.
+Бүкіл қаланы қардан аршып,
+Тышқан патшаның әскерін қуып шық.",
+"The Mouse King buried our town and sent his mice after the Great Tree. Dig us out, Nutcracker!","The Mouse King buried our town and sent his mice after the Great Tree. Dig us out, Nutcracker!","Мышиный король засыпал наш город и послал мышей на главную ёлку. Откопай нас, Щелкунчик!","Тышқан патша қаламызды қарға көміп, үлкен шыршаға тышқандарын жіберді. Бізді қардан арш, Щелкунчик!",
+The mice come out after dark. Keep a lantern lit and a shovel close.,The mice come out after dark. Keep a lantern lit and a shovel close.,"Мыши вылезают после заката. Держи фонарь зажжённым, а лопату под рукой.","Тышқандар қас қарайғанда шығады. Фонарыңды сөндірме, күрегің қолыңда болсын.",
+"A blizzard every other day, they say. More snow means more acorns, I say.","A blizzard every other day, they say. More snow means more acorns, I say.","Говорят, метель через день. А я говорю, больше снега значит больше желудей.","Боран күнара соғады дейді. Қар көп болса, жаңғақ та көп, деймін мен.",
+"Bring me the Mouse King's snow, Nutcracker. Street by street, we will dig the whole town out.","Bring me the Mouse King's snow, Nutcracker. Street by street, we will dig the whole town out.","Неси мне снег Мышиного короля, Щелкунчик. Улица за улицей, мы откопаем весь город.","Тышқан патшаның қарын маған әкел, Щелкунчик. Көше-көшесімен бүкіл қаланы қардан аршимыз.",
+Snow melts faster when the furnace is fed with coal. Best heat I ever bought.,Snow melts faster when the furnace is fed with coal. Best heat I ever bought.,"Снег тает быстрее, если подбросить в печь угля. Лучшего жара я не видел.","Пешке көмір салсаң, қар тезірек ериді. Бұдан ыстық от көрген емеспін.",
+Night falls early in Konfetenburg. Work by the lamps and warm your hands by the furnace.,Night falls early in Konfetenburg. Work by the lamps and warm your hands by the furnace.,В Конфетенбурге рано темнеет. Работай у фонарей и грей руки у печи.,"Конфетенбургте ерте қараңғы түседі. Шамдардың жанында жұмыс істеп, қолыңды пеште жылыт.",
+"Good timber, honest brass, and a mountain of snow. That is how you build a proper winter.","Good timber, honest brass, and a mountain of snow. That is how you build a proper winter.","Доброе дерево, честная латунь и гора снега. Вот из чего собирается настоящая зима.","Мықты ағаш, таза жез, тау-тау қар. Нағыз қыс осылай жасалады.",

@@ -1,9 +1,9 @@
 extends "res://game/tests/play_test.gd"
-## The race to midnight, headless:
+## The tower clock and the Christmas morning, headless:
 ##   godot --headless --fixed-fps 60 -s res://game/tests/finale_test.gd
-## T flies the camera to the tower clock and back with the HUD on screen; midnight (sped up) loses; Play again
-## starts a clean session; clearing the snow wins. With a window and `-- --shots <dir>` it saves the T view and both
-## result screens.
+## T flies the camera to the tower clock and back with the HUD on screen; the days go by without an end; clearing the
+## snow wins; Play again starts a clean session. With a window and `-- --shots <dir>` it saves the T view and the
+## result screen.
 
 
 func _run() -> void:
@@ -11,7 +11,7 @@ func _run() -> void:
 		await process_frame
 	bot.process_mode = Node.PROCESS_MODE_ALWAYS     # the result screen pauses the game; the bot keeps going
 	await bot.frames(10)
-	for step in [_clock_look, _lose_at_midnight, _play_again, _win]:
+	for step in [_clock_look, _days_go_by, _win, _play_again]:
 		print("\n== ", step.get_method())
 		await step.call()
 	Engine.time_scale = 1.0
@@ -19,7 +19,7 @@ func _run() -> void:
 	for f in bot.failures:
 		print("FAILED: ", f)
 	paused = false
-	await bot.seconds(14.0)     # the last strokes of midnight finish (their timers would leak at exit)
+	await bot.seconds(2.0)
 	await Audio.shutdown()
 	quit(1 if bot.failures.size() > 0 else 0)
 
@@ -68,51 +68,39 @@ func _clock_look() -> void:
 	bot.check(hud_shown(), "the HUD is still there")
 
 
-func _lose_at_midnight() -> void:
+## No timer: the clock runs through the day, the evening and the night, the days go by, and the party goes on.
+func _days_go_by() -> void:
 	var f := finale()
+	f.enabled = true
 	main.receiver.feed(20.0)          # something melted, something earned
 	await bot.seconds(3.0)
 	main.progress.acorns += 500
 	bot.check(f.melted >= 19.9 and f.earned > 0, "melted snow and acorns are counted (%.0f, %d)" % [f.melted, f.earned])
 	bot.check(f.cleared < Catalog.CLEAR_GOAL, "the square is still under snow (%.0f%%)" % (f.cleared * 100.0))
-	f.time = Catalog.MIDNIGHT_SECONDS - 60.0     # 11 pm
+	f.time = 960.0                    # 7.30 pm on the first day
 	await bot.frames(2)
-	bot.check(main.hud._clock_time.text == "11.00 pm", "the HUD shows the clock (%s)" % main.hud._clock_time.text)
-	var strikes: int = Audio.counts.get("clock_strike", 0)
-	Engine.time_scale = 12.0          # the last clock hour in five seconds
-	var end: float = bot.game_time() + 90.0
-	while not f.done and bot.game_time() < end:
-		await bot.frames(1)
+	bot.check(f.phase() == "evening", "the evening (%s)" % f.phase())
+	bot.check(main.hud._clock_time.text == "7.30 pm" and main.hud._clock_day.text == "Day 1",
+		"the HUD shows the clock and the day (%s, %s)" % [main.hud._clock_time.text, main.hud._clock_day.text])
+	f.time = Catalog.DAY_SECONDS - 1.0
+	Engine.time_scale = 4.0
+	await bot.seconds(3.0)
 	Engine.time_scale = 1.0
-	bot.check(f.done and not f.won, "midnight ends the session as lost")
-	bot.check(Finale.clock_text(f.end_hours) == "Midnight", "at midnight (%s)" % Finale.clock_text(f.end_hours))
-	bot.check(not bot.player().controls_enabled, "the player stops")
-	await bot.seconds(1.5)
-	bot.check(Audio.counts.get("clock_strike", 0) > strikes, "the bell strikes")
-	await bot.seconds(main.RESULT_DELAY)
-	bot.check(main.result != null and paused, "the result screen is up and the town waits")
-	if main.result == null:
-		return
-	await bot.seconds(0.8)
-	var title: Label = main.result.find_child("Title", true, false) as Label
-	bot.check(title != null and title.text == "Christmas is ruined", "it says Christmas is ruined")
-	var stats: Node = main.result.find_child("Stats", true, false)
-	var texts := []
-	for c in stats.get_children():
-		texts.append((c as Label).text)
-	print("  stats ", texts)
-	bot.check("Midnight" in texts and "Snow melted" in texts and "Acorns earned" in texts and "Square cleared" in texts,
-		"time, snow melted, acorns earned and the share cleared are shown")
-	for t in texts + [title.text]:
-		bot.check(not (":" in t or "—" in t or "–" in t), "no colon or dash in '%s'" % t)
-	bot.check(Audio.counts.get("clock_strike", 0) >= strikes + 4, "the bell keeps striking (%d)" % (Audio.counts.get("clock_strike", 0) - strikes))
-	await bot.shot("finale_lose")
+	bot.check(f.day() == 1 and f.phase() == "day", "the next day comes (day %d, %s)" % [f.day() + 1, f.phase()])
+	bot.check(main.hud._clock_day.text == "Day 2" and main.hud._clock_time.text.begins_with("8.0"),
+		"the HUD counts the days (%s, %s)" % [main.hud._clock_day.text, main.hud._clock_time.text])
+	f.time = Catalog.DAY_SECONDS * 30.0
+	await bot.seconds(1.0)
+	bot.check(not f.done and bot.player().controls_enabled and main.result == null, "a month in, the party goes on")
+	f.time = 300.0
+	await bot.frames(2)
 
 
 func _play_again() -> void:
 	var old: Node = main
-	bot.check(main.progress.acorns > 0, "the lost session had acorns (%d)" % main.progress.acorns)
-	await bot.tap(KEY_ENTER)          # Play again is the first choice
+	bot.check(main.progress.acorns > 0, "the finished session had acorns (%d)" % main.progress.acorns)
+	await bot.tap(KEY_LEFT)           # back to Play again, the first choice
+	await bot.tap(KEY_ENTER)
 	var end: float = bot.game_time() + 10.0
 	var fresh: Node = null
 	var main_script := load("res://game/main.gd")
@@ -132,7 +120,7 @@ func _play_again() -> void:
 	bot.check(not paused, "the game runs again")
 	bot.check(main.progress.acorns == 0 and main.progress.owned.size() == 1, "the new session starts with 0 acorns and only the shovel")
 	bot.check(main.hud._currency == 0, "the HUD shows 0 acorns")
-	bot.check(finale().time == 0.0 and not finale().done and finale().melted == 0.0, "the clock is back at 4 pm")
+	bot.check(finale().time == 0.0 and not finale().done and finale().melted == 0.0, "the clock is back at 8 am on the first day")
 	bot.check(not Finale.replay, "the replay flag is used up")
 	bot.check(main.player.controls_enabled and main.clock_blend == 0.0, "the player can play")
 
@@ -142,18 +130,16 @@ func _win() -> void:
 	f.enabled = true
 	main.receiver.feed(60.0)
 	await bot.seconds(2.0)
-	# the last moment: the snow goes right before midnight, after the last regular count. The verdict must count again.
-	f.time = Catalog.MIDNIGHT_SECONDS - 0.05
+	f.time = Catalog.DAY_SECONDS + 1200.0    # the second night
 	var s: SnowField = main.snow
 	for k in s.heights.size():
 		s.heights[k] = 0.0
 	s._tex_dirty = true
 	s._shape_dirty = true
-	f._check = 100.0
 	var end: float = bot.game_time() + 5.0
 	while not f.done and bot.game_time() < end:
 		await bot.frames(1)
-	bot.check(f.done and f.won, "clearing the snow before midnight wins (%.0f%% cleared)" % (f.cleared * 100.0))
+	bot.check(f.done and f.won, "clearing the snow wins (%.0f%% cleared)" % (f.cleared * 100.0))
 	bot.check(main.cleared_fraction() >= Catalog.CLEAR_GOAL, "main.cleared_fraction() reports it")
 	bot.check(main.hud._clock_pct.text == "100%", "the HUD shows 100%% of the goal (%s)" % main.hud._clock_pct.text)
 	bot.check(Audio.counts.get("bells_win", 0) > 0, "the town bells ring")
@@ -162,7 +148,12 @@ func _win() -> void:
 		return
 	var title: Label = main.result.find_child("Title", true, false) as Label
 	bot.check(title.text == "Christmas is saved", "it says Christmas is saved")
-	bot.check("100%" in str(_texts(main.result)), "the result counts like the HUD: 100%% of the goal")
+	var texts := _texts(main.result)
+	print("  stats ", texts)
+	bot.check(Finale.duration_text(f.end_seconds) + ", day 2" in texts and "Team" in texts,
+		"the result shows how long the party took, on which day, and the team (%s)" % [texts])
+	for t in texts + [title.text]:
+		bot.check(not (":" in t or "—" in t or "–" in t), "no colon or dash in '%s'" % t)
 	await bot.tap(KEY_RIGHT)
 	bot.check(main.result._sel == 1, "Right picks Main menu")
 	await bot.tap(KEY_LEFT)

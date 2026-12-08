@@ -20,7 +20,7 @@ const MAP_HIDDEN := 1 << 18
 const CLEAR := 0.04
 const THIN := 0.18
 const DEEP := 0.42
-const GOAL := Catalog.CLEAR_GOAL   # the share to clear before midnight: the bar and the percent count toward it
+const GOAL := Catalog.CLEAR_GOAL   # the share to clear for the Christmas morning: the bar and the percent count toward it
 
 # snow colours from tools/palette.hex
 const C_SNOW_DEEP := Color("eef1fb")
@@ -357,7 +357,7 @@ func _build_ui() -> void:
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.draw.connect(_draw_bar)
 	iv.add_child(_bar)
-	var goal := UiStyle.label(tr("Reach 100% by midnight"), UiStyle.text("medium"), 18, UiStyle.C_DIM)
+	var goal := UiStyle.label(tr("Reach 100% to save Christmas"), UiStyle.text("medium"), 18, UiStyle.C_DIM)
 	iv.add_child(goal)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4

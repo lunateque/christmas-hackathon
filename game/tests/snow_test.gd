@@ -55,8 +55,8 @@ func _census() -> void:
 	var ib: AABB = main.world.interior_box
 	var overlap := snow.area.intersects(Rect2(ib.position.x, ib.position.z, ib.size.x, ib.size.z))
 	print("  workshop interior overlaps the SnowArea: %s" % overlap)
-	var regrow := float(c) * snow.cell * snow.cell * Catalog.REFILL_M_PER_MIN * Catalog.MIDNIGHT_SECONDS / 60.0
-	print("  max regrowth over a session if all snowy ground were bare from t=0: %.1f m3 = %.1f%% of start" % [regrow, regrow / v0 * 100.0])
+	var regrow := float(c) * snow.cell * snow.cell * Catalog.REFILL_M_PER_MIN * Catalog.DAY_SECONDS / 60.0
+	print("  max regrowth over one day if all snowy ground were bare from t=0: %.1f m3 = %.1f%% of start" % [regrow, regrow / v0 * 100.0])
 	print("  a 0.03 m layer (below the hand-dig aim threshold) over all snowy ground = %.1f%% of start" % [float(c) * snow.cell * snow.cell * 0.03 / v0 * 100.0])
 	var neg := 0
 	for h in snow.heights:

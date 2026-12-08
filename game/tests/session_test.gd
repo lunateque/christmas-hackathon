@@ -146,10 +146,10 @@ func _run() -> void:
 	g.progress.acorns = 777
 	var f: Finale = g.finale
 	f.enabled = true
-	f.time = Catalog.MIDNIGHT_SECONDS - 0.05
 	var strikes0: int = Audio.counts.get("clock_strike", 0)
+	f._end(true)
 	await wait_frames(10)
-	check(f.done and not f.won, "midnight ends the session")
+	check(f.done and f.won, "the cleared town ends the session")
 	await wait_s(g.RESULT_DELAY + 0.3)
 	check(g.result != null and paused, "the result screen is up and paused")
 	var old_id := g.get_instance_id()
@@ -166,7 +166,7 @@ func _run() -> void:
 	print("  strikes before the new session %d" % (strikes_at_start - strikes0))
 	await wait_s(11.0)
 	var late: int = Audio.counts.get("clock_strike", 0) - strikes_at_start
-	check(late == 0, "no midnight strikes in the new session (%d struck, Audio node live: %s)" % [late, Audio._inst != null])
+	check(late == 0, "no tower strikes in the new session (%d struck, Audio node live: %s)" % [late, Audio._inst != null])
 	check(not paused and Engine.time_scale == 1.0, "not paused, normal time scale")
 	check(g2.progress.acorns == 0 and g2.finale.time < 12.0 and not g2.finale.done, "acorns 0, clock restarted")
 	var amb2: Color = g2._env_out.get("ambient", Color.BLACK)
@@ -179,7 +179,7 @@ func _run() -> void:
 	print("\n== esc_to_menu_during_result_delay")
 	var f2: Finale = g2.finale
 	f2.enabled = true
-	f2.time = Catalog.MIDNIGHT_SECONDS - 0.05
+	f2._end(true)
 	await wait_frames(10)
 	check(f2.done, "session 2 over")
 	f2 = null

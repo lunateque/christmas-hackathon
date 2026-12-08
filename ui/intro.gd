@@ -10,7 +10,7 @@ signal finished(by_input: bool)
 const LINES := [
 	"On Christmas Eve the Mouse King\nburied Konfetenburg in snow\nand marched on the Great Christmas Tree.",
 	"By dusk his mice prowled the square,\ndimming the tree lights and piling drifts\naround the market and the tree.",
-	"You are the town's Nutcracker.\nClear the square and beat back\nthe Mouse King's army before midnight.",
+	"You are the town's Nutcracker.\nDig the whole town out\nand beat back the Mouse King's army.",
 	"Old Drosselmeyer pays acorns\nfor every scoop brought to his furnace.\nTake your shovel and defend the tree.",
 ]
 const LINE_IN := 1.1        # seconds for a line to come out of the blur

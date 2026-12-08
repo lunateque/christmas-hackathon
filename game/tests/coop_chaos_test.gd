@@ -284,7 +284,7 @@ func _remote_knockdown_and_charge() -> void:
 
 func _result_screen() -> void:
 	var r := ResultScreen.new()
-	r.setup(false, {"hours": 24.0, "melted": 1200.0, "earned": 3000, "cleared": 0.6, "mice": 2, "machines": 1,
+	r.setup(true, {"seconds": 5400.0, "days": 4, "party": 3, "melted": 1200.0, "earned": 3000, "cleared": 1.0, "mice": 2, "machines": 1,
 		"online": true, "titles": Titles.coop({
 			1: {"snow": 900.0, "hits": 2, "taken": 0, "stolen": 0.0},
 			2: {"snow": 40.0, "hits": 7, "taken": 1, "stolen": 30.0},
@@ -298,7 +298,7 @@ func _result_screen() -> void:
 	await bot.frames(2)
 	TranslationServer.set_locale("ru")
 	var s := ResultScreen.new()
-	s.setup(true, {"hours": 23.5, "melted": 1200.0, "earned": 3000, "cleared": 1.0, "mice": 2, "machines": 1,
+	s.setup(true, {"seconds": 2710.0, "days": 2, "party": 1, "melted": 1200.0, "earned": 3000, "cleared": 1.0, "mice": 2, "machines": 1,
 		"titles": Titles.solo({"won": true, "melted": 1200.0}, "Anna")})
 	main.add_child(s)
 	await bot.seconds(4.0)

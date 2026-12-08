@@ -68,14 +68,14 @@ Freesound sounds were taken from the high-quality preview of the page.
 
 | File | Source | Author | Extra edit |
 | --- | --- | --- | --- |
-| clock_strike | made in code by `tools/audio/make_clock_strike.py` (additive synthesis of bell partials), released as CC0 | the team | one stroke of the tower bell, mono, 32 kHz, Ogg Vorbis q3; played twelve times at midnight |
+| clock_strike | made in code by `tools/audio/make_clock_strike.py` (additive synthesis of bell partials), released as CC0 | the team | one stroke of the tower bell, mono, 32 kHz, Ogg Vorbis q3; rings when the Mouse King marches on the square |
 | avalanche_rumble | made in code by `tools/audio/make_event_sounds.sh` (low-passed brown noise with a swell and a fade), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3; the Mouse King's avalanche |
 | storm_loop | made in code by `tools/audio/make_event_sounds.sh` (band-passed pink noise with gust tremolo, cross-faded seam), released as CC0 | the team | mono, 32 kHz, 12 s seamless loop, Ogg Vorbis q3; the blizzard |
 | mouse_squeak_0, mouse_squeak_1 | made in code by `tools/audio/make_event_sounds.sh` (two rising sine chirps with vibrato), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3; the Mouse King's thieves |
 | mouse_bonk | made in code by `tools/audio/make_event_sounds.sh` (a falling-tone knock with noise, then a squeak), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3; a thief hit by the shovel |
 | fw_whistle, fw_bang, fw_ring, fw_muffled | made in code by `tools/audio/make_firework_sounds.py` (a rising sine whistle with hiss; a noise thump, crack and spark clicks; an ear ring with bird chirps; a low-passed thump), released as CC0 | the team | mono, 22 kHz, WAV (no encoder at hand; Audio loads .wav when there is no .ogg); the firework pranks |
 | belt_ding | made in code by `tools/audio/make_belt_ding.py` (two small bell tones a fifth apart with a tick), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3 (ffmpeg libvorbis); a bucket set on the belt |
-| close_call | made in code by `tools/audio/make_close_call.py` (four rising bell strokes over a sleigh-bell shimmer), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3; a win in the last half minute before midnight |
+| close_call | made in code by `tools/audio/make_close_call.py` (four rising bell strokes over a sleigh-bell shimmer), released as CC0 | the team | mono, 32 kHz, Ogg Vorbis q3; not played since the midnight race went, kept for the Christmas morning |
 | raid_alarm, boss_arrive | made in code by `tools/audio/make_boss_sounds.py` (urgent toy-woodwind minor motif with mouse chirps; deep royal brass chord, cathedral bell and snare roll), released as CC0 | the team | mono, 22 kHz, WAV; the Tree Raid and Mouse King arrival fanfares |
 
 The win fanfare (`bells_win` in `game/audio.gd`) reuses `town_bells` above, played louder.

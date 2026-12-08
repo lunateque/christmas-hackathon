@@ -9,7 +9,7 @@ func _run() -> void:
 	bot.process_mode = Node.PROCESS_MODE_ALWAYS
 	await bot.frames(10)
 	for step in [_files, _buses, _driver_probe, _machine_exit, _shop_ducking, _pause_box, _bells_paused,
-			_sled_spike, _midnight_driving_and_strike_leak]:
+			_sled_spike, _win_driving_and_strike_leak]:
 		print("\n== ", step.get_method())
 		await step.call()
 	Engine.time_scale = 1.0
@@ -224,8 +224,8 @@ func _sled_spike() -> void:
 	bot.check(mx <= Audio.SILENT_DB + 1.0, "the parked sled is silent right after buying it (max %.1f dB)" % mx)
 
 
-# --- 9. Midnight while driving, then Play again within the twelve strokes ------------------------------
-func _midnight_driving_and_strike_leak() -> void:
+# --- 9. The Christmas morning while driving, then Play again right away ------------------------------
+func _win_driving_and_strike_leak() -> void:
 	var m: Machine = main.machines["snowplow"]
 	bot.player().global_position = m.global_position + Vector3(2.5, 0.5, 0)
 	await bot.frames(2)
@@ -234,11 +234,8 @@ func _midnight_driving_and_strike_leak() -> void:
 	var loop: Node = au()._machine_loops["snowplow"]
 	var f: Finale = main.finale
 	f.enabled = true
-	f.time = Catalog.MIDNIGHT_SECONDS - 0.1
-	var end: float = bot.game_time() + 5.0
-	while not f.done and bot.game_time() < end:
-		await bot.frames(1)
-	bot.check(f.done and not f.won, "midnight reached")
+	f._end(true)
+	bot.check(f.done and f.won, "the town is cleared")
 	await bot.seconds(main.RESULT_DELAY + 0.3)
 	bot.check(main.result != null and paused, "result screen up and paused")
 	print("  engine on the result screen: ", desc(loop))
@@ -256,7 +253,7 @@ func _midnight_driving_and_strike_leak() -> void:
 	await bot.tap(KEY_ENTER)
 	var fresh: Node = null
 	var main_script := load("res://game/main.gd")
-	end = bot.game_time() + 10.0
+	var end: float = bot.game_time() + 10.0
 	while fresh == null and bot.game_time() < end:
 		await bot.frames(1)
 		for c in root.get_children():
@@ -272,5 +269,5 @@ func _midnight_driving_and_strike_leak() -> void:
 	await bot.seconds(12.0)
 	var later: int = Audio.counts.get("clock_strike", 0)
 	print("  strikes: before Play again %d, at new start %d, 12 s into the new session %d" % [strikes_before, at_start, later])
-	bot.check(later == at_start, "no midnight strokes ring in the new session (%d rang)" % (later - at_start))
+	bot.check(later == at_start, "no tower strokes ring in the new session (%d rang)" % (later - at_start))
 	bot.check(not main.finale.done, "the new session is running")

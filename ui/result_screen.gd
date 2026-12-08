@@ -1,7 +1,7 @@
 class_name ResultScreen
 extends CanvasLayer
-## The end of a session, over the frozen town: Christmas is saved (the snow cleared before midnight) or ruined.
-## Shows the clock time, the snow melted, the acorns earned and how much of the square was cleared, and two choices
+## The Christmas morning, over the cleared town: how long the party took (and how many days it saw), the size of
+## the team, the snow melted, the acorns earned, the mice caught and the machines bought, and two choices
 ## like the main menu: Play again (a new session from nothing) and Main menu.
 ## Keyboard: Left/Right (or Up/Down, A/D, W/S) to pick, Enter/Space/E to choose. Mouse: hover and click.
 
@@ -12,7 +12,7 @@ const C_PLATE := Color("8f1f29")
 const C_PLATE_LO := Color("4a1018")
 
 var won := false
-var stats := {}       # hours, melted, earned, cleared (0..1), mice, machines, record_id, titles, online
+var stats := {}       # seconds, days, party, melted, earned, cleared (0..1), mice, machines, record_id, titles, online
 
 var _ui: Control
 var _rows: Array = []     # [{node, label, do}]
@@ -23,7 +23,6 @@ var _reveal: Array = []    # [{label, value, target, fmt}] shown one after anoth
 var _name_edit: LineEdit
 var _place_label: Label
 var _records_rev := -1
-var _close_call: Label
 
 
 func _init() -> void:
@@ -63,15 +62,13 @@ func _build() -> void:
 	_ui.add_child(col)
 
 	col.add_child(_centered(_flourish(true)))
-	var title := UiStyle.label(tr("Christmas is saved") if won else tr("Christmas is ruined"), UiStyle.display(), 64,
+	var title := UiStyle.label(tr("Christmas is saved"), UiStyle.display(), 64,
 		UiStyle.C_BRASS_HI if won else UiStyle.C_TEXT)
 	title.name = "Title"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	var lose_sub := tr("The Mouse King and his mice broke the Nutcracker.") if stats.get("defeated_by_mice", false) \
-		else tr("The clock struck twelve and the square is still under snow.")
-	var sub := UiStyle.label(tr("The square was cleared before midnight. Konfetenburg can celebrate.") if won
-		else lose_sub, UiStyle.text("medium"), 22, UiStyle.C_DIM)
+	var sub := UiStyle.label(tr("The town is cleared. Konfetenburg wakes up to a Christmas morning."),
+		UiStyle.text("medium"), 22, UiStyle.C_DIM)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 	col.add_child(_centered(_flourish(false)))
@@ -91,14 +88,17 @@ func _build() -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(grid)
-	var cleared := int(floorf(float(stats.get("cleared", 0.0)) * 100.0))
+	var days := int(stats.get("days", 1))
+	var time_text := Finale.duration_text(float(stats.get("seconds", 0.0)))
+	if days > 1:
+		time_text = tr("%s, day %d") % [time_text, days]
 	# [name, final text, number to count up to (-1 none), format]
-	for r in [["Time", Finale.clock_text(float(stats.get("hours", 24.0))), -1.0, ""],
+	for r in [["Time", time_text, -1.0, ""],
+			["Team", "", float(stats.get("party", 1)), "int"],
 			["Snow melted", "", roundf(float(stats.get("melted", 0.0))), "int"],
 			["Acorns earned", "", float(stats.get("earned", 0)), "int"],
 			["Mice caught", "", float(stats.get("mice", 0)), "int"],
-			["Machines bought", "", float(stats.get("machines", 0)), "int"],
-			["Square cleared", "", float(cleared), "pct"]]:
+			["Machines bought", "", float(stats.get("machines", 0)), "int"]]:
 		var l := UiStyle.label(tr(r[0]), UiStyle.text("bold"), 22, UiStyle.C_DIM)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(l)
@@ -155,17 +155,6 @@ func _build() -> void:
 		title.resized.connect(func():
 			var w := UiStyle.display().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
 			seal.position = Vector2(roundf((title.size.x + w) / 4.0) * 2.0 + 12.0, -14.0))
-	if won and stats.get("close_call", false):
-		# a stamp left of the title, the screen has no room for another row at 720p
-		_close_call = UiStyle.label(tr("By a whisker!"), UiStyle.display(), 34, UiStyle.C_RED)
-		_close_call.name = "CloseCall"
-		_close_call.rotation = deg_to_rad(-9.0)
-		title.add_child(_close_call)
-		title.resized.connect(func():
-			var w := UiStyle.display().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
-			var cw := UiStyle.display().get_string_size(_close_call.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
-			_close_call.position = Vector2(roundf((title.size.x - w) / 4.0) * 2.0 - cw - 18.0, 36.0))
-
 
 
 ## The party race podium: second, first, third, the plinths in brass, my name in raspberry. Below it my place
@@ -427,9 +416,6 @@ func _process(delta: float) -> void:
 	if _place_label != null and _records_rev != Records.changed_count:
 		_records_rev = Records.changed_count
 		_place_label.text = _place_text()
-	if _close_call != null:
-		_close_call.pivot_offset = _close_call.size * 0.5
-		_close_call.scale = Vector2.ONE * (1.0 + 0.06 * absf(sin(_age * 5.0)))
 
 
 func _unhandled_input(event: InputEvent) -> void:
