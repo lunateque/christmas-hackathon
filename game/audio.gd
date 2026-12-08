@@ -48,10 +48,10 @@ const SOUNDS := {
 	"overtaken": {"files": ["ui_deny"], "db": -12.0, "pitch": 0.0, "bus": "UI"},     # someone passed me
 	# Ambience
 	"town_bells": {"files": ["town_bells"], "db": -24.0, "pitch": 0.0, "bus": "Ambience"},
-	# Finale: the tower bell strikes midnight (twelve times), the town bells ring for a saved Christmas
+	# The tower bell (the Mouse King marches in), the town bells ring for the Christmas morning
 	"clock_strike": {"files": ["clock_strike"], "db": -6.0, "pitch": 0.0, "bus": "SFX"},
 	"bells_win": {"files": ["town_bells"], "db": -6.0, "pitch": 0.0, "bus": "SFX"},
-	# The last minute (game/midnight_drama.gd)
+	# Unused since the midnight race is gone; kept for the Christmas morning finale
 	"countdown_bell": {"files": ["clock_strike"], "db": -12.0, "pitch": 0.0, "bus": "SFX"},
 	"close_call": {"files": ["close_call"], "db": -4.0, "pitch": 0.0, "bus": "SFX"},
 	# The Mouse King's events (game/events.gd)
@@ -96,7 +96,7 @@ const LAND_SPEED := 4.0
 static var _inst: Audio
 ## How often each sound has played (read by the tests).
 static var counts := {}
-## 0..1 over the last minute before midnight: the loud ticking and the music going up (game/midnight_drama.gd).
+## 0..1: the loud ticking and the music going up. Nothing raises it since the midnight race is gone.
 static var tension := 0.0
 
 var main: Node

@@ -104,7 +104,7 @@ func _board() -> void:
 func _podium() -> void:
 	var list := PartyRace.standings(SCORE, NAMES)
 	var r := ResultScreen.new()
-	r.setup(true, {"hours": 23.5, "melted": 1540.0, "earned": 3000, "cleared": 0.93, "mice": 2, "machines": 1,
+	r.setup(true, {"seconds": 3700.0, "days": 3, "party": 4, "melted": 1540.0, "earned": 3000, "cleared": 1.0, "mice": 2, "machines": 1,
 		"online": true, "standings": list, "me": 4, "titles": Titles.coop(SCORE, NAMES)})
 	main.add_child(r)
 	await bot.seconds(7.0)
@@ -120,12 +120,16 @@ func _podium() -> void:
 
 
 func _record_entry() -> void:
-	var e := {"id": "abcd1234", "name": "Bek", "won": true, "hours": 23.5, "cleared": 0.93, "party": 4}
+	var e := {"id": "abcd1234", "name": "Bek", "seconds": 3700.0, "days": 3, "party": 4}
 	var src: GDScript = load("res://game/net/lobby_server.gd")
 	var srv: Object = src.new()
 	var out: Variant = srv._valid_entry(e)
 	bot.check(out is Dictionary and int(out.get("party", 0)) == 4, "the server keeps the party size (%s)" % [out])
-	var solo: Variant = srv._valid_entry({"id": "abcd1234", "name": "Bek", "won": true, "hours": 23.5, "cleared": 0.93})
-	bot.check(solo is Dictionary and not solo.has("party"), "a solo run has none")
+	var solo: Variant = srv._valid_entry({"id": "abcd1234", "name": "Bek", "seconds": 3700.0})
+	bot.check(solo is Dictionary and int(solo.get("party", 0)) == 1, "a solo run is a party of one (%s)" % [solo])
+	var old: Variant = srv._valid_entry({"id": "abcd1234", "name": "Bek", "won": true, "hours": 23.5, "cleared": 0.93})
+	bot.check(old == null, "an entry of the old midnight race is refused")
+	bot.check(Records.better({"seconds": 3000.0}, {"seconds": 3600.0}), "the faster clearing ranks higher")
+	bot.check(Records.better({"seconds": 3000.0, "party": 4}, {"seconds": 3000.0, "party": 1}), "on a tie the bigger party ranks higher")
 	if srv is Node:
 		(srv as Node).free()

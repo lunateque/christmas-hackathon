@@ -193,7 +193,10 @@ func _first_bucket() -> void:
 	var ok := await dig_until_full()
 	bot.check(ok, "bucket filled by holding LMB (%.0f/%d in %.1f s)" % [progress().bucket, progress().bucket_capacity(), bot.game_time() - start])
 	bot.check(main.snow.depth_at(spot.x, spot.z) < depth_before - 0.05, "a crater was dug where the shovel hit")
-	await bot.frames(20)
+	# the last swing finishes first, then the hands swap the shovel for the bucket (Viewmodel.SWAP_TIME)
+	var until: float = bot.game_time() + 1.5
+	while main.viewmodel.current != "bucket" and bot.game_time() < until:
+		await bot.frames(1)
 	bot.check(main.viewmodel.current == "bucket", "full bucket is carried in the hands")
 	await bot.shot("bucket_full")
 	await bot.click(MOUSE_BUTTON_LEFT)

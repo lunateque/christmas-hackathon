@@ -7,7 +7,7 @@ extends Node
 ## Solo play never touches the network: `online` stays false and every send_* call is a no-op.
 
 signal lobby_reply(reply: Dictionary)            # answer to request()
-signal party_changed(state: Dictionary)          # {code, players: [{id, name}], host, public, started}
+signal party_changed(state: Dictionary)          # {code, players: [{id, name, slot}], host, public, started}
 signal game_starting
 signal session_ended(why: String)               # connection lost or refused
 signal player_state(id: int, data: Dictionary)
@@ -27,10 +27,9 @@ var role := "client"
 var online := false          # connected to (or joining) a room
 var in_game := false
 var party := {}              # last party state from the room
-var players := {}            # id -> {name, slot}, fixed at game start
+var players := {}            # id -> {name, slot}: from the game start, then grows as players come into the running party
 var refill_scale := 1.0
-var blitz := false
-var session_seconds := Catalog.MIDNIGHT_SECONDS
+var start_clock := 0.0        # the room clock when this player got the game: above 0 for one who came in late
 var last_error := ""
 var session_stats := {}       # id -> {snow, hits, taken, stolen}, kept by the room
 var stats_count := 0          # bumped on every session_stats from the room (the party race redraws on it)
@@ -126,8 +125,7 @@ func leave() -> void:
 	party = {}
 	players = {}
 	refill_scale = 1.0
-	blitz = false
-	session_seconds = Catalog.MIDNIGHT_SECONDS
+	start_clock = 0.0
 	session_stats = {}
 	_clock_at = -1.0
 
@@ -144,11 +142,6 @@ func start_game() -> void:
 func set_public(on: bool) -> void:
 	if is_host():
 		public.rpc_id(1, on)
-
-
-func set_blitz(on: bool) -> void:
-	if is_host():
-		blitz_mode.rpc_id(1, on)
 
 
 func _on_connected() -> void:
@@ -244,12 +237,6 @@ func public(on: bool) -> void:
 
 
 @rpc("any_peer", "reliable")
-func blitz_mode(on: bool) -> void:
-	if host != null:
-		host.on_blitz(multiplayer.get_remote_sender_id(), on)
-
-
-@rpc("any_peer", "reliable")
 func ready_for_world() -> void:
 	if host != null:
 		host.on_ready_for_world(multiplayer.get_remote_sender_id())
@@ -317,6 +304,12 @@ func stolen(amount: float) -> void:
 @rpc("authority", "reliable")
 func party_state(state: Dictionary) -> void:
 	party = state
+	if in_game:     # players came into the running party or left it: the list follows the room
+		var now := {}
+		for p in state.get("players", []):
+			now[p["id"]] = {"name": p["name"], "slot": int(p.get("slot", 0))}
+		players = now
+		refill_scale = float(state.get("refill_scale", refill_scale))
 	party_changed.emit(state)
 
 
@@ -324,10 +317,11 @@ func party_state(state: Dictionary) -> void:
 func game_start(info: Dictionary) -> void:
 	players = info.get("players", {})
 	refill_scale = float(info.get("refill_scale", 1.0))
-	blitz = bool(info.get("blitz", false))
-	session_seconds = float(info.get("session_seconds", Catalog.session_seconds(blitz)))
+	_clock = float(info.get("clock", 0.0))      # a newcomer in a running party starts at the party's time of day
+	start_clock = _clock
+	_clock_at = Time.get_ticks_msec() / 1000.0
 	in_game = true
-	Log.event("client", "game_start", {"players": players.size(), "blitz": blitz, "session_seconds": session_seconds})
+	Log.event("client", "game_start", {"players": players.size(), "clock": _clock})
 	game_starting.emit()
 
 

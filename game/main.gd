@@ -79,7 +79,6 @@ var tutorial: Tutorial
 var machine_tips: MachineTips
 var tips_enabled := false      # the machine notes run in a real game, not in the tests
 var finale: Finale
-var drama: MidnightDrama
 var events: Events
 var fireworks: Fireworks         # the firework pranks (G)
 var snowballs: Snowballs         # F
@@ -209,20 +208,16 @@ func _ready() -> void:
 	finale.name = "Finale"
 	add_child(finale)
 	finale.setup(self)
-	receiver.acorn_rate = Catalog.acorns_per_unit(finale.is_blitz)
+	receiver.acorn_rate = Catalog.ACORNS_PER_UNIT
 	receiver.show_rate(progress.bucket_capacity())
 	tutorial = Tutorial.new(self)
 	machine_tips = MachineTips.new(self)
 	tips_enabled = Intro.wanted()
 	cinematics_enabled = Intro.wanted()
 	_spot_base_fov = cam.fov if cam != null else 70.0
-	# First steps: runs for new players and at the start of every Blitz Co-op match (never in headless tests).
+	# First steps: runs for new players (never in headless tests).
 	if Intro.wanted() and should_start_tutorial():
-		tutorial.start(0.2 if (Net.online and finale.is_blitz) else Tutorial.START_DELAY)
-	drama = MidnightDrama.new()
-	drama.name = "MidnightDrama"
-	add_child(drama)
-	drama.setup(self)
+		tutorial.start(Tutorial.START_DELAY)
 	events = Events.new()
 	events.name = "Events"
 	add_child(events)
@@ -466,11 +461,11 @@ func _process(delta: float) -> void:
 	_esc_block = maxf(0.0, _esc_block - delta)
 	_sync_web_mouse(delta)
 	if finale.done and snow_map.is_open():
-		snow_map.close()       # midnight or the win takes over the screen
+		snow_map.close()       # the Christmas morning takes over the screen
 	if vm_view.size != world_view.size:
 		vm_view.size = world_view.size
 		vm_rect.size = Vector2(world_view.size)
-	if not finale.done:     # after midnight (or the win) the town only waits for the result screen
+	if not finale.done:     # after the Christmas morning the town only waits for the result screen
 		match mode:
 			Mode.WALK:
 				_walk(delta)
@@ -480,7 +475,6 @@ func _process(delta: float) -> void:
 	machine_tips.update(delta)
 	finale.update(delta)
 	events.update(delta)
-	drama.update(delta)
 	fireworks.update(delta)
 	snowballs.update(delta)
 	npcs.update(delta)
@@ -558,7 +552,7 @@ func _walk(delta: float) -> void:
 	if can_act and Input.is_action_just_pressed("interact"):
 		_run_first_action("E")
 	if can_act and (Input.is_action_pressed("dig") or Input.is_action_just_pressed("dig")):
-		var swing_t: float = Catalog.tool_stats(progress.equipped, is_blitz())["swing"]
+		var swing_t: float = Catalog.tool_stats(progress.equipped)["swing"]
 		if events.mouse_in_reach(cam.global_position, -cam.global_basis.z, REACH) != null \
 				or events.boss_in_reach(cam.global_position, -cam.global_basis.z, REACH):
 			if viewmodel.swing(swing_t):     # a mouse or the Mouse King in reach: swing at it, full bucket or not
@@ -677,7 +671,7 @@ func _on_swing_impact() -> void:
 	var a := _aim()
 	if not a.get("snow", false):
 		return
-	var t := Catalog.tool_stats(progress.equipped, is_blitz())
+	var t := Catalog.tool_stats(progress.equipped)
 	var room := float(progress.bucket_capacity()) - progress.bucket
 	if _sled_near():
 		room += float(Catalog.SLED_CAPACITY) - progress.sled
@@ -772,7 +766,7 @@ func open_shop() -> void:
 	hud.set_prompts([])
 	_last_prompts = []
 	hud.set_hud_visible(false)
-	shop.open(Catalog.shop_items(progress.stock, is_blitz()), progress.acorns, progress.owned, progress.equipped)
+	shop.open(Catalog.shop_items(progress.stock), progress.acorns, progress.owned, progress.equipped)
 
 
 func _on_shop_closed() -> void:
@@ -796,7 +790,7 @@ func _on_purchase_requested(id: String) -> void:
 		_apply_purchase(id)
 		tutorial.on_purchase()
 	if shop.is_open():
-		shop.refresh(progress.acorns, progress.owned, progress.equipped, Catalog.shop_items(progress.stock, is_blitz()))
+		shop.refresh(progress.acorns, progress.owned, progress.equipped, Catalog.shop_items(progress.stock))
 
 
 func _on_equip_requested(id: String) -> void:
@@ -880,6 +874,7 @@ func _join_online() -> void:
 	Net.snowball.connect(snowballs.launch)
 	Net.snowball_hit.connect(snowballs.on_hit_report)
 	Net.player_left.connect(remotes.remove)
+	Net.party_changed.connect(_on_party_changed)     # someone came into the running party: learn its name
 	Net.session_ended.connect(_on_session_ended)
 	# Spread the party out a little around the spawn so nobody starts inside another player.
 	var slot := int(Net.players.get(Net.my_id(), {}).get("slot", 0))
@@ -887,6 +882,13 @@ func _join_online() -> void:
 	spawn.origin += spawn.basis.x * (float(slot % 4) - 1.5) * 1.2 + spawn.basis.z * float(slot / 4) * 1.2
 	player.place(spawn)
 	Net.send_ready()
+
+
+func _on_party_changed(_state: Dictionary) -> void:
+	if remotes != null:
+		for id in Net.players:
+			remotes.names[int(id)] = Net.players[id]["name"]
+	snow.refill_scale = Net.refill_scale     # it grows and shrinks with the party
 
 
 func _on_net_belt_bucket(owner: int, units: float, look: String) -> void:
@@ -910,6 +912,8 @@ func _exit_tree() -> void:
 		Net.belt_feed.disconnect(_on_net_belt_feed)
 	if remotes != null and Net.player_state.is_connected(remotes.apply):
 		Net.player_state.disconnect(remotes.apply)
+	if Net.party_changed.is_connected(_on_party_changed):
+		Net.party_changed.disconnect(_on_party_changed)
 	if remotes != null and Net.player_left.is_connected(remotes.remove):
 		Net.player_left.disconnect(remotes.remove)
 	if fireworks != null and Net.firework.is_connected(fireworks.launch):
@@ -983,7 +987,7 @@ func _on_session_ended(_why: String) -> void:
 func _spawn_machine(id: String) -> void:
 	var m := Machine.new()
 	world.add_child(m)
-	m.setup(id, snow, is_blitz())
+	m.setup(id, snow)
 	var t := _parking_spot(machines.size())
 	for i in 8:            # a machine may stand on its spot already: take the first free one
 		var c := _parking_spot(i)
@@ -1181,7 +1185,7 @@ func _update_hud(inside: bool) -> void:
 		_last_prompts = prompts
 		hud.set_prompts(prompts)
 
-	hud.set_clock(finale.enabled and clock_known, finale.hours(), finale.goal_progress(), drama.active())
+	hud.set_clock(finale.enabled and clock_known, finale.hours(), finale.goal_progress(), finale.day())
 	_update_race()
 	hud.set_hp(hp, MAX_HP, _invuln_t > 0.0)
 	hud.set_boss(events.boss_active(), tr("Mouse King"), events.boss_crowns(), MouseKing.MAX_CROWNS)
@@ -1254,12 +1258,8 @@ func is_online() -> bool:
 	return Net.online
 
 
-func is_blitz() -> bool:
-	return finale != null and finale.is_blitz
-
-
 func should_start_tutorial() -> bool:
-	return not Tutorial.seen() or (Net.online and is_blitz())
+	return not Tutorial.seen()
 
 
 func can_look_at_clock() -> bool:
@@ -1485,15 +1485,11 @@ func damage_player(amount: int, from_pos: Vector3, is_boss: bool = false) -> boo
 	player.velocity.z = push.z * (6.2 if is_boss else 4.0)
 	player.velocity.y = maxf(player.velocity.y, 2.2)
 	if hp <= 0:
-		if Net.online:
-			# In co-op, drop half your bucket snow and get knocked down briefly instead of ending the room for everyone
-			progress.bucket = maxf(0.0, progress.bucket * 0.5)
-			hp = MAX_HP
-			_invuln_t = 3.2
-			hud.show_notification(tr("The Mouse King knocked you down!") if is_boss else tr("The mice overwhelmed you!"))
-		else:
-			if finale.enabled:
-				finale.fail_by_defeat()
+		# Knocked down: drop half the bucket and get up again. The party never ends on a lost fight.
+		progress.bucket = maxf(0.0, progress.bucket * 0.5)
+		hp = MAX_HP
+		_invuln_t = 3.2
+		hud.show_notification(tr("The Mouse King knocked you down!") if is_boss else tr("The mice overwhelmed you!"))
 	elif is_boss:
 		hud.show_notification(tr("The Mouse King struck you! Retreat to the workshop to recover."))
 	return true
@@ -1521,18 +1517,14 @@ func _on_finale_ended(won: bool) -> void:
 		driving.driven = false
 		driving._speed = 0.0
 	_clock_forced = _clock_view != Transform3D.IDENTITY
-	var end_msg := tr("Christmas is saved!") if won else (
-		tr("Defeated by the Mouse King!") if finale.defeated_by_mice else tr("Midnight. The clock strikes twelve."))
-	hud.show_notification(end_msg)
+	hud.show_notification(tr("Christmas is saved!"))
 	var machines_bought := 0
 	for id in progress.owned:
 		if Catalog.is_machine(id):
 			machines_bought += 1
-	var stats := {"hours": finale.end_hours, "melted": finale.melted, "earned": finale.earned,
-		"cleared": finale.goal_progress(), "mice": events.mice_caught, "machines": machines_bought,
-		"close_call": MidnightDrama.is_close_call(finale), "defeated_by_mice": finale.defeated_by_mice}
-	if stats["close_call"]:
-		Audio.play("close_call")
+	var stats := {"seconds": finale.end_seconds, "days": finale.day() + 1, "melted": finale.melted,
+		"earned": finale.earned, "cleared": finale.goal_progress(), "mice": events.mice_caught,
+		"machines": machines_bought, "party": Net.players.size() if Net.online else 1}
 	if Net.online:
 		var names := {}
 		for id in Net.players:

@@ -306,8 +306,8 @@ func _schedule_and_story() -> void:
 			raid_at = float(e["at"])
 		elif e["id"] == "mouse_king":
 			boss_at = float(e["at"])
-	bot.check(raid_at >= 40.0 and raid_at <= 65.0, "early tree_raid scheduled around 50 s (%.0f s)" % raid_at)
-	bot.check(boss_at >= 165.0 and boss_at <= 200.0, "Mouse King boss scheduled around 180 s (%.0f s)" % boss_at)
+	bot.check(Finale.phase_of(raid_at) == "evening", "the tree raid comes in the evening (%.0f s into the day)" % raid_at)
+	bot.check(Finale.phase_of(boss_at) == "night", "the Mouse King comes at night (%.0f s into the day)" % boss_at)
 
 	# Trigger both via session clock
 	ev().fired.clear()
@@ -366,11 +366,12 @@ func _hp_and_defeat() -> void:
 		"co-op 0 hp spills half bucket and recovers without ending room")
 	root.get_node("Net").online = false
 
-	# Solo reaching 0 HP triggers defeat-by-mice finale
+	# Solo reaching 0 HP knocks down the same way: the party never ends on a lost fight
 	main.finale.enabled = true
+	main.progress.bucket = 20.0
 	main.hp = 1
 	main._invuln_t = 0.0
 	main.damage_player(1, out_spot + Vector3(0, 0, -1.5), true)
-	bot.check(main.finale.done and not main.finale.won and main.finale.defeated_by_mice,
-		"solo 0 hp ends session as defeated_by_mice")
+	bot.check(not main.finale.done and main.hp == main.MAX_HP and main.progress.bucket <= 10.1,
+		"solo 0 hp spills half bucket and recovers, the party goes on")
 	main.finale.enabled = false

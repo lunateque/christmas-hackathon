@@ -1,6 +1,7 @@
 extends "res://game/tests/play_test.gd"
-## The finale and the tower clock at the edges: paused clock, map, machines, leaving at midnight. Headless:
-##   godot --headless --fixed-fps 60 -s res://game/tests/midnight_test.gd
+## The tower clock and the Christmas morning at the edges: paused clock, map, machines, leaving during the pause.
+## Headless:
+##   godot --headless --fixed-fps 60 -s res://game/tests/finale_edges_test.gd
 
 var _ended_count := 0
 
@@ -10,7 +11,7 @@ func _run() -> void:
 		await process_frame
 	bot.process_mode = Node.PROCESS_MODE_ALWAYS
 	await bot.frames(10)
-	for step in [_h_mouse_free_clock, _h_clock_then_map, _h_midnight_map_open_then_replay, _h_midnight_driving,
+	for step in [_h_mouse_free_clock, _h_clock_then_map, _h_win_map_open_then_replay, _h_win_driving,
 			_h_free_during_delay]:
 		print("\n== ", step.get_method())
 		await step.call()
@@ -39,7 +40,7 @@ func _fresh_after(old_id: int) -> Node:
 	return null
 
 
-## Esc frees the mouse ("Click to play / Main menu" on the HUD): does the midnight clock keep running?
+## Esc frees the mouse ("Click to play / Main menu" on the HUD): does the tower clock keep running?
 func _h_mouse_free_clock() -> void:
 	fin().enabled = true
 	fin().time = 100.0
@@ -75,28 +76,25 @@ func _h_clock_then_map() -> void:
 	await bot.frames(3)
 
 
-## midnight with the map open; one ending only; then Play again: do the twelve strokes leak into the new session?
-func _h_midnight_map_open_then_replay() -> void:
+## the town cleared with the map open; one ending only; then Play again: does any bell leak into the new session?
+func _h_win_map_open_then_replay() -> void:
 	var f := fin()
 	f.enabled = true
 	_ended_count = 0
 	f.ended.connect(func(_w): _ended_count += 1)
 	await bot.tap(KEY_M)
-	bot.check(main.snow_map.is_open(), "map open before midnight")
-	f.time = Catalog.MIDNIGHT_SECONDS - 0.5
-	var end: float = bot.game_time() + 5.0
-	while not f.done and bot.game_time() < end:
-		await bot.frames(1)
+	bot.check(main.snow_map.is_open(), "map open before the end")
+	f._end(true)
 	await bot.frames(2)
-	bot.check(f.done and not f.won, "midnight lost")
-	bot.check(not main.snow_map.is_open(), "the map closes at midnight")
+	bot.check(f.done and f.won, "the town is cleared")
+	bot.check(not main.snow_map.is_open(), "the map closes for the Christmas morning")
 	await bot.seconds(main.RESULT_DELAY + 0.5)
 	bot.check(_ended_count == 1, "exactly one ending (%d)" % _ended_count)
 	bot.check(main.result != null and paused, "the result screen is up")
 	var old_id: int = main.get_instance_id()
 	var strikes_before: int = Audio.counts.get("clock_strike", 0)
 	await create_timer(0.8, true, false, true).timeout   # the result screen ignores keys for its first 0.7 s
-	await bot.tap(KEY_ENTER)    # Play again, ~3.3 s after midnight
+	await bot.tap(KEY_ENTER)    # Play again, ~3.3 s after the end
 	var fresh: Node = await _fresh_after(old_id)
 	if not bot.check(fresh != null, "Play again made a new session"):
 		return
@@ -108,12 +106,12 @@ func _h_midnight_map_open_then_replay() -> void:
 	print("  strikes between Play again and the new session ready: %d" % (strikes_at_start - strikes_before))
 	await bot.seconds(11.0)
 	var leaked: int = Audio.counts.get("clock_strike", 0) - strikes_before
-	print("  new session clock %s, %d midnight strikes played after Play again" % [Finale.clock_text(fin().hours()), leaked])
-	bot.check(leaked == 0, "no midnight strikes in the new session (%d leaked)" % leaked)
+	print("  new session clock %s, %d tower strikes played after Play again" % [Finale.clock_text(fin().hours()), leaked])
+	bot.check(leaked == 0, "no tower strikes in the new session (%d leaked)" % leaked)
 
 
-## midnight while driving a machine with W held.
-func _h_midnight_driving() -> void:
+## the town cleared while driving a machine with W held.
+func _h_win_driving() -> void:
 	var f := fin()
 	f.enabled = true
 	main.progress.acorns = Catalog.price("snowplow")
@@ -125,19 +123,16 @@ func _h_midnight_driving() -> void:
 	await bot.frames(3)
 	bot.key(KEY_W, true)
 	await bot.seconds(1.0)
-	f.time = Catalog.MIDNIGHT_SECONDS - 0.3
-	var end: float = bot.game_time() + 5.0
-	while not f.done and bot.game_time() < end:
-		await bot.frames(1)
+	f._end(true)
 	await bot.seconds(1.0)
 	var p0: Vector3 = m.global_position
 	await bot.seconds(0.5)
 	var drift: float = bot.xz_dist(m.global_position, p0)
-	print("  after midnight: mode=%d driven=%s drift %.2f m in 0.5 s, prompts %s" % [main.mode, m.driven, drift, main._last_prompts])
-	bot.check(drift < 0.05, "the machine stops at midnight (moved %.2f m)" % drift)
+	print("  after the end: mode=%d driven=%s drift %.2f m in 0.5 s, prompts %s" % [main.mode, m.driven, drift, main._last_prompts])
+	bot.check(drift < 0.05, "the machine stops at the end (moved %.2f m)" % drift)
 	bot.key(KEY_W, false)
 	await bot.seconds(main.RESULT_DELAY)
-	bot.check(main.result != null, "the result screen is up after midnight in a machine")
+	bot.check(main.result != null, "the result screen is up after the end in a machine")
 	var old_id: int = main.get_instance_id()
 	await bot.tap(KEY_ENTER)
 	var fresh: Node = await _fresh_after(old_id)
@@ -155,13 +150,10 @@ func _h_midnight_driving() -> void:
 func _h_free_during_delay() -> void:
 	var f := fin()
 	f.enabled = true
-	f.time = Catalog.MIDNIGHT_SECONDS - 0.2
-	var end: float = bot.game_time() + 5.0
-	while not f.done and bot.game_time() < end:
-		await bot.frames(1)
+	f._end(true)
 	await bot.seconds(1.0)
-	print("  freeing main 1 s after midnight (what _to_menu does), watch stderr for 'class instance is gone'")
+	print("  freeing main 1 s after the end (what _to_menu does), watch stderr for 'class instance is gone'")
 	main.queue_free()
 	await bot.seconds(3.8)
 	print("  done; paused=%s" % paused)
-	bot.check(not paused, "leaving during the midnight pause does not leave the tree paused")
+	bot.check(not paused, "leaving during the pause before the result does not leave the tree paused")

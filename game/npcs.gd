@@ -22,7 +22,7 @@ const PEOPLE := [
 
 const LINES := {
 	"clara": [
-		"The Mouse King buried our square and sent his mice after the Great Tree. Stop them before midnight!",
+		"The Mouse King buried our town and sent his mice after the Great Tree. Dig us out, Nutcracker!",
 		"I asked for a pony. I got a wooden Nutcracker who battles a mouse army with a shovel.",
 		"Whack those raiders with your shovel or throw a snowball with F when they rush the tree.",
 	],
@@ -33,13 +33,9 @@ const LINES := {
 	],
 	"soldier": [
 		"The Mouse King's scouts are already eyeing the Great Tree. Hold the square, Nutcracker!",
-		"They sent me from Karaganda to fight the Mouse King, and they gave me short sleeves.",
-		"You call this blizzard a siege? In Karaganda we call this Tuesday.",
 		"Knock the golden crowns right off his head when he marches in. My mom thinks I am a general.",
-		"See those dark hills past the trees? Back home we climb terrikony before breakfast.",
-		"One cup of hot tea with milk and a warm baursak, and I could clear this square alone.",
-		"Someone parked a coal cart by the east house. Smells like home, honestly.",
-		"A proper steppe wind would blow all this snow to the next town by noon.",
+		"The mice come out after dark. Keep a lantern lit and a shovel close.",
+		"A blizzard every other day, they say. More snow means more acorns, I say.",
 	],
 	"fairy": [
 		"Sugar plums, two acorns each. No, I don't know what a sugar plum is either.",

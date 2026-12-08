@@ -1,23 +1,26 @@
 class_name Events
 extends Node
-## The Mouse King's mischief during the race to midnight. Each event fires once, at its time on the session clock
-## (Finale.time, so it waits while the clock stands still: the first notes, the shop, the click to play):
+## The Mouse King's mischief, on the tower clock's day and night cycle (Finale.day_of / day_time). Each event fires
+## once on the days it is due, at its time of day (Finale.time, so it waits while the clock stands still: the first
+## notes, the shop, the click to play). Raids come only in the evening and at night:
 ##   blizzard   the sky closes in: thick sideways snow, fog, a howling wind, and dug ground fills back fast
 ##   avalanche  he shakes the mountain: a wave of snow rolls over the most cleared part of the town and
 ##              fills the dug ground back (never above where the snow lay, so it makes no piles)
 ##   thieves    toy mice run at the player, snatch the snow in the bucket and a share of the acorns and run
 ##              off with them; a shovel hit (or a machine) knocks one out and gives it all back with a bonus
-## main.gd calls update() every frame. Runs in both solo and online co-op on the session clock, and in tests when asked.
+## main.gd calls update() every frame. Runs in both solo and online co-op on the party clock, and in tests when asked.
 
+## at: seconds into the day (Catalog.DAY_PHASES: day 0..840, evening 840..1080, night 1080..1440);
+## every: on every n-th day; from: the first day it may come on (day 0 is the first).
 const SCHEDULE := [
-	{"id": "blizzard", "at": 150.0},     # about 6.30 pm
-	{"id": "avalanche", "at": 270.0},    # about 8.30 pm
-	{"id": "thieves", "at": 345.0},      # about 9.45 pm
-	{"id": "tree_raid", "at": 50.0},     # about 4.50 pm: early raid on the Great Christmas Tree
-	{"id": "mouse_king", "at": 180.0},   # about 7.00 pm: the Mouse King marches on the square
+	{"id": "blizzard", "at": 480.0, "every": 2, "from": 0},     # about 1.40 pm, every other day
+	{"id": "avalanche", "at": 660.0, "every": 2, "from": 1},    # about 3.50 pm, on the days without a blizzard
+	{"id": "thieves", "at": 1000.0, "every": 1, "from": 0},     # about 8 pm
+	{"id": "tree_raid", "at": 880.0, "every": 1, "from": 0},    # about 6.30 pm: a raid on the Great Christmas Tree
+	{"id": "mouse_king", "at": 1200.0, "every": 2, "from": 0},  # about 0.40 am: the Mouse King marches on the square
 ]
 
-const BLIZZARD_LEN := 40.0          # seconds, ramps included
+const BLIZZARD_LEN := 90.0          # seconds, ramps included
 const BLIZZARD_RAMP := 5.0
 const BLIZZARD_REFILL := 0.03       # m per minute of extra refill on dug ground at the storm's height (6x the calm)
 const AVALANCHE_SHARE := 0.04       # of the start snow, dropped by the wave
@@ -49,7 +52,8 @@ var always := false
 var main: Node
 var t := 0.0                        # seconds of session clock seen
 var storm := 0.0                    # 0..1, how hard the blizzard blows now
-var fired: Array[String] = []
+var fired: Array[String] = []      # the events that came today (cleared when a new day starts)
+var _day := -1                      # the day `fired` belongs to
 
 var _blizzard_t := -1.0
 var _aval_t := -1.0
@@ -141,14 +145,9 @@ func tree_pos() -> Vector3:
 	return _tree_pos
 
 
-func _time_ratio() -> float:
-	if main == null or main.finale == null:
-		return 1.0
-	return clampf(main.finale.duration() / Catalog.MIDNIGHT_SECONDS, 0.05, 1.0)
-
-
-func scheduled_at(e: Dictionary) -> float:
-	return float(e["at"]) * _time_ratio()
+## Whether the event is due on day `d`.
+static func due_on(e: Dictionary, d: int) -> bool:
+	return d >= int(e["from"]) and (d - int(e["from"])) % int(e["every"]) == 0
 
 
 func update(delta: float) -> void:
@@ -166,8 +165,18 @@ func update(delta: float) -> void:
 	var running: bool = always or (main.finale.enabled and main.finale.counting())
 	if enabled:
 		t = main.finale.time if not always else t + (delta if running else 0.0)
+		var d := Finale.day_of(t)
+		var s := Finale.day_time(t)
+		if d != _day:
+			var joined_late: bool = _day < 0 and main.is_online() and float(main.get_node("/root/Net").start_clock) > 1.0
+			_day = d
+			fired.clear()
+			if joined_late:     # a player who comes into a running party does not get the day's events at once
+				for e in SCHEDULE:
+					if s >= float(e["at"]):
+						fired.append(e["id"])
 		for e in SCHEDULE:
-			if t >= scheduled_at(e) and not fired.has(e["id"]):
+			if due_on(e, d) and s >= float(e["at"]) and not fired.has(e["id"]):
 				start(e["id"])
 	_update_blizzard(delta)
 	_update_avalanche(delta)
@@ -236,9 +245,8 @@ func avalanche_rect() -> Rect2:
 # --- Blizzard ---------------------------------------------------------------------------
 
 func _update_blizzard(delta: float) -> void:
-	var ratio := _time_ratio()
-	var blizz_len := maxf(16.0, BLIZZARD_LEN * ratio)
-	var ramp := clampf(BLIZZARD_RAMP * ratio, 2.0, BLIZZARD_RAMP)
+	var blizz_len := BLIZZARD_LEN
+	var ramp := BLIZZARD_RAMP
 	if _blizzard_t < 0.0:
 		_set_storm(move_toward(storm, 0.0, delta / ramp))
 		return
@@ -451,7 +459,7 @@ func _update_thieves(delta: float) -> void:
 			continue
 		match m.state:
 			MouseThief.State.RAID_TREE:
-				var raid_limit := maxf(18.0, RAID_GIVE_UP * _time_ratio())
+				var raid_limit := RAID_GIVE_UP
 				if m.age > raid_limit:
 					_flee(m)
 				elif main.driving != null and (main.driving.global_position - m.global_position).length() < MACHINE_HIT \
@@ -584,7 +592,7 @@ func knock_out(m: MouseThief) -> void:
 		_tree_defended_hits += 1
 	var p: Progress = main.progress
 	var back := m.loot_acorns
-	var bonus_min := int(round(float(THIEF_BONUS_MIN) * (Catalog.BLITZ_ACORN_SCALE if main.is_blitz() else 1.0)))
+	var bonus_min := THIEF_BONUS_MIN
 	var bonus := maxi(bonus_min, int(m.loot_acorns * THIEF_BONUS))
 	if main.get("juice") != null:
 		main.juice.mouse_hit(m.global_position, back + bonus)
@@ -650,6 +658,7 @@ func _spawn_mouse_king() -> void:
 		mouse_king = MouseKing.new()
 		mouse_king.name = "MouseKingBoss"
 		main.world.add_child(mouse_king)
+	boss_defeated = false     # he comes back on another night
 	var a: Rect2 = main.snow.area
 	# Spawn in the wide-open south-east plaza (clear of stalls, benches, and fences) marching cleanly to the Tree
 	var sx := clampf(4.0, a.position.x + 4.0, a.end.x - 4.0)
@@ -669,7 +678,7 @@ func _update_boss(delta: float) -> void:
 		mouse_king.step(delta, main.fx, main.snow)
 		return
 	if mouse_king.is_active():
-		var boss_limit := maxf(32.0, BOSS_GIVE_UP * _time_ratio())
+		var boss_limit := BOSS_GIVE_UP
 		if mouse_king.age > boss_limit:
 			mouse_king.state = MouseKing.State.RETREAT
 			mouse_king.age = 0.0
@@ -727,9 +736,8 @@ func hit_boss(source := "tool", hit_pos := Vector3.ZERO) -> bool:
 	if not mouse_king.take_hit(from_dir, source == "machine"):
 		return false
 	var p: Progress = main.progress
-	var blitz_scale := Catalog.BLITZ_ACORN_SCALE if main.is_blitz() else 1.0
 	if mouse_king.crowns > 0:
-		var hit_reward := int(round(float(BOSS_HIT_ACORNS) * blitz_scale))
+		var hit_reward := BOSS_HIT_ACORNS
 		if main.get("juice") != null:
 			main.juice.mouse_hit(boss_pos + Vector3.UP * 1.4, hit_reward)
 		p.add_acorns(hit_reward)
@@ -739,7 +747,7 @@ func hit_boss(source := "tool", hit_pos := Vector3.ZERO) -> bool:
 		main.fx.burst(boss_pos + Vector3.UP * 1.4, Vector3.UP, 28)
 		main.hud.show_notification(tr("Crown knocked off! %d left") % mouse_king.crowns, Catalog.icon_path("acorn"))
 	else:
-		var defeat_reward := int(round(float(BOSS_DEFEAT_ACORNS) * blitz_scale))
+		var defeat_reward := BOSS_DEFEAT_ACORNS
 		boss_defeated = true
 		boss_defeats += 1
 		mice_caught += 1

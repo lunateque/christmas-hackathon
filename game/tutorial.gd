@@ -111,7 +111,7 @@ func update(delta: float) -> void:
 			elif carried <= 0.0:
 				step = Step.DIG
 		Step.CLOCK:
-			_card.show_step(3, total, tr("Look at the clock tower"), ["T"], tr("Beat the Mouse King by midnight"))
+			_card.show_step(3, total, tr("Look at the clock tower"), ["T"], tr("Day and night go by on the tower clock"))
 			if main.is_online():    # online there is no T view: close cleanly if reached directly
 				_complete()
 		Step.BUY:
@@ -167,7 +167,7 @@ func _complete() -> void:
 func _on_stamped() -> void:
 	if not active or not is_instance_valid(main) or not main.is_inside_tree():
 		return
-	var delay := 0.45 if (main.is_online() and main.is_blitz()) else NEXT_DELAY
+	var delay := NEXT_DELAY
 	await main.get_tree().create_timer(delay, true, false, true).timeout
 	if not active or not is_instance_valid(main) or not is_instance_valid(_card):
 		return

@@ -1,33 +1,28 @@
 class_name Finale
 extends Node
-## The race to midnight. The session starts at 4 pm on the tower clock and ends at midnight
-## (Catalog.MIDNIGHT_SECONDS of play, one clock hour a minute). Clearing Catalog.CLEAR_GOAL of the snow that lay in the
-## SnowArea at the start wins; the snow grows back, so the share can fall again.
-## Time runs only while playing (see counting()). main.gd calls update() every frame and shows the result screen on `ended`.
+## One party, no timer. The tower clock runs a day and night cycle (Catalog.DAY_SECONDS of play for a full day,
+## Catalog.DAY_PHASES) and the party ends on the Christmas morning: when Catalog.CLEAR_GOAL of the snow that lay
+## in the SnowArea at the start is gone. The snow grows back, so the share can fall again.
+## Time runs only while playing (see counting()); online the room's clock runs it. main.gd calls update() every
+## frame and shows the result screen on `ended`.
 
 signal ended(won: bool)
 
 ## Set by "Play again": the next game scene skips the story.
 static var replay := false
-## Selected solo session mode from the menu (false = Normal 8 min, true = Blitz 2 min).
-static var blitz := false
 
 const CHECK_INTERVAL := 0.5    # seconds between two measures of the snow (a sum over the whole field)
-const TOLL_GAP := 1.1          # seconds between the twelve strokes of midnight
 
-## Off in the test scripts (they play longer than a session). Online the room's clock runs it.
+## Off in the test scripts (they play past the end). Online the room's clock runs it.
 var enabled := true
-var is_blitz := false
-var session_seconds := Catalog.MIDNIGHT_SECONDS
-var time := 0.0                # seconds of play counted so far
+var time := 0.0                # seconds of play counted so far: the age of the party
 var done := false
 var won := false
-var defeated_by_mice := false
 var start_volume := 0.0        # m3 of snow in the SnowArea at the start
 var cleared := 0.0             # share of start_volume gone, 0..1
 var melted := 0.0              # snow units this player brought to the furnace
 var earned := 0                # acorns this player was paid
-var end_hours := 0.0
+var end_seconds := 0.0         # the party's age when the town was cleared
 
 var main: Node
 var _check := 0.0
@@ -36,13 +31,6 @@ var _hands: Array = []         # [hour hand, minute hand] of every tower dial
 
 func setup(main_node: Node) -> void:
 	main = main_node
-	if main.is_online():
-		var net := main.get_node("/root/Net")
-		is_blitz = bool(net.blitz)
-		session_seconds = float(net.session_seconds)
-	else:
-		is_blitz = blitz
-		session_seconds = Catalog.session_seconds(is_blitz)
 	start_volume = main.snow.total_volume()
 	for f in main.world.town.find_children("ClockFace*", "", true, false):
 		var h := f.find_child("Hour", true, false) as Node3D
@@ -73,35 +61,24 @@ func counting() -> bool:
 	return enabled and not done and not learning and main.mode != main.Mode.SHOP and main.mouse_captured
 
 
-func duration() -> float:
-	return session_seconds
-
-
 func clear_goal() -> float:
-	return Catalog.clear_goal(is_blitz)
+	return Catalog.CLEAR_GOAL
 
 
 func update(delta: float) -> void:
 	if done:
 		return
-	var dur := duration()
 	if main.is_online():
-		time = clampf(main.get_node("/root/Net").room_time(), time, dur)
+		time = maxf(time, main.get_node("/root/Net").room_time())
 	elif counting():
-		time = minf(time + minf(delta, 0.1 * Engine.time_scale), dur)   # a long frame (tab back) is no jump
+		time += minf(delta, 0.1 * Engine.time_scale)   # a long frame (tab back) is no jump
 	_set_hands()
 	_check -= delta
 	if _check <= 0.0:
 		_check = CHECK_INTERVAL
 		measure()
-	if not enabled:
-		return
-	if time >= dur:
-		measure()      # the verdict takes a fresh count: a machine clears hundreds of units between two checks
-	if cleared >= clear_goal():
+	if enabled and cleared >= clear_goal():
 		_end(true)
-	elif time >= dur:
-		_end(false)
 
 
 ## Recounts the share of the start snow that is gone. The one place the clearing is measured (see main.cleared_fraction()).
@@ -115,9 +92,65 @@ func goal_progress() -> float:
 	return clampf(cleared / clear_goal(), 0.0, 1.0)
 
 
-## The clock time in hours, 16.0 .. 24.0.
+## Which day of the party it is, from 0.
+func day() -> int:
+	return day_of(time)
+
+
+## "day", "evening" or "night".
+func phase() -> String:
+	return phase_of(time)
+
+
+## The clock time in hours, 0.0 .. 24.0.
 func hours() -> float:
-	return Catalog.CLOCK_START_HOUR + time / duration() * (24.0 - Catalog.CLOCK_START_HOUR)
+	return hours_of(time)
+
+
+## How dark it is, 0 (full day) .. 1 (deep night), easing in over the evening and out before the morning.
+func darkness() -> float:
+	return darkness_of(time)
+
+
+static func day_of(t: float) -> int:
+	return int(floorf(maxf(t, 0.0) / Catalog.DAY_SECONDS))
+
+
+## Seconds into the current day.
+static func day_time(t: float) -> float:
+	return fposmod(maxf(t, 0.0), Catalog.DAY_SECONDS)
+
+
+static func phase_of(t: float) -> String:
+	var s := day_time(t)
+	for ph in Catalog.DAY_PHASES:
+		if s < float(ph[1]):
+			return ph[0]
+		s -= float(ph[1])
+	return Catalog.DAY_PHASES[-1][0]
+
+
+static func hours_of(t: float) -> float:
+	var s := day_time(t)
+	var h := Catalog.DAY_START_HOUR
+	for ph in Catalog.DAY_PHASES:
+		var span := float(ph[1])
+		if s < span:
+			return fposmod(h + s / span * float(ph[2]), 24.0)
+		s -= span
+		h += float(ph[2])
+	return fposmod(h, 24.0)
+
+
+static func darkness_of(t: float) -> float:
+	var h := hours_of(t)
+	if h >= 8.0 and h < 17.0:
+		return 0.0
+	if h >= 17.0 and h < 21.0:
+		return smoothstep(17.0, 21.0, h)
+	if h >= 6.0 and h < 8.0:
+		return 1.0 - smoothstep(6.0, 8.0, h)
+	return 1.0
 
 
 ## "7.05 pm", "11.59 pm", "Midnight" (no colon: the game's texts avoid them).
@@ -136,6 +169,14 @@ static func clock_text(h: float) -> String:
 	return TranslationServer.translate("{h}.{m} am").format(parts)
 
 
+## A length of play: "42 min", "2 h 05 min" (no colon: the game's texts avoid them).
+static func duration_text(seconds: float) -> String:
+	var mins := int(floorf(maxf(seconds, 0.0) / 60.0))
+	if mins < 60:
+		return TranslationServer.translate("{m} min").format({"m": maxi(mins, 1)})
+	return TranslationServer.translate("{h} h {m} min").format({"h": mins / 60, "m": "%02d" % (mins % 60)})
+
+
 func _set_hands() -> void:
 	var h := hours()
 	for pair in _hands:
@@ -150,34 +191,10 @@ func _on_paid(acorns: int, units: float, owner: int) -> void:
 	earned += maxi(acorns, 0)
 
 
-func fail_by_defeat() -> void:
-	if done or not enabled:
-		return
-	defeated_by_mice = true
-	Audio.play("boss_arrive")
-	Audio.play("mouse_bonk")
-	_end(false)
-
-
 func _end(win: bool) -> void:
 	done = true
 	won = win
-	end_hours = hours()
+	end_seconds = time
 	if win:
 		Audio.play("bells_win")
-	elif not defeated_by_mice:
-		# the strokes belong to this node: they stop with the session (Play again, Main menu)
-		var t := Timer.new()
-		t.wait_time = TOLL_GAP
-		t.process_mode = Node.PROCESS_MODE_ALWAYS
-		add_child(t)
-		var left := [12]
-		var strike := func():
-			Audio.play("clock_strike")
-			left[0] -= 1
-			if left[0] <= 0:
-				t.stop()
-		t.timeout.connect(strike)
-		strike.call()
-		t.start()
 	ended.emit(win)

@@ -189,11 +189,22 @@ func _schedule() -> void:
 	main._capture_mouse(true)
 	f.time = Events.SCHEDULE[0]["at"] - 0.5
 	await bot.seconds(1.5)
-	bot.check(ev().fired.has("blizzard"), "the blizzard comes at %.0f s of the session clock" % Events.SCHEDULE[0]["at"])
-	bot.check(not ev().fired.has("avalanche"), "the avalanche waits for its time")
-	f.time = Events.SCHEDULE[1]["at"] - 0.5
+	bot.check(ev().fired.has("blizzard"), "the blizzard comes at %.0f s into the first day" % Events.SCHEDULE[0]["at"])
+	f.time = Events.SCHEDULE[1]["at"] + 1.0
+	await bot.seconds(1.0)
+	bot.check(not ev().fired.has("avalanche"), "no avalanche on a blizzard day")
+	f.time = Catalog.DAY_SECONDS + Events.SCHEDULE[1]["at"] - 0.5
 	await bot.seconds(1.5)
-	bot.check(ev().fired.has("avalanche"), "the avalanche comes at %.0f s" % Events.SCHEDULE[1]["at"])
+	bot.check(ev().fired.has("avalanche"), "the avalanche comes on the second day at %.0f s" % Events.SCHEDULE[1]["at"])
+	f.time = Catalog.DAY_SECONDS + Events.SCHEDULE[0]["at"] + 1.0
+	await bot.seconds(1.0)
+	bot.check(not ev().fired.has("blizzard"), "no blizzard on the second day: it blows every other day")
+	f.time = Catalog.DAY_SECONDS * 2.0 + Events.SCHEDULE[0]["at"] - 0.5
+	await bot.seconds(1.5)
+	bot.check(ev().fired.has("blizzard"), "the blizzard comes back on the third day")
+	for e in Events.SCHEDULE:
+		if e["id"] in ["thieves", "tree_raid", "mouse_king"]:
+			bot.check(Finale.phase_of(float(e["at"])) != "day", "%s comes in the evening or at night" % e["id"])
 	# a clock that stands still holds the events back
 	ev().fired.clear()
 	var t := f.time

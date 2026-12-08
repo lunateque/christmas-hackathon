@@ -200,7 +200,7 @@ func _run() -> void:
 	print("  hud items checked: ", _items(hud).size())
 	# the clock on top with the tutorial note (step CLOCK), then with the longest objective after the tutorial
 	main.tutorial.step = Tutorial.Step.BUY
-	main.finale.time = Catalog.MIDNIGHT_SECONDS - 3.0
+	main.finale.time = Catalog.DAY_SECONDS * 2.0 + 600.0      # day 3, 3.08 pm
 	await frames(30)
 	_screen("hud+clock+note", hud)
 	main.tutorial.active = false
@@ -237,14 +237,14 @@ func _run() -> void:
 		main._click_consumed = false
 
 	# the "Click to play / ESC Main menu" state (mouse freed by Esc, tab switch, lost pointer lock) looks like a pause:
-	# does the race to midnight stop there? (it does stop in the shop)
+	# does the tower clock stop there? (it does stop in the shop)
 	main.tutorial.active = false
 	main._capture_mouse(false)
 	var t0: float = main.finale.time
 	for i in 120:
 		await process_frame
 	var ran: float = main.finale.time - t0
-	check(ran < 0.1, "freed mouse ('Click to play'): the midnight clock waits (ran %.2f s of %d)" % [ran, Catalog.MIDNIGHT_SECONDS])
+	check(ran < 0.1, "freed mouse ('Click to play'): the tower clock waits (ran %.2f s)" % ran)
 	main._capture_mouse(true)
 
 	# ---------------------------------------------------------------- map
@@ -268,12 +268,14 @@ func _run() -> void:
 	await frames(5)
 
 	# ---------------------------------------------------------------- result
-	for won in [true, false]:
+	for days in [1, 12]:
+		var won := true
 		var res := ResultScreen.new()
-		res.setup(won, {"hours": 23.98, "melted": 123456.0, "earned": 98765, "cleared": 1.0 if won else 0.42})
+		res.setup(won, {"seconds": 1380.0 if days == 1 else 16500.0, "days": days, "party": 16 if days > 1 else 1,
+			"melted": 123456.0, "earned": 98765, "cleared": 1.0})
 		root.add_child(res)
 		await frames(60)
-		_screen("result/" + ("won" if won else "lost"), res)
+		_screen("result/day%d" % days, res)
 		res.queue_free()
 		await frames(2)
 

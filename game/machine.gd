@@ -33,12 +33,9 @@ var _dig_radius := 0.5
 var local_box := AABB()
 
 
-func setup(machine_id: String, snow_field: SnowField, blitz := false) -> void:
+func setup(machine_id: String, snow_field: SnowField) -> void:
 	id = machine_id
-	stats = Catalog.machine_stats(id, blitz)
-	_turn_rate = TURN_RATE * (Catalog.BLITZ_MACHINE_TURN_SCALE if blitz else 1.0)
-	_accel = ACCEL * (Catalog.BLITZ_MACHINE_SPEED_SCALE if blitz else 1.0)
-	_dig_radius = Catalog.BLITZ_MACHINE_DIG_RADIUS if blitz else 0.5
+	stats = Catalog.machine_stats(id)
 	snow = snow_field
 	name = id.capitalize()
 	collision_layer = 8

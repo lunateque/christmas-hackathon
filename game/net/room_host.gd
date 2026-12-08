@@ -1,8 +1,10 @@
 class_name RoomHost
 extends Node
 ## One party's server (`-- --room --port=N --code=XXXX --token=... --public=0|1`). Before the start it is the
-## party lobby: players come in, the first one is the host, the host starts the game. After the start nobody
-## else may join. In the game it owns the shared snow: every dig and pile goes through it and on to the others,
+## party lobby: players come in, the first one is the host, the host starts the game. After the start players can
+## still come in: the room sends a newcomer the start of the game and the snow as it lies now, and tells the others.
+## When the host leaves, the player who has been in the party longest takes over.
+## In the game it owns the shared snow: every dig and pile goes through it and on to the others,
 ## and it sends the snow out in slices so every player's field stays the same. The belt and the hatch are
 ## relayed: each player's client animates every bucket and pays only its own.
 
@@ -15,13 +17,15 @@ var code := ""
 var port := 0
 var token := ""
 var public := false
-var blitz := false
 var started := false
-var players := {}          # id -> {name, slot}
+var finished := false       # the town is cleared: the party is over and nobody new comes in
+var players := {}          # id -> {name, slot, joined}: joined counts up, the lowest is in the party longest
 var host_id := -1
 var world: World
 var snow: SnowField
-var clock := 0.0           # seconds since the world was built: the shared session clock
+var clock := 0.0           # seconds since the world was built: the shared party clock (the day cycle runs on it)
+var start_volume := 0.0    # m3 of snow in the SnowArea when the world was built
+var _joins := 0
 var score := {}            # id -> {snow, hits, taken, stolen}: the titles on the result screen
 
 var _peer := WebSocketMultiplayerPeer.new()
@@ -40,7 +44,6 @@ func _ready() -> void:
 	port = int(_arg("port", "9100"))
 	token = _arg("token", "")
 	public = _arg("public", "0") == "1"
-	blitz = _arg("blitz", "0") == "1"
 	var err := _peer.create_server(port, str(NetConfig.get_value("bind_address")))
 	if err != OK:
 		Log.event("room", "listen_failed", {"code": code, "port": port, "error": err})
@@ -51,11 +54,14 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	Net.host = self
 	_lobby.connect_to_url("ws://127.0.0.1:%d" % int(NetConfig.get_value("lobby_port")))
-	Log.event("room", "started", {"code": code, "port": port, "public": public, "blitz": blitz})
+	Log.event("room", "started", {"code": code, "port": port, "public": public})
 
 
-func session_seconds() -> float:
-	return Catalog.session_seconds(blitz)
+## Progress toward the goal, 0..1, counted like the HUD (1 = the town is cleared). The lobby lists it next to the party.
+func cleared() -> float:
+	if snow == null or start_volume <= 0.0:
+		return 0.0
+	return clampf((1.0 - snow.total_volume() / start_volume) / Catalog.CLEAR_GOAL, 0.0, 1.0)
 
 
 func _arg(key: String, def: String) -> String:
@@ -98,10 +104,13 @@ func _process(delta: float) -> void:
 
 func _report() -> void:
 	_report_t = REPORT_INTERVAL
+	if started and not finished and cleared() >= 1.0:
+		finished = true
+		Log.event("room", "finished", {"code": code, "clock": clock})
 	if _lobby.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return
 	_lobby.send_text(JSON.stringify({"op": "room_state", "code": code, "token": token, "players": players.size(),
-		"host": players.get(host_id, {}).get("name", ""), "public": public, "blitz": blitz, "started": started}))
+		"host": players.get(host_id, {}).get("name", ""), "public": public, "started": started, "finished": finished, "cleared": cleared()}))
 
 
 func _close(why: String) -> void:
@@ -114,8 +123,8 @@ func _close(why: String) -> void:
 
 # ------------------------------------------------------------------ party
 func _on_peer_connected(id: int) -> void:
-	if started:
-		Log.event("room", "refused", {"code": code, "peer": id, "reason": "started"})
+	if finished:
+		Log.event("room", "refused", {"code": code, "peer": id, "reason": "finished"})
 		_peer.disconnect_peer(id)
 	elif players.size() >= int(NetConfig.get_value("max_players")):
 		Log.event("room", "refused", {"code": code, "peer": id, "reason": "full"})
@@ -129,10 +138,9 @@ func _on_peer_disconnected(id: int) -> void:
 	players.erase(id)
 	if host_id == id:
 		host_id = -1
-		var ids := players.keys()
-		ids.sort()
-		if not ids.is_empty():
-			host_id = ids[0]
+		for other in players:
+			if host_id < 0 or int(players[other]["joined"]) < int(players[host_id]["joined"]):
+				host_id = other
 	if started and snow != null:
 		snow.refill_scale = NetConfig.refill_scale(players.size())
 	_broadcast_party()
@@ -140,7 +148,12 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 func on_hello(id: int, pname: String) -> void:
-	if started or players.has(id):
+	if players.has(id):
+		return
+	if finished or players.size() >= int(NetConfig.get_value("max_players")):
+		# two who connected at once both got past _on_peer_connected: the second one is told no, not left waiting
+		Log.event("room", "refused", {"code": code, "peer": id, "reason": "finished" if finished else "full"})
+		_peer.disconnect_peer(id)
 		return
 	pname = pname.strip_edges().left(16)
 	if pname == "":
@@ -151,13 +164,21 @@ func on_hello(id: int, pname: String) -> void:
 	var slot := 0
 	while used.has(slot):
 		slot += 1
-	players[id] = {"name": pname, "slot": slot}
+	_joins += 1
+	players[id] = {"name": pname, "slot": slot, "joined": _joins}
 	if host_id < 0:
 		host_id = id
 	_ever_joined = true
-	Log.event("room", "joined", {"code": code, "peer": id, "name": pname, "slot": slot, "players": players.size()})
+	Log.event("room", "joined", {"code": code, "peer": id, "name": pname, "slot": slot, "players": players.size(),
+		"late": started})
 	_broadcast_party()
 	_report()
+	if started and snow != null:
+		# a newcomer in a running party: the game starts for it at once; the snow follows on ready_for_world
+		score[id] = {"snow": 0.0, "hits": 0, "taken": 0, "stolen": 0.0}
+		snow.refill_scale = NetConfig.refill_scale(players.size())
+		Net.game_start.rpc_id(id, _start_info())
+		Net.stats.rpc_id(id, clock, score)
 
 
 func on_public(id: int, on: bool) -> void:
@@ -167,33 +188,29 @@ func on_public(id: int, on: bool) -> void:
 		_report()
 
 
-func on_blitz(id: int, on: bool) -> void:
-	if id == host_id and not started:
-		blitz = on
-		_broadcast_party()
-		_report()
-
-
 func on_start(id: int) -> void:
 	if id != host_id or started:
 		return
 	started = true
-	Log.event("room", "game_started", {"code": code, "players": players.size(), "blitz": blitz})
+	Log.event("room", "game_started", {"code": code, "players": players.size()})
 	_report()
 	_broadcast_party()
 	await _build_world()
 	for pid in players:
 		score[pid] = {"snow": 0.0, "hits": 0, "taken": 0, "stolen": 0.0}
-	Net.game_start.rpc({"players": players, "refill_scale": snow.refill_scale, "blitz": blitz,
-		"session_seconds": session_seconds()})
+	Net.game_start.rpc(_start_info())
+
+
+func _start_info() -> Dictionary:
+	return {"players": players, "refill_scale": snow.refill_scale, "clock": clock}
 
 
 func _broadcast_party() -> void:
 	var list := []
 	for id in players:
-		list.append({"id": id, "name": players[id]["name"]})
-	Net.party_state.rpc({"code": code, "players": list, "host": host_id, "public": public, "blitz": blitz,
-		"session_seconds": session_seconds(), "started": started, "max": int(NetConfig.get_value("max_players"))})
+		list.append({"id": id, "name": players[id]["name"], "slot": players[id]["slot"]})
+	Net.party_state.rpc({"code": code, "players": list, "host": host_id, "public": public, "started": started,
+		"max": int(NetConfig.get_value("max_players")), "refill_scale": snow.refill_scale if snow != null else 1.0})
 
 
 # ------------------------------------------------------------------ game
@@ -206,6 +223,7 @@ func _build_world() -> void:
 	await get_tree().physics_frame
 	snow = world.make_snow()
 	snow.refill_scale = NetConfig.refill_scale(players.size())
+	start_volume = snow.total_volume()
 
 
 func on_ready_for_world(id: int) -> void:
@@ -240,7 +258,7 @@ func on_bucket(id: int, units: float, look: String) -> void:
 
 func on_feed(id: int, units: float) -> void:
 	if started and players.has(id) and units > 0.0:
-		var cap := float(Catalog.machine_stats("bulldozer", blitz)["hopper"])
+		var cap := float(Catalog.machine_stats("bulldozer")["hopper"])
 		var amt := minf(units, cap)
 		Net.hatch.rpc(id, amt)
 		_add(id, "snow", amt)
